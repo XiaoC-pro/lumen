@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  FLUTTER_VERSION: '3.38.8'
+  FLUTTER_VERSION: '3.50.3'
   APP_VERSION_NAME: 'a1'
 
 jobs:
@@ -22,8 +22,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-
-      - uses: android-actions/setup-android@v3
 
       - name: 装 Android SDK 组件
         run: |
