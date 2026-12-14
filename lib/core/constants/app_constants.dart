@@ -1,8 +1,8 @@
 abstract class AppConstants {
   AppConstants._();
 
-  static const String appName = '薄荷音乐';
-  static const String appVersion = '1.2.5';
+  static const String appName = 'Lume';
+  static const String appVersion = '1.7.0';
 
   static const int defaultPageSize = 30;
   static const int maxRetryCount = 3;

@@ -204,11 +204,25 @@ class LumeRuleRuntime {
     String artist, {
     int limit = 8,
   }) async {
+    final matches = await findMatches(title, artist, limit: limit, max: 1);
+    return matches.isEmpty ? null : matches.first;
+  }
+
+  /// 在所有启用规则里找「同名（尽量同歌手）」的曲目，按匹配分从高到低返回。
+  ///
+  /// [findBestMatch] 只取第一条，但榜单歌没有自带源规则，第一条未必放得了
+  /// （例如酷狗命中却是付费曲），所以自动换源需要拿一整批匹配去竞速。
+  Future<List<Song>> findMatches(
+    String title,
+    String artist, {
+    int limit = 8,
+    int max = 24,
+  }) async {
     // 只拿能给直链的源来比对；metadataOnly 的元数据源不参与（它的歌还是要走这些源放）。
     final rules = store.enabledRules
         .where((rule) => !rule.metadataOnly)
         .toList(growable: false);
-    if (rules.isEmpty) return null;
+    if (rules.isEmpty) return const [];
     final keyword = artist.isEmpty ? title : '$title $artist';
     final futures = rules.map(
       (rule) => engine
@@ -216,18 +230,55 @@ class LumeRuleRuntime {
           .catchError((Object _) => const <Song>[]),
     );
     final results = await Future.wait(futures);
-    Song? best;
-    var bestScore = 0;
+    final scored = <({Song song, int score})>[];
     for (final list in results) {
       for (final song in list) {
         final score = _score(song, title, artist);
-        if (score > bestScore) {
-          bestScore = score;
-          best = song;
-        }
+        if (score >= 3) scored.add((song: song, score: score));
       }
     }
-    return bestScore >= 2 ? best : null;
+    scored.sort((a, b) => b.score.compareTo(a.score));
+    // 同一源内同一首歌只留一条（不同规则下同一首歌都保留，它们是不同直链）。
+    final seen = <String>{};
+    final out = <Song>[];
+    for (final item in scored) {
+      final ruleId = item.song.lx?['lumeRuleId']?.toString() ?? '';
+      final trackId = item.song.lx?['lumeTrackId']?.toString() ?? item.song.id;
+      if (!seen.add('$ruleId|$trackId')) continue;
+      out.add(item.song);
+      if (out.length >= max) break;
+    }
+    return out;
+  }
+
+  /// 流式匹配：每个源一搜完就立即把该源的匹配项回调出来（按匹配分排序），
+  /// 调用方不用等最慢的源（GD 镜像常要 10 秒以上）才拿到结果。
+  Future<void> searchMatchesStream(
+    String title,
+    String artist, {
+    int limit = 8,
+    void Function(List<({Song song, int score})> matches)? onMatches,
+  }) async {
+    final rules = store.enabledRules
+        .where((rule) => !rule.metadataOnly)
+        .toList(growable: false);
+    if (rules.isEmpty) return;
+    final keyword = artist.isEmpty ? title : '$title $artist';
+    await Future.wait(
+      rules.map((rule) async {
+        try {
+          final list = await engine.searchSongs(rule, keyword, limit: limit);
+          final scored = <({Song song, int score})>[];
+          for (final song in list) {
+            final score = _score(song, title, artist);
+            if (score >= 3) scored.add((song: song, score: score));
+          }
+          if (scored.isEmpty) return;
+          scored.sort((a, b) => b.score.compareTo(a.score));
+          onMatches?.call(scored);
+        } catch (_) {}
+      }),
+    );
   }
 
   int _score(Song song, String title, String artist) {
@@ -236,10 +287,23 @@ class LumeRuleRuntime {
     final want = title.toLowerCase().replaceAll(RegExp(r'\s+'), '');
     if (songTitle == want) {
       score += 3;
-    } else if (songTitle.contains(want) || want.contains(songTitle)) {
+    } else if (want.isNotEmpty &&
+        (songTitle.contains(want) || want.contains(songTitle))) {
       score += 2;
+    } else {
+      // 歌名对不上就不是同一首歌（同歌手的其他歌不能当候选）。
+      return 0;
     }
-    if (artist.isNotEmpty && song.artist.contains(artist)) score += 2;
+    final songArtist = song.artist.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    final wantArtist = artist.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+    if (wantArtist.isNotEmpty) {
+      if (songArtist == wantArtist || song.artist.contains(artist)) {
+        score += 3;
+      } else if (songArtist.contains(wantArtist) ||
+          wantArtist.contains(songArtist)) {
+        score += 2;
+      }
+    }
     return score;
   }
 

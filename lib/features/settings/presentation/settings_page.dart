@@ -4056,7 +4056,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Image.asset(
-                'assets/images/MintMusicLogo.png',
+                'assets/images/LumeLogo.png',
                 width: 64,
                 height: 64,
                 fit: BoxFit.cover,
@@ -4070,7 +4070,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   Row(
                     children: [
                       Text(
-                        'Mint Music',
+                        'Lume',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -4119,7 +4119,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    context.tr('薄荷音乐'),
+                    context.tr('开源免费音乐播放器'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -4128,7 +4128,10 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    context.tr('Mint Music 是一个跨平台的音乐播放器应用，支持基于合规插件获取公开音乐信息与播放功能。'),
+                    context.tr(
+                      'Lume 是基于 Mint-Music 二次开发的开源音乐播放器，支持 iOS 与 Android，'
+                      '内置可镜像的源规则与「一起听」局域网房间。',
+                    ),
                     style: TextStyle(
                       fontSize: 13,
                       color: colors.textSecondary,
@@ -4225,7 +4228,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     ];
     return _SettingGroup(
       title: '技术栈',
-      subtitle: 'Mint Music 使用的核心技术',
+      subtitle: 'Lume 基于这些技术构建',
       colors: colors,
       children: [
         Wrap(
@@ -4269,26 +4272,26 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
 
   Widget _buildLegalGroup(ThemeColors colors) {
     return _SettingGroup(
-      title: '法律声明',
-      subtitle: '使用条款与免责声明',
+      title: '关于 Lume',
+      subtitle: '项目说明',
       colors: colors,
       children: [
         _buildLegalItem(
           colors,
-          '数据与内容责任',
-          '本项目不直接获取、存储、传输任何音乐数据或版权内容，仅提供插件运行框架。用户通过插件获取的所有数据，其合法性由插件提供者及用户自行负责。',
+          '开源项目',
+          'Lume 基于 Mint-Music 二次开发，采用开源许可发布；同时参考了 Kazumi 的规则镜像机制与本项目前身 Kazoomi 的「一起听」实现。',
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
-          '版权合规要求',
-          '用户承诺仅通过合规插件获取音乐相关信息，且获取、使用版权内容的行为符合相关法律法规，不侵犯任何第三方合法权益。',
+          '源规则',
+          '榜单、搜索与音频元数据来自内置 JSON 规则及第三方公开接口，规则可在「设置 → 源规则」中查看、编辑，并支持从任意 GitHub 镜像地址导入。',
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
-          '使用限制',
-          '本项目仅允许用于非商业、纯技术学习目的，禁止用于任何商业运营、盈利活动，禁止修改后用于侵犯第三方权益的场景。',
+          '一起听',
+          '「一起听」支持浏览器房间链接（自建中继）与局域网直连（同一 Wi-Fi 或 UU 联机房），项目本身不托管房间数据。',
         ),
       ],
     );
@@ -4343,8 +4346,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
 
   Widget _buildContactGroup(BuildContext context, ThemeColors colors) {
     return _SettingGroup(
-      title: '联系方式',
-      subtitle: '如有技术问题或合作意向，请通过以下方式联系',
+      title: '项目链接',
+      subtitle: '问题反馈与源代码',
       colors: colors,
       children: [
         _SettingRow(
@@ -4355,17 +4358,20 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           colors: colors,
           onTap: () => _openUrl(
             context,
-            'https://github.com/kingmuchen/Mint-Music/issues',
+            'https://github.com/XiaoC-pro/lume/issues',
           ),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.language,
-          title: '官方网站',
-          subtitle: '访问项目主页',
+          title: '项目主页',
+          subtitle: 'release 版本与更新说明',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(context, 'https://kingmc.mintmusic.ccwu.cc'),
+          onTap: () => _openUrl(
+            context,
+            'https://github.com/XiaoC-pro/lume/releases',
+          ),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4374,7 +4380,10 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           subtitle: '查看源代码',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(context, 'https://github.com/kingmuchen/Mint-Music'),
+          onTap: () => _openUrl(
+            context,
+            'https://github.com/XiaoC-pro/lume',
+          ),
         ),
       ],
     );

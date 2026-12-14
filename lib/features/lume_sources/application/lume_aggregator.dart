@@ -387,10 +387,14 @@ class LumeAggregator {
   // 播放解析（自动换源）
   // ---------------------------------------------------------------------------
 
+  /// 上次解析成功的那条候选（含源和 trackId），下次重播直接试它，不再全站重搜。
+  final Map<String, _LumeCandidate> _fastCandidate =
+      <String, _LumeCandidate>{};
+
   Future<String?> resolve(Song song) async {
     final key = _dedupeKey(song.title, song.artist);
-    // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
     final knownFast = _fastRule[key];
+    // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
     if (knownFast != null) {
       final candidates = _candidatesOf(song);
       final preferred = candidates.where((c) => c.ruleId == knownFast);
@@ -406,20 +410,91 @@ class LumeAggregator {
       return result.url;
     }
     _PlayResult? partial = result?.partial == true ? result : null;
-    // 榜单歌 / 元数据歌：按歌名+歌手重新聚合搜一次，命中再解析。
-    final match = await _runtime.findBestMatch(song.title, song.artist);
-    if (match != null) {
-      result = await _racePlay(_candidatesOf(match));
-      if (result != null) {
-        if (!result.partial) {
-          _fastRule[key] = result.ruleId;
-          return result.url;
-        }
-        partial ??= result;
-      }
+
+    // 榜单歌 / 元数据歌：上次解析成功的那条候选先试一次。
+    final fastCandidate = _fastCandidate[key];
+    if (fastCandidate != null) {
+      final hit = await _play(fastCandidate);
+      if (hit != null && !hit.partial) return hit.url;
+    }
+
+    // 按歌名+歌手在所有音源里流式匹配：哪个源先搜出匹配就先解析哪个，
+    // 放出完整直链立刻返回，不等慢源；所有命中项都竞速，不再死磕最高分那一条。
+    result = await _resolveBySearch(song, key, song.artist);
+    if (result == null && song.artist.isNotEmpty) {
+      // 「歌名+歌手」被某些源的搜索拆坏了，只搜歌名兜底。
+      result = await _resolveBySearch(song, key, '');
+    }
+    if (result != null) {
+      if (!result.partial) return result.url;
+      partial ??= result;
     }
     // 实在只有 30 秒试听，也好过什么都没有 —— 交给上层提示「这是试听」。
     return partial?.url;
+  }
+
+  Future<_PlayResult?> _resolveBySearch(
+    Song song,
+    String key,
+    String artist,
+  ) {
+    final completer = Completer<_PlayResult?>();
+    _PlayResult? partial;
+    final seen = <String>{};
+    final queue = <_LumeCandidate>[];
+    var running = 0;
+    var searching = true;
+    var aborted = false;
+
+    void pump() {
+      while (!aborted && running < 6 && queue.isNotEmpty) {
+        final candidate = queue.removeAt(0);
+        running++;
+        _play(candidate).then((result) {
+          if (result == null) return;
+          if (!result.partial) {
+            if (!completer.isCompleted) {
+              aborted = true;
+              _fastRule[key] = result.ruleId;
+              _fastCandidate[key] = candidate;
+              completer.complete(result);
+            }
+          } else {
+            partial ??= result;
+          }
+        }).whenComplete(() {
+          running--;
+          pump();
+        });
+      }
+      if (!searching && running == 0 && queue.isEmpty && !completer.isCompleted) {
+        completer.complete(partial);
+      }
+    }
+
+    unawaited(
+      _runtime
+          .searchMatchesStream(
+            song.title,
+            artist,
+            onMatches: (matches) {
+              if (aborted) return;
+              for (final item in matches.take(4)) {
+                for (final candidate in _candidatesOf(item.song)) {
+                  if (seen.add('${candidate.ruleId}|${candidate.trackId}')) {
+                    queue.add(candidate);
+                  }
+                }
+              }
+              pump();
+            },
+          )
+          .whenComplete(() {
+            searching = false;
+            pump();
+          }),
+    );
+    return completer.future;
   }
 
   /// 并发体检多个候选源：谁先给出「完整可播放」的直链就用谁，

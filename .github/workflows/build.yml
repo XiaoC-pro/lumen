@@ -1,4 +1,4 @@
-name: build
+﻿name: build
 
 # 推 tag（v*）自动出包并发布 Release（APK + 未签名 IPA）；也可以手动跑一次拿产物。
 on:
@@ -8,7 +8,7 @@ on:
 
 env:
   FLUTTER_VERSION: '3.50.3'
-  APP_VERSION_NAME: 'b2'
+  APP_VERSION_NAME: 'b3'
 
 jobs:
   android:
