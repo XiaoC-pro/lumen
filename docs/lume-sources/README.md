@@ -1,4 +1,4 @@
-# Lume 音乐源规则镜像仓
+﻿# Lume 音乐源规则镜像仓
 
 把整个目录推到任意静态托管（GitHub Pages / raw / jsDelivr / Gitee / 自己的 Nginx），
 然后在 App 里「设置 → 音乐源 → 镜像地址」填 `lume-sources.json` 的地址，就能一键同步全部源。
@@ -15,13 +15,11 @@
 | 酷我音乐 | `kuwo.json` | 40 | 免费曲目给完整 128kbps mp3；带「热歌榜」「短视频热歌榜」 |
 | 网易云音乐（官方接口） | `netease-open.json` | 38 | 网页版官方搜索 + `song/media/outer/url` 外链 |
 | 网易云音乐（备用） | `netease-outer.json` | 35 | 第三方聚合搜索 + 官方外链 |
-| QQ 音乐 | `vkeys-qq.json` | 30 | VIP 试听由 `rejectIf` 当场拦掉，只留完整直链 |
 | 网易云（GD 镜像） | `gd-netease.json` | 25 | 搜索 + 320k 直链，免费无 key |
 | JOOX（GD 镜像） | `gd-joox.json` | 20 | 港台曲库偏多 |
 | iTunes 试听 | `itunes-cn.json` | 10 | Apple 30 秒试听 + 中港台榜单，只在别的源都放不了时兜底 |
-| Radio Browser 电台 | `radio-browser.json` | 10 | 全球网络电台直播流 |
 | MyFreeMP3 曲库 | `myfreemp3.json` | 5 | 只补元数据（`metadataOnly`），本身没有直链 |
-| HTML 站点模板 | `template-html.json` | 0 | 停用状态：复制一份改成任意网页站的抓取规则 |
+| 咪咕音乐（曲库索引） | `migu.json` | 60 | 中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（`metadataOnly`），歌词也优先从这里取 |
 
 同一首歌多源命中时列表里只显示一条（歌名 + 歌手，不标源），
 播放时按 `weight` 和实测延迟挑源，拿到直链先过**体检器**（HEAD/Range 探真实长度），

@@ -13,6 +13,19 @@ import 'features/player/presentation/widgets/amll_lyric_player.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // release 包里未捕获的 build 异常默认渲染成一整块灰色，用户只会看到「灰屏」，
+  // 完全不知道该点哪里。换成带文字的最小错误页，至少能看出是哪块炸了。
+  ErrorWidget.builder = (details) => Container(
+        color: const Color(0xFF121212),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          '这块内容渲染失败了\n${details.exceptionAsString()}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Color(0xFFB3B3B3), fontSize: 13),
+        ),
+      );
+
   // Image cache budgets are applied by App.build() from QualitySettings so
   // they can be re-applied when the frame budget monitor degrades the tier.
   HttpOverrides.global = _NeteaseImageHttpOverrides();

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/player/domain/models/song.dart';
+import '../data/lume_artist_alias.dart';
 import '../data/lume_source_engine.dart';
 import '../data/lume_source_repository.dart';
 import '../data/lume_stream_auditor.dart';
@@ -161,7 +162,7 @@ class LumeAggregator {
     }
   }
 
-  /// 歌手页：把所有源按歌手名搜一遍，筛出 artist 里含这个名字的歌。
+  /// 歌手页：把所有源按歌手名（含中英文别名）搜一遍，筛出 artist 里含这个名字的歌。
   Future<List<Song>> artistSongs(
     String artist, {
     int perSource = 20,
@@ -169,34 +170,112 @@ class LumeAggregator {
   }) async {
     final name = artist.trim();
     if (name.isEmpty) return const [];
-    final songs = await search(name, perSource: perSource, max: max * 2);
-    final needle = _normalize(name);
-    final filtered = songs.where((song) {
-      final fields = _splitArtists(song.artist);
-      return fields.any((item) => _normalize(item).contains(needle)) ||
-          _normalize(song.artist).contains(needle);
-    }).toList();
-    return (filtered.isEmpty ? songs : filtered).take(max).toList(growable: false);
+    // 「周杰伦」和「Jay Chou」是同一个人：两种写法各搜一遍再合并去重，
+    // 否则歌手页永远只显示一半的歌。
+    final variants = LumeArtistAliases.variants(name);
+    final needles = variants.map(_normalize).toList();
+    final buckets = await Future.wait(
+      variants.map(
+        (variant) => search(variant, perSource: perSource, max: max),
+      ),
+    );
+    final seen = <String>{};
+    final merged = <Song>[];
+    for (var i = 0; i < buckets.length; i++) {
+      final needle = needles[i];
+      for (final song in buckets[i]) {
+        final fields = _splitArtists(song.artist).map(_normalize).toList();
+        final matches = fields.any(
+              (item) => item.contains(needle) || needle.contains(item),
+            ) ||
+            _normalize(song.artist).contains(needle);
+        if (!matches) continue;
+        final key = '${_normalize(song.title)}|${_normalize(song.artist)}';
+        if (!seen.add(key)) continue;
+        merged.add(song);
+        if (merged.length >= max) break;
+      }
+      if (merged.length >= max) break;
+    }
+    if (merged.isNotEmpty) return merged;
+    // 一个都没匹配上（歌手名写法特别怪）时退回原始搜索结果，不要让页面空掉。
+    return (await search(name, perSource: perSource, max: max * 2))
+        .take(max)
+        .toList(growable: false);
   }
 
-  /// 从一批搜索结果里抽出歌手入口（按出现次数排序）。
+  /// 从一批搜索结果里抽出歌手入口（按出现次数排序，中英文名已归一）。
   List<LumeArtistHit> artistsFrom(List<Song> songs, {int max = 6}) {
     final counts = <String, int>{};
     final covers = <String, String?>{};
+    // 先按「别名表 + 歌名重合度」把人归到一起，再统计。
+    final titles = <String, Set<String>>{};
     for (final song in songs) {
-      for (final name in _splitArtists(song.artist)) {
-        if (name.isEmpty) continue;
+      final title = _normalizeTitle(song.title);
+      for (final raw in _splitArtists(song.artist)) {
+        if (raw.isEmpty) continue;
+        final name = LumeArtistAliases.canonical(raw);
         counts[name] = (counts[name] ?? 0) + 1;
         covers.putIfAbsent(name, () => song.coverUrl);
+        if (title.isNotEmpty) titles.putIfAbsent(name, () => {}).add(title);
       }
     }
-    final sorted = counts.entries.toList()
+    final parent = <String, String>{for (final name in counts.keys) name: name};
+    String find(String name) {
+      var root = name;
+      while (parent[root] != root) {
+        root = parent[root]!;
+      }
+      while (parent[name] != root) {
+        final next = parent[name]!;
+        parent[name] = root;
+        name = next;
+      }
+      return root;
+    }
+
+    final names = counts.keys.toList();
+    for (var i = 0; i < names.length; i++) {
+      for (var j = i + 1; j < names.length; j++) {
+        final a = titles[names[i]] ?? const <String>{};
+        final b = titles[names[j]] ?? const <String>{};
+        if (a.isEmpty || b.isEmpty) continue;
+        final overlap = a.intersection(b).length;
+        final smaller = a.length < b.length ? a.length : b.length;
+        if (overlap >= 3 && overlap * 10 >= smaller * 6) {
+          final ra = find(names[i]);
+          final rb = find(names[j]);
+          if (ra != rb) {
+            // 歌多的当代表；歌数一样时留中文名（更贴近用户搜索词）。
+            final scoreA = counts[ra]! * 2 + (_hasCjk(ra) ? 1 : 0);
+            final scoreB = counts[rb]! * 2 + (_hasCjk(rb) ? 1 : 0);
+            parent[scoreA >= scoreB ? rb : ra] = scoreA >= scoreB ? ra : rb;
+          }
+        }
+      }
+    }
+
+    final merged = <String, int>{};
+    final mergedCovers = <String, String?>{};
+    for (final name in names) {
+      final root = find(name);
+      merged[root] = (merged[root] ?? 0) + counts[name]!;
+      mergedCovers.putIfAbsent(root, () => covers[name]);
+    }
+    final sorted = merged.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return [
       for (final entry in sorted.take(max))
-        LumeArtistHit(name: entry.key, cover: covers[entry.key]),
+        LumeArtistHit(name: entry.key, cover: mergedCovers[entry.key]),
     ];
   }
+
+  static String _normalizeTitle(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？"]'), '');
+
+  static bool _hasCjk(String value) =>
+      value.codeUnits.any((unit) => unit >= 0x4E00 && unit <= 0x9FFF);
+
 
   // ---------------------------------------------------------------------------
   // 推荐 / 榜单

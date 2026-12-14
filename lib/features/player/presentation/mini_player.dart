@@ -16,6 +16,9 @@ class MiniPlayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(themeColorsProvider);
+    // 音频服务没就绪就别碰播放器 state：release 包里那个 StateError 会渲染成
+    // 一整块灰屏，看起来像「页面加载失败」。
+    if (!ref.watch(audioServiceReadyProvider)) return const SizedBox.shrink();
     ref.watch(currentSongIdentityProvider);
     final song = ref.read(playbackControllerProvider).currentSong;
     final isPlaying = ref.watch(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/l10n/han_converter.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../lume_sources/data/lume_lyric_lookup.dart';
 import '../../settings/application/settings_providers.dart';
 import '../domain/models/song.dart';
 import '../domain/models/lyric_line.dart';
@@ -102,6 +103,9 @@ class LyricController extends StateNotifier<LyricState> {
 
   LyricController(this._musicSourceManager, this._ttmlDbService, [this._cache])
     : super(const LyricState());
+
+  /// 聚合源歌词兜底（按歌名 + 歌手找 LRC）。
+  final LumeLyricLookup _lumeLyricLookup = LumeLyricLookup();
 
   /// 歌词语言变化时调用:只重跑转换,不重新拉取/解析歌词。
   void applyLyricLocale(AppLocale locale) {
@@ -323,6 +327,19 @@ class LyricController extends StateNotifier<LyricState> {
         } catch (_) {
           lrc = null;
         }
+      }
+
+      // 聚合源的歌 id 是各站点自己的编号，按 id 查歌词基本全落空。
+      // 这里按「歌名 + 歌手」补一次（网易云 → 酷狗），只在真的没歌词时才发请求。
+      if ((lrc == null || lrc.isEmpty) &&
+          (crlyric == null || crlyric.isEmpty) &&
+          LumeLyricLookup.appliesTo(song)) {
+        try {
+          lrc = await _lumeLyricLookup.lrcFor(song).timeout(_lyricFetchTimeout);
+        } catch (_) {
+          lrc = null;
+        }
+        if (requestId != _requestId) return;
       }
 
       // 2. crlyric 只解析一次：既用于「在线逐字」判定，也作为候选歌词，

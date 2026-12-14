@@ -51,12 +51,18 @@ class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
       ),
       body: songsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            '加载失败：$error',
-            style: TextStyle(color: colors.textSecondary),
-          ),
+        error: (error, _) => _Message(
+          title: '加载失败',
+          detail: '$error',
+          colors: colors,
+          onRetry: () {
+            ref.invalidate(lumeArtistProfileProvider(widget.artist));
+            ref.invalidate(
+              lumeArtistSongsProvider(
+                (artist: widget.artist, byTime: _sort == _SortMode.time),
+              ),
+            );
+          },
         ),
         data: (songs) {
           return ListView.builder(
@@ -77,6 +83,22 @@ class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
                   sort: _sort,
                   onSort: (mode) => setState(() => _sort = mode),
                   onPlayAll: () => playLumeList(ref, songs),
+                );
+              }
+              if (index == 1 && songs.isEmpty) {
+                return _Message(
+                  title: '暂时没找到这个歌手的歌',
+                  detail: '网易云和多源聚合都没返回曲目，换个歌手名试试，或者稍后重试。',
+                  colors: colors,
+                  onRetry: () {
+                    ref.invalidate(lumeArtistProfileProvider(widget.artist));
+                    ref.invalidate(
+                      lumeArtistSongsProvider(
+                        (artist: widget.artist,
+                            byTime: _sort == _SortMode.time),
+                      ),
+                    );
+                  },
                 );
               }
               final song = songs[index - 1];
@@ -183,8 +205,55 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _SortChip extends StatelessWidget {
-  const _SortChip({
+/// 空态 / 错误态：给一句人话 + 一个重试按钮，别让用户对着空白页发呆。
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.title,
+    required this.detail,
+    required this.colors,
+    required this.onRetry,
+  });
+
+  final String title;
+  final String detail;
+  final ThemeColors colors;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+      child: Column(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 40, color: colors.textHint),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            detail,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.tonal(
+            onPressed: onRetry,
+            child: const Text('重试'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SortChip extends StatelessWidget {  const _SortChip({
     required this.label,
     required this.active,
     required this.onTap,

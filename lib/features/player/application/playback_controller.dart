@@ -47,6 +47,12 @@ final audioHandlerProvider = Provider<MusicAudioHandler>((ref) {
   return audioHandler;
 });
 
+/// 音频服务就绪标志。UI 层在画任何碰播放器的组件之前先看它，
+/// 没就绪就当「暂无可播放内容」空着画，避免 release 包里整页灰屏。
+final audioServiceReadyProvider = Provider<bool>((ref) {
+  return isAudioServiceReady;
+});
+
 /// Low-frequency position for UI layers that only need a time anchor
 /// (lyrics / WebView). The high-frequency position stays inside
 /// PlaybackState for progress bars and internal playback logic.

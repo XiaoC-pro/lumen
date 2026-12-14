@@ -62,6 +62,11 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
         title: const Text('音乐源规则'),
         actions: [
           IconButton(
+            tooltip: '体检：逐个源跑一次真实请求',
+            onPressed: _busy ? null : () => _checkAll(context),
+            icon: const Icon(Icons.monitor_heart_outlined),
+          ),
+          IconButton(
             tooltip: '导出规则 JSON（可发布成镜像）',
             onPressed: () => _showExport(context, notifier.exportJson()),
             icon: const Icon(Icons.ios_share),
@@ -257,6 +262,84 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// 体检：对每个源跑一次「搜索 + 解析播放地址」，让用户直接看到哪些源还能用。
+  Future<void> _checkAll(BuildContext context) async {
+    final rules =
+        ref.read(lumeSourcesProvider).valueOrNull ?? const <LumeSourceRule>[];
+    if (rules.isEmpty) return;
+    final results = <String, LumeSourceHealth>{};
+    var index = 0;
+    var started = false;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          if (!started) {
+            started = true;
+            // 对话框首帧之后再开跑，避免在 build 里 setState。
+            WidgetsBinding.instance.addPostFrameCallback((_) async {
+              for (final rule in rules) {
+                final health =
+                    await ref.read(lumeSourceHealthProvider(rule.id).future);
+                results[rule.id] = health;
+                index++;
+                if (dialogContext.mounted) setDialogState(() {});
+              }
+            });
+          }
+          final theme = Theme.of(context);
+          return AlertDialog(
+            title: Text('源体检 ${index}/${rules.length}'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final rule in rules)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: _healthIcon(results[rule.id], theme),
+                        title: Text(rule.name),
+                        subtitle: Text(
+                          results[rule.id] == null
+                              ? '检测中…'
+                              : '${results[rule.id]!.detail}'
+                                  ' · ${results[rule.id]!.millis}ms',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(index >= rules.length ? '关闭' : '后台继续'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _healthIcon(LumeSourceHealth? health, ThemeData theme) {
+    if (health == null) {
+      return const SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
+    return Icon(
+      health.ok ? Icons.check_circle : Icons.error_outline,
+      color: health.ok ? theme.colorScheme.primary : theme.colorScheme.error,
     );
   }
 

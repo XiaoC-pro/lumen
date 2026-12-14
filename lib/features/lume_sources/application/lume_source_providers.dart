@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/lume_artist_alias.dart';
 import '../data/lume_artist_catalog.dart';
 import '../data/lume_source_catalog.dart';
 import '../data/lume_source_repository.dart';
@@ -171,6 +172,83 @@ final lumeSourceInfosProvider = Provider<List<SourceInfo>>((ref) {
 });
 
 /// 聚合器：搜索去重、自动换源、榜单。
+/// 单个源的体检结果。
+class LumeSourceHealth {
+  const LumeSourceHealth({
+    required this.ok,
+    required this.detail,
+    required this.millis,
+  });
+
+  final bool ok;
+  final String detail;
+  final int millis;
+}
+
+/// 给每个源跑一次真实请求（搜索 + 取播放地址），返回是否可用。
+///
+/// 公开的音乐接口三天两头挂，用户看到「源都在但都放不了」也没法自查。
+/// 这里就用「周杰伦」搜一首、顺手解析播放地址，能不能出直链一目了然。
+final lumeSourceHealthProvider =
+    FutureProvider.autoDispose.family<LumeSourceHealth, String>(
+  (ref, ruleId) async {
+    final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+    LumeSourceRule? rule;
+    for (final item in rules) {
+      if (item.id == ruleId) {
+        rule = item;
+        break;
+      }
+    }
+    if (rule == null) {
+      return const LumeSourceHealth(ok: false, detail: '规则不存在', millis: 0);
+    }
+    if (!rule.enabled) {
+      return const LumeSourceHealth(ok: false, detail: '已停用', millis: 0);
+    }
+    final watch = Stopwatch()..start();
+    try {
+      final engine = (await LumeRuleRuntime.ensure()).engine;
+      final tracks = await engine.search(rule, '周杰伦', limit: 3);
+      if (tracks.isEmpty) {
+        return LumeSourceHealth(
+          ok: false,
+          detail: '搜不到结果',
+          millis: watch.elapsedMilliseconds,
+        );
+      }
+      if (rule.metadataOnly) {
+        return LumeSourceHealth(
+          ok: true,
+          detail: '元数据可用（${tracks.length} 条）',
+          millis: watch.elapsedMilliseconds,
+        );
+      }
+      for (final track in tracks) {
+        final url = await engine.resolvePlayUrl(rule, track);
+        if (url != null && url.isNotEmpty) {
+          return LumeSourceHealth(
+            ok: true,
+            detail: '可播放（${track.title}）',
+            millis: watch.elapsedMilliseconds,
+          );
+        }
+      }
+      return LumeSourceHealth(
+        ok: false,
+        detail: '搜到歌但没有直链',
+        millis: watch.elapsedMilliseconds,
+      );
+    } catch (error) {
+      return LumeSourceHealth(
+        ok: false,
+        detail: '请求失败：$error',
+        millis: watch.elapsedMilliseconds,
+      );
+    }
+  },
+);
+
 final lumeAggregatorProvider = FutureProvider<LumeAggregator>((ref) async {
   final runtime = await LumeRuleRuntime.ensure();
   return runtime.aggregator;
@@ -194,24 +272,40 @@ final lumeArtistCatalogProvider = Provider<LumeArtistCatalog>((ref) {
 /// 歌手资料（头像、专辑数、歌曲数），拿不到就返回 null。
 final lumeArtistProfileProvider =
     FutureProvider.family<LumeArtistProfile?, String>((ref, artist) async {
-  return ref.watch(lumeArtistCatalogProvider).profile(artist);
+  return ref
+      .watch(lumeArtistCatalogProvider)
+      .profile(LumeArtistAliases.canonical(artist));
 });
 
 /// 歌手页曲目。
+///
+/// 网易云这条链是「尽力而为」：搜索接口挂掉、返回空、或者艺人 id 失效，
+/// 都直接退回多源聚合，绝不让歌手页变成一片空白。
 final lumeArtistSongsProvider = FutureProvider.family<List<Song>,
     ({String artist, bool byTime})>((ref, key) async {
   final catalog = ref.watch(lumeArtistCatalogProvider);
-  final profile = await ref.watch(lumeArtistProfileProvider(key.artist).future);
+  LumeArtistProfile? profile;
+  try {
+    profile = await ref.watch(lumeArtistProfileProvider(key.artist).future);
+  } catch (_) {
+    profile = null;
+  }
   if (profile != null && profile.hasId) {
-    final songs = await catalog.songs(
-      key.artist,
-      order: key.byTime ? LumeArtistOrder.time : LumeArtistOrder.hot,
-      profile: profile,
-    );
-    if (songs.isNotEmpty) return songs;
+    try {
+      final songs = await catalog.songs(
+        key.artist,
+        order: key.byTime ? LumeArtistOrder.time : LumeArtistOrder.hot,
+        profile: profile,
+      );
+      if (songs.isNotEmpty) return songs;
+    } catch (_) {
+      // 走下面的聚合兜底。
+    }
   }
   final aggregator = await ref.watch(lumeAggregatorProvider.future);
-  final fallback = await aggregator.artistSongs(key.artist);
+  final fallback = await aggregator.artistSongs(
+    LumeArtistAliases.canonical(key.artist),
+  );
   if (!key.byTime) return fallback;
   final list = [...fallback]
     ..sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
