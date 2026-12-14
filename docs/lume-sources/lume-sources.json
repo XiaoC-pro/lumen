@@ -11,7 +11,7 @@
     { "name": "酷狗音乐", "url": "kugou.json", "description": "移动端免签名接口，全曲库 + 飙升榜；付费曲无直链会自动跳过", "version": 2, "author": "lume" },
     { "name": "酷我音乐", "url": "kuwo.json", "description": "全曲主力：免费曲目给完整 128kbps mp3，带热歌榜/短视频热歌榜", "version": 2, "author": "lume" },
     { "name": "网易云（GD镜像）", "url": "gd-netease.json", "description": "搜索 + 320k 直链，免费无 key", "version": 4, "author": "lume" },
-    { "name": "JOOX（GD镜像）", "url": "gd-joox.json", "description": "搜索 + 320k 直链，港台曲库偏多", "version": 4, "author": "lume" },
+    { "name": "JOOX（GD镜像）", "url": "gd-joox.json", "description": "搜索 + 320k / FLAC 无损直链，港台曲库偏多", "version": 5, "author": "lume" },
     { "name": "MyFreeMP3 曲库", "url": "myfreemp3.json", "description": "只补曲库元数据，本身没有直链（metadataOnly）", "version": 1, "author": "lume" },
     { "name": "咪咕音乐（曲库索引）", "url": "migu.json", "description": "中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（metadataOnly），歌词也优先从这里取", "version": 1, "author": "lume" }
   ]
