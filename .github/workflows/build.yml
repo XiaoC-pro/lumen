@@ -43,13 +43,9 @@ jobs:
       - name: 打插件补丁（AGP 9 兼容）
         run: python3 toolchain/ci_patch_pubcache.py
 
-      - name: 生成 CI 签名证书
-        run: |
-          mkdir -p "$RUNNER_TEMP/ks"
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ks/ci.jks" -storetype JKS \
-            -keyalg RSA -keysize 2048 -validity 36500 -alias lume \
-            -storepass lume2024 -keypass lume2024 \
-            -dname "CN=Lume CI, OU=Lume, O=Lume, L=CI, ST=CI, C=CN" > /dev/null
+      # 仓库内置固定 keystore：每次构建签名一致，用户可以直接覆盖安装升级
+      - name: 检查签名证书
+        run: ls -l toolchain/lume-ci.jks
 
       - name: 缓存 Gradle
         uses: actions/cache@v4
@@ -67,7 +63,7 @@ jobs:
 
       - name: 构建 release APK
         env:
-          LUME_KEYSTORE: ${{ runner.temp }}/ks/ci.jks
+          LUME_KEYSTORE: ${{ github.workspace }}/toolchain/lume-ci.jks
           LUME_KEYSTORE_PASSWORD: lume2024
           LUME_KEY_ALIAS: lume
           LUME_KEY_PASSWORD: lume2024
