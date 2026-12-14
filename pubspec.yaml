@@ -1,7 +1,7 @@
 name: mintmusic
-description: "薄荷音乐 - A Flutter music player replicating CeruMusic for Android"
+description: "Lume · 开源免费听歌播放器（多源规则镜像 + 一起听）"
 publish_to: 'none'
-version: 1.2.5+12
+version: 1.0.0+1
 
 environment:
   sdk: ^3.11.4
@@ -46,6 +46,7 @@ dependencies:
   wasm_run: ^0.1.0+2
   wasm_run_flutter: ^0.1.0
   xml: ^6.5.0
+  html: ^0.15.6
   palette_generator: ^0.3.3+4
   gbk_codec: ^0.4.0
   connectivity_plus: ^6.1.0
@@ -84,6 +85,7 @@ flutter:
   assets:
     - assets/images/
     - assets/afp/
+    - assets/lume_sources/
     - assets/amll/amll-bundle.js
     - assets/amll/amll-core.css
     - assets/amll/lyric_player.html

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "Lume 源规则",
+  "description": "把这份索引 fork/托管到任意静态地址（GitHub raw、jsDelivr、Gitee raw、自己的服务器），在 App 的「源规则 → 镜像地址」里填进去即可一键同步。url 支持相对路径。",
+  "updatedAt": "2026-12-14",
+  "sources": [
+    {
+      "name": "Radio Browser 电台",
+      "url": "rules/radio-browser.json",
+      "description": "全球公开网络电台，免费无 key，直链直播流。",
+      "version": 2,
+      "author": "lume"
+    },
+    {
+      "name": "iTunes 试听",
+      "url": "rules/itunes-preview.json",
+      "description": "苹果官方 30 秒试听片段，适合找歌与测试一起听同步。",
+      "version": 2,
+      "author": "lume"
+    }
+  ]
+}

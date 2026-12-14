@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../lume_sources/application/lume_source_providers.dart';
 import '../domain/plugin_types.dart';
 import '../data/plugin_service.dart';
 import 'music_source_manager.dart';
@@ -78,9 +79,14 @@ final pluginTestServiceProvider = Provider<PluginTestService>((ref) {
 
 final pluginSupportedSourcesProvider = Provider<List<SourceInfo>>((ref) {
   ref.watch(pluginInitializedProvider);
+  // Lume 规则源也参与播放，所以拼进同一份列表。
+  final lumeSources = ref.watch(lumeSourceInfosProvider);
 
   final manager = ref.watch(musicSourceManagerProvider);
-  final sources = manager.getPluginSupportedSources();
+  final sources = <SourceInfo>[
+    ...manager.getPluginSupportedSources(),
+    ...lumeSources,
+  ];
   print('[PluginProviders] 获取插件支持的源数量: ${sources.length}');
   for (final source in sources) {
     print('[PluginProviders]   - ${source.id}: ${source.name}');
@@ -107,9 +113,13 @@ final v2PlaylistSectionViewProvider =
 
 final searchSupportedSourcesProvider = Provider<List<SourceInfo>>((ref) {
   ref.watch(pluginInitializedProvider);
+  final lumeSources = ref.watch(lumeSourceInfosProvider);
 
   final manager = ref.watch(musicSourceManagerProvider);
-  final sources = manager.getSearchSupportedSources();
+  final sources = <SourceInfo>[
+    ...manager.getSearchSupportedSources(),
+    ...lumeSources,
+  ];
   print('[PluginProviders] 获取支持搜索的源数量: ${sources.length}');
   for (final source in sources) {
     print('[PluginProviders]   - ${source.id}: ${source.name}');

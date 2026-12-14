@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "io.abner.flutter_js-release-2:/layout-v21/notification_action_tombstone.xml",
+        "source": "io.abner.flutter_js-core-1.13.1-6:/layout-v21/notification_action_tombstone.xml"
+    },
+    {
+        "merged": "io.abner.flutter_js-release-2:/layout-v21/notification_template_icon_group.xml",
+        "source": "io.abner.flutter_js-core-1.13.1-6:/layout-v21/notification_template_icon_group.xml"
+    },
+    {
+        "merged": "io.abner.flutter_js-release-2:/layout-v21/notification_template_custom_big.xml",
+        "source": "io.abner.flutter_js-core-1.13.1-6:/layout-v21/notification_template_custom_big.xml"
+    },
+    {
+        "merged": "io.abner.flutter_js-release-2:/layout-v21/notification_action.xml",
+        "source": "io.abner.flutter_js-core-1.13.1-6:/layout-v21/notification_action.xml"
+    }
+]

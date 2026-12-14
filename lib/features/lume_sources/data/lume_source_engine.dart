@@ -1,0 +1,414 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:html/parser.dart' as html_parser;
+import 'package:html/dom.dart' as dom;
+
+import '../../player/domain/models/song.dart';
+import '../domain/lume_source_rule.dart';
+
+/// 规则源搜出来的一条结果（还没变成 [Song]）。
+class LumeTrack {
+  const LumeTrack({
+    required this.id,
+    required this.title,
+    required this.artist,
+    this.album = '',
+    this.cover = '',
+    this.durationSeconds = 0,
+    this.detailUrl = '',
+    this.vars = const {},
+  });
+
+  final String id;
+  final String title;
+  final String artist;
+  final String album;
+  final String cover;
+  final int durationSeconds;
+  final String detailUrl;
+  final Map<String, String> vars;
+}
+
+/// 规则源执行器：把一份 [LumeSourceRule] 跑起来。
+///
+/// 这里刻意只依赖 dio + html，不碰 WebView：Kazumi 那种「规则 + 拦截请求」的
+/// 玩法在音乐站上很少需要，绝大多数站点要么有 JSON 接口，要么直链藏在网页源码
+/// 里，正则就够。真需要 JS 才能算签名的站点，走已有的 LX/Ceru 插件（JS 插件
+/// 体系本来就在)。
+class LumeSourceEngine {
+  LumeSourceEngine({Dio? dio})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 15),
+                followRedirects: true,
+                validateStatus: (status) => status != null && status < 500,
+              ),
+            );
+
+  final Dio _dio;
+
+  static const String defaultUserAgent =
+      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/124.0 Mobile Safari/537.36';
+
+  /// 按规则搜索，返回原始结果（不打缓存，调用方自己决定）。
+  Future<List<LumeTrack>> search(
+    LumeSourceRule rule,
+    String keyword, {
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final trimmed = keyword.trim();
+    if (trimmed.isEmpty) return const [];
+    final vars = <String, String>{
+      ...rule.vars,
+      'keyword': trimmed,
+      'page': '$page',
+      'limit': '$limit',
+    };
+    final url = _expand(rule.search.url, vars);
+    final body = _expand(rule.search.body, vars);
+    final response = await _request(
+      url,
+      method: rule.search.method,
+      body: body,
+      headers: rule.headers,
+    );
+
+    final useHtml = rule.kind == RuleKind.html ||
+        (rule.kind == RuleKind.hybrid && rule.search.items.contains(RegExp(r'[.#>\s]')));
+    if (useHtml || !_looksLikeJson(response)) {
+      return _searchHtml(rule, response, url, vars, limit);
+    }
+    return _searchJson(rule, response, vars, limit);
+  }
+
+  List<LumeTrack> _searchJson(
+    LumeSourceRule rule,
+    String raw,
+    Map<String, String> vars,
+    int limit,
+  ) {
+    final dynamic decoded = jsonDecode(raw);
+    final dynamic container =
+        rule.search.items.isEmpty ? decoded : _readPath(decoded, rule.search.items);
+    final List<dynamic> items;
+    if (container is List) {
+      items = container;
+    } else if (container is Map) {
+      items = [container];
+    } else {
+      return const [];
+    }
+    final tracks = <LumeTrack>[];
+    for (final item in items.take(limit)) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final title = _field(map, rule.search.fields['title'] ?? 'name');
+      if (title.isEmpty) continue;
+      final id = _field(map, rule.search.fields['id'] ?? 'id');
+      final cover = _field(map, rule.search.fields['cover'] ?? 'cover');
+      tracks.add(
+        LumeTrack(
+          id: id.isEmpty ? title : id,
+          title: title,
+          artist: _field(map, rule.search.fields['artist'] ?? 'artist'),
+          album: _field(map, rule.search.fields['album'] ?? 'album'),
+          cover: _coverUrl(rule, cover, id),
+          durationSeconds: _parseDuration(
+            _field(map, rule.search.fields['duration'] ?? 'duration'),
+          ),
+          detailUrl: _field(map, rule.search.fields['detail'] ?? ''),
+          vars: {
+            ...vars,
+            'id': id,
+            'title': title,
+            if (cover.isNotEmpty) 'cover': cover,
+          },
+        ),
+      );
+    }
+    return tracks;
+  }
+
+  List<LumeTrack> _searchHtml(
+    LumeSourceRule rule,
+    String raw,
+    String pageUrl,
+    Map<String, String> vars,
+    int limit,
+  ) {
+    final document = html_parser.parse(raw);
+    final items = document.querySelectorAll(rule.search.items);
+    final tracks = <LumeTrack>[];
+    for (final element in items.take(limit)) {
+      final title = _cssField(element, rule.search.fields['title'] ?? 'a@text');
+      if (title.isEmpty) continue;
+      final detail = _cssField(element, rule.search.fields['detail'] ?? 'a@href');
+      final cover = _cssField(element, rule.search.fields['cover'] ?? 'img@src');
+      final id = _cssField(element, rule.search.fields['id'] ?? '');
+      tracks.add(
+        LumeTrack(
+          id: id.isNotEmpty ? id : (detail.isNotEmpty ? detail : title),
+          title: title,
+          artist: _cssField(element, rule.search.fields['artist'] ?? ''),
+          album: _cssField(element, rule.search.fields['album'] ?? ''),
+          cover: _absoluteUrl(pageUrl, _coverUrl(rule, cover, id)),
+          durationSeconds: _parseDuration(
+            _cssField(element, rule.search.fields['duration'] ?? ''),
+          ),
+          detailUrl: _absoluteUrl(pageUrl, detail),
+          vars: {
+            ...vars,
+            'id': id,
+            'title': title,
+            'detail': _absoluteUrl(pageUrl, detail),
+            if (cover.isNotEmpty) 'cover': cover,
+          },
+        ),
+      );
+    }
+    return tracks;
+  }
+
+  /// 解析播放直链。返回 null 表示这条规则在这首歌上拿不到地址。
+  Future<String?> resolvePlayUrl(
+    LumeSourceRule rule,
+    LumeTrack track,
+  ) async {
+    final vars = <String, String>{...rule.vars, ...track.vars};
+    if (track.detailUrl.isNotEmpty && !vars.containsKey('detail')) {
+      vars['detail'] = track.detailUrl;
+    }
+    vars['id'] = track.id;
+    final play = rule.play;
+    final url = _expand(play.url, vars);
+    if (play.kind == PlayKind.template) {
+      return url.isEmpty ? null : url;
+    }
+
+    final headers = <String, String>{...rule.headers, ...play.headers};
+    final referer = play.referer.isNotEmpty
+        ? _expand(play.referer, vars)
+        : _originOf(url);
+    if (referer.isNotEmpty) headers.putIfAbsent('Referer', () => referer);
+
+    final raw = await _request(
+      url,
+      method: play.method,
+      body: _expand(play.body, vars),
+      headers: headers,
+    );
+
+    if (play.kind == PlayKind.regex) {
+      final pattern = RegExp(_expand(play.regex, vars));
+      final match = pattern.firstMatch(raw);
+      if (match == null) return null;
+      final candidate = match.groupCount >= 1 ? match.group(1) : match.group(0);
+      if (candidate == null || candidate.isEmpty) return null;
+      return _absoluteUrl(url, candidate);
+    }
+
+    // api 形态：JSON，直链可能被包一层（有的站点返回 {code:200,url:"..."}）。
+    try {
+      final dynamic decoded = jsonDecode(raw);
+      for (final entry in play.fields.entries) {
+        final value = _readPath(decoded, entry.value);
+        if (value is String && value.startsWith('http')) {
+          return _absoluteUrl(url, value);
+        }
+      }
+    } catch (_) {
+      // 有的「api」其实返回纯文本直链。
+      final text = raw.trim();
+      if (text.startsWith('http')) return text;
+    }
+    return null;
+  }
+
+  /// 搜索并转成 [Song]，供搜索/一起听复用。
+  Future<List<Song>> searchSongs(
+    LumeSourceRule rule,
+    String keyword, {
+    int page = 1,
+    int limit = 30,
+  }) async {
+    final tracks = await search(rule, keyword, page: page, limit: limit);
+    return tracks.map((track) => toSong(rule, track)).toList(growable: false);
+  }
+
+  Song toSong(LumeSourceRule rule, LumeTrack track) {
+    return Song(
+      id: '${rule.id}_${track.id}',
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      duration: track.durationSeconds,
+      coverUrl: track.cover.isEmpty ? null : track.cover,
+      source: rule.sourceId,
+      lx: {
+        'lumeRuleId': rule.id,
+        'lumeTrackId': track.id,
+        'lumeVars': track.vars,
+        if (track.detailUrl.isNotEmpty) 'lumeDetail': track.detailUrl,
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 内部工具
+  // ---------------------------------------------------------------------------
+
+  Future<String> _request(
+    String url, {
+    required String method,
+    required String body,
+    required Map<String, String> headers,
+  }) async {
+    if (url.isEmpty) return '';
+    final finalHeaders = <String, String>{
+      'User-Agent': defaultUserAgent,
+      ...headers,
+    };
+    final response = await _dio.request<String>(
+      url,
+      data: method == 'GET' ? null : body,
+      options: Options(
+        method: method,
+        headers: finalHeaders,
+        responseType: ResponseType.plain,
+        followRedirects: true,
+      ),
+    );
+    final data = response.data;
+    return data ?? '';
+  }
+
+  bool _looksLikeJson(String raw) {
+    final trimmed = raw.trimLeft();
+    return trimmed.startsWith('{') || trimmed.startsWith('[');
+  }
+
+  /// 模板变量替换：`{keyword}` 会做 URL 编码，其余原样（调用方自己编码 id）。
+  String _expand(String template, Map<String, String> vars) {
+    if (template.isEmpty) return '';
+    var result = template;
+    for (final entry in vars.entries) {
+      final value = entry.key == 'keyword'
+          ? Uri.encodeQueryComponent(entry.value)
+          : entry.value;
+      result = result.replaceAll('{${entry.key}}', value);
+    }
+    return result;
+  }
+
+  String _field(Map<String, dynamic> map, String path) {
+    if (path.isEmpty) return '';
+    final value = _readPath(map, path);
+    if (value == null) return '';
+    // 很多接口把 artist 给成数组（`["周杰伦","李玖哲"]`），拼起来更符合直觉。
+    if (value is List) {
+      return value
+          .where((item) => item != null && item.toString().trim().isNotEmpty)
+          .map((item) => item.toString().trim())
+          .join(' / ');
+    }
+    return value.toString();
+  }
+
+  /// 极简 JSON 路径：`data.list`、`items[0].url`、`url`。
+  dynamic _readPath(dynamic node, String path) {
+    if (path.isEmpty) return node;
+    dynamic current = node;
+    for (final rawSegment in path.split('.')) {
+      if (current == null) return null;
+      var segment = rawSegment;
+      final bracket = RegExp(r'^(.*?)\[(\d+)\]$').firstMatch(segment);
+      if (bracket != null) {
+        segment = bracket.group(1) ?? '';
+        final index = int.parse(bracket.group(2)!);
+        if (segment.isNotEmpty) {
+          if (current is! Map) return null;
+          current = current[segment];
+        }
+        if (current is! List || index >= current.length) return null;
+        current = current[index];
+        continue;
+      }
+      if (current is! Map) return null;
+      current = current[segment];
+    }
+    return current;
+  }
+
+  String _cssField(dom.Element element, String spec) {
+    if (spec.isEmpty) return '';
+    final at = spec.lastIndexOf('@');
+    if (at <= 0) {
+      final node = element.querySelector(spec);
+      return node?.text.trim() ?? '';
+    }
+    final selector = spec.substring(0, at);
+    final attribute = spec.substring(at + 1).trim();
+    final node = element.querySelector(selector);
+    if (node == null) return '';
+    switch (attribute) {
+      case 'text':
+        return node.text.trim();
+      case 'html':
+        return node.innerHtml;
+      default:
+        final value = node.attributes[attribute];
+        if (value != null) return value.trim();
+        return '';
+    }
+  }
+
+  String _coverUrl(LumeSourceRule rule, String cover, String id) {
+    if (rule.coverTemplate.isEmpty || cover.isEmpty && id.isEmpty) {
+      return cover;
+    }
+    return rule.coverTemplate
+        .replaceAll('{cover}', cover)
+        .replaceAll('{id}', id);
+  }
+
+  int _parseDuration(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return 0;
+    if (text.contains(':')) {
+      var seconds = 0;
+      for (final part in text.split(':')) {
+        final value = int.tryParse(part.trim()) ?? 0;
+        seconds = seconds * 60 + value;
+      }
+      return seconds;
+    }
+    final value = int.tryParse(text) ?? 0;
+    // 超过 4 位数基本就是毫秒（`214000`），除以 1000。
+    return value > 10000 ? value ~/ 1000 : value;
+  }
+
+  String _absoluteUrl(String base, String maybeRelative) {
+    if (maybeRelative.isEmpty) return '';
+    final uri = Uri.tryParse(maybeRelative);
+    if (uri != null && uri.hasScheme) return maybeRelative;
+    final baseUri = Uri.tryParse(base);
+    if (baseUri == null) return maybeRelative;
+    try {
+      return baseUri.resolve(maybeRelative).toString();
+    } catch (_) {
+      return maybeRelative;
+    }
+  }
+
+  String _originOf(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return '';
+    return '${uri.scheme}://${uri.host}/';
+  }
+}

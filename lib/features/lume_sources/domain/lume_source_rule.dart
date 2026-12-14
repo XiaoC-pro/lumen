@@ -1,0 +1,252 @@
+import 'dart:convert';
+
+/// Lume 源规则（和 Kazumi 的动漫源规则一个思路：一份 JSON 描述站点怎么搜、
+/// 怎么拿播放地址，不需要写代码就能加源）。
+///
+/// 三种形态：
+///  * `api`  —— 站点本身有 JSON 接口，用 [RuleSearch.items] 指定数组位置，
+///               字段用 JSON 路径取值；
+///  * `html` —— 站点只有网页，用 CSS 选择器抓列表（`a.title@text`、
+///               `img@src` 这种写法，`@text` 取文本，`@属性名` 取属性）；
+///  * `hybrid` —— 搜用 CSS、播用接口（或反过来），两段各自声明。
+///
+/// 播放地址解析（[RulePlay]）支持：
+///  * `api`：请求 JSON，按 [RulePlay.fields] 里的路径取直链；
+///  * `regex`：请求网页（或详情页），用正则第 1 组抓直链；
+///  * `template`：直接由模板拼出来（有些站点的直链是纯参数）。
+class LumeSourceRule {
+  const LumeSourceRule({
+    required this.id,
+    required this.name,
+    required this.search,
+    required this.play,
+    this.description = '',
+    this.version = 1,
+    this.author = '',
+    this.kind = RuleKind.api,
+    this.headers = const {},
+    this.vars = const {},
+    this.coverTemplate = '',
+    this.enabled = true,
+  });
+
+  /// 所有 Lume 规则源的 sourceId 都以这个前缀开头，避免和 LX/Ceru 插件撞车。
+  static const String idPrefix = 'lume:';
+
+  final String id;
+  final String name;
+  final String description;
+  final int version;
+  final String author;
+  final RuleKind kind;
+  final Map<String, String> headers;
+
+  /// 规则级变量，比如 `{"source": "netease"}`，会在模板里替换 `{source}`。
+  final Map<String, String> vars;
+
+  /// 封面地址模板，支持 `{cover}` 与 `{id}`，留空则用搜索结果的原始封面值。
+  final String coverTemplate;
+  final bool enabled;
+  final RuleSearch search;
+  final RulePlay play;
+
+  String get sourceId => '$idPrefix$id';
+
+  static LumeSourceRule? tryParse(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return LumeSourceRule.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  factory LumeSourceRule.fromJson(Map<String, dynamic> json) {
+    final search = json['search'];
+    final play = json['play'];
+    if (search is! Map || play is! Map) {
+      throw const FormatException('规则缺少 search / play 段');
+    }
+    final rawId = json['id']?.toString() ?? '';
+    final name = json['name']?.toString() ?? '';
+    if (name.isEmpty) throw const FormatException('规则缺少 name');
+    return LumeSourceRule(
+      id: rawId.isNotEmpty
+          ? rawId
+          : name.hashCode.toRadixString(16).replaceAll('-', ''),
+      name: name,
+      description: json['description']?.toString() ?? '',
+      version: json['version'] is int
+          ? json['version'] as int
+          : int.tryParse(json['version']?.toString() ?? '') ?? 1,
+      author: json['author']?.toString() ?? '',
+      kind: RuleKind.parse(json['kind']?.toString()),
+      headers: _stringMap(json['headers']),
+      vars: _stringMap(json['vars']),
+      coverTemplate: json['cover']?.toString() ?? '',
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      search: RuleSearch.fromJson(Map<String, dynamic>.from(search)),
+      play: RulePlay.fromJson(Map<String, dynamic>.from(play)),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (description.isNotEmpty) 'description': description,
+        'version': version,
+        if (author.isNotEmpty) 'author': author,
+        'kind': kind.wireName,
+        if (headers.isNotEmpty) 'headers': headers,
+        if (vars.isNotEmpty) 'vars': vars,
+        if (coverTemplate.isNotEmpty) 'cover': coverTemplate,
+        'enabled': enabled,
+        'search': search.toJson(),
+        'play': play.toJson(),
+      };
+
+  LumeSourceRule copyWith({bool? enabled}) => LumeSourceRule(
+        id: id,
+        name: name,
+        description: description,
+        version: version,
+        author: author,
+        kind: kind,
+        headers: headers,
+        vars: vars,
+        coverTemplate: coverTemplate,
+        enabled: enabled ?? this.enabled,
+        search: search,
+        play: play,
+      );
+
+  static Map<String, String> _stringMap(Object? raw) {
+    if (raw is! Map) return const {};
+    return raw.map((key, value) => MapEntry(key.toString(), value.toString()));
+  }
+}
+
+enum RuleKind {
+  api,
+  html,
+  hybrid;
+
+  String get wireName => name;
+
+  static RuleKind parse(String? value) {
+    switch (value) {
+      case 'html':
+        return RuleKind.html;
+      case 'hybrid':
+        return RuleKind.hybrid;
+      default:
+        return RuleKind.api;
+    }
+  }
+}
+
+/// 搜索段。`items` 为空表示响应本身就是数组（公共 API 常见）。
+class RuleSearch {
+  const RuleSearch({
+    required this.url,
+    this.method = 'GET',
+    this.body = '',
+    this.items = '',
+    this.fields = const {},
+  });
+
+  final String url;
+  final String method;
+  final String body;
+
+  /// api：JSON 路径（`data.list` 这种）；html：每一条的 CSS 选择器。
+  final String items;
+
+  /// 字段映射：`id` / `title` / `artist` / `album` / `cover` / `duration` /
+  /// `detail`（详情页地址，html 形态常用）。html 取值写 `选择器@text` 或
+  /// `选择器@href`；api 形态写 JSON 路径。
+  final Map<String, String> fields;
+
+  factory RuleSearch.fromJson(Map<String, dynamic> json) => RuleSearch(
+        url: json['url']?.toString() ?? '',
+        method: (json['method']?.toString() ?? 'GET').toUpperCase(),
+        body: json['body']?.toString() ?? '',
+        items: json['items']?.toString() ?? '',
+        fields: LumeSourceRule._stringMap(json['fields']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'url': url,
+        'method': method,
+        if (body.isNotEmpty) 'body': body,
+        if (items.isNotEmpty) 'items': items,
+        if (fields.isNotEmpty) 'fields': fields,
+      };
+}
+
+enum PlayKind { api, regex, template }
+
+/// 播放地址解析段。
+class RulePlay {
+  const RulePlay({
+    required this.kind,
+    required this.url,
+    this.method = 'GET',
+    this.body = '',
+    this.fields = const {},
+    this.regex = '',
+    this.referer = '',
+    this.headers = const {},
+  });
+
+  final PlayKind kind;
+  final String url;
+  final String method;
+  final String body;
+
+  /// `api` 形态：直链在 JSON 里的路径，默认取 `url`。
+  final Map<String, String> fields;
+
+  /// `regex` 形态：从网页里抓直链的正则（第 1 组为地址）。
+  final String regex;
+
+  /// 有些站点要求 Referer，留空则用规则里的 `url` 的 origin。
+  final String referer;
+  final Map<String, String> headers;
+
+  factory RulePlay.fromJson(Map<String, dynamic> json) {
+    final kindText = json['kind']?.toString();
+    final fields = LumeSourceRule._stringMap(json['fields']);
+    final regex = json['regex']?.toString() ?? '';
+    final PlayKind kind;
+    if (kindText == 'regex' || (kindText == null && regex.isNotEmpty)) {
+      kind = PlayKind.regex;
+    } else if (kindText == 'template') {
+      kind = PlayKind.template;
+    } else {
+      kind = PlayKind.api;
+    }
+    return RulePlay(
+      kind: kind,
+      url: json['url']?.toString() ?? '',
+      method: (json['method']?.toString() ?? 'GET').toUpperCase(),
+      body: json['body']?.toString() ?? '',
+      fields: fields.isEmpty ? const {'url': 'url'} : fields,
+      regex: regex,
+      referer: json['referer']?.toString() ?? '',
+      headers: LumeSourceRule._stringMap(json['headers']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'kind': kind.name,
+        'url': url,
+        if (method != 'GET') 'method': method,
+        if (body.isNotEmpty) 'body': body,
+        if (kind == PlayKind.api) 'fields': fields,
+        if (regex.isNotEmpty) 'regex': regex,
+        if (referer.isNotEmpty) 'referer': referer,
+        if (headers.isNotEmpty) 'headers': headers,
+      };
+}

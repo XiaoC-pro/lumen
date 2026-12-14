@@ -14,6 +14,8 @@ abstract class AppRoutes {
   static const String recognize = '/recognize';
   static const String tagEditor = '/tag-editor';
   static const String pluginManagement = '/plugin-management';
+  static const String lumeSources = '/lume-sources';
+  static const String together = '/together';
   static const String fullPlayer = '/player/full';
   static const String lyric = '/player/lyric';
 }

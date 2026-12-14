@@ -1,0 +1,34 @@
+{
+  "id": "gdstudio",
+  "name": "GD Studio 公共音乐 API",
+  "description": "公开的聚合音乐接口，直链来自网易/QQ/酷狗的公开缓存，不需要登录也不需要 Key。国内直连一般能用，连不上时在设置里换成自己的镜像或自建源。",
+  "author": "gdstudio",
+  "version": 1,
+  "kind": "api",
+  "enabled": true,
+  "vars": {
+    "source": "netease"
+  },
+  "headers": {
+    "Accept": "application/json"
+  },
+  "search": {
+    "url": "https://music-api.gdstudio.xyz/api.php?types=search&source={source}&name={keyword}&count={limit}&pages={page}",
+    "method": "GET",
+    "items": "",
+    "fields": {
+      "id": "url_id",
+      "title": "name",
+      "artist": "artist",
+      "album": "album"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://music-api.gdstudio.xyz/api.php?types=url&source={source}&id={id}&br=320",
+    "method": "GET",
+    "fields": {
+      "url": "url"
+    }
+  }
+}

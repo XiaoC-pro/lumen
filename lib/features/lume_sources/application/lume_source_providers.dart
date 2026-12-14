@@ -1,0 +1,131 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/lume_source_catalog.dart';
+import '../data/lume_source_repository.dart';
+import '../domain/lume_source_rule.dart';
+import '../../plugin/domain/plugin_types.dart';
+
+const String _mirrorPrefsKey = 'lume.sources.mirror.v1';
+
+/// 规则源列表 + 安装/删除/开关。
+class LumeSourcesNotifier extends StateNotifier<AsyncValue<List<LumeSourceRule>>> {
+  LumeSourcesNotifier() : super(const AsyncValue.loading()) {
+    _boot();
+  }
+
+  LumeSourceCatalog get _catalog => LumeSourceCatalog();
+
+  String mirror = '';
+
+  Future<void> _boot() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      mirror = prefs.getString(_mirrorPrefsKey) ?? '';
+      final runtime = await LumeRuleRuntime.ensure();
+      state = AsyncValue.data(runtime.store.rules);
+    } catch (error, stack) {
+      state = AsyncValue.error(error, stack);
+    }
+  }
+
+  Future<void> refresh() async {
+    final runtime = await LumeRuleRuntime.ensure();
+    state = AsyncValue.data(runtime.store.rules);
+  }
+
+  Future<void> setMirror(String value) async {
+    mirror = value.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_mirrorPrefsKey, mirror);
+  }
+
+  Future<void> setEnabled(LumeSourceRule rule, bool enabled) async {
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.setEnabled(rule.id, enabled);
+    await refresh();
+  }
+
+  Future<void> remove(String id) async {
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.remove(id);
+    await refresh();
+  }
+
+  /// 从一条链接装（GitHub 网页链接也能直接贴，会自动转 raw）。
+  Future<LumeSourceRule> addFromUrl(String url) async {
+    final rule = await _catalog.fetchRuleFromUrl(url);
+    if (rule == null) throw Exception('链接内容不是合法的 Lume 规则 JSON');
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.upsert(rule);
+    await refresh();
+    return rule;
+  }
+
+  /// 直接粘 JSON。
+  Future<LumeSourceRule> addFromText(String raw) async {
+    final rule = LumeSourceRule.tryParse(raw);
+    if (rule == null) throw Exception('不是合法的 Lume 规则 JSON');
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.upsert(rule);
+    await refresh();
+    return rule;
+  }
+
+  /// 从镜像拉整份目录并合并。
+  Future<({int added, String mirror})> syncCatalog() async {
+    final index = await _catalog.fetchIndex(preferredMirror: mirror);
+    final rules = await _catalog.fetchRules(index.entries);
+    if (rules.isEmpty) throw Exception('镜像里没有可用规则');
+    final runtime = await LumeRuleRuntime.ensure();
+    final existing = <String, LumeSourceRule>{
+      for (final rule in runtime.store.rules) rule.id: rule,
+    };
+    var added = 0;
+    for (final rule in rules) {
+      final old = existing[rule.id];
+      if (old == null) {
+        added += 1;
+        existing[rule.id] = rule;
+      } else if (rule.version >= old.version) {
+        existing[rule.id] = rule.copyWith(enabled: old.enabled);
+        added += 1;
+      }
+    }
+    await runtime.store.replaceAll(existing.values.toList(growable: false));
+    await refresh();
+    return (added: added, mirror: index.mirror);
+  }
+
+  /// 导出当前规则，方便自己建镜像仓库。
+  String exportJson() {
+    final list = state.valueOrNull ?? const <LumeSourceRule>[];
+    return const JsonEncoder.withIndent('  ')
+        .convert(list.map((rule) => rule.toJson()).toList(growable: false));
+  }
+}
+
+final lumeSourcesProvider =
+    StateNotifierProvider<LumeSourcesNotifier, AsyncValue<List<LumeSourceRule>>>(
+  (ref) => LumeSourcesNotifier(),
+);
+
+/// 已启用的规则源数量，搜索页用来决定要不要显示「Lume 源」入口。
+final lumeEnabledSourceCountProvider = Provider<int>((ref) {
+  final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+  return rules.where((rule) => rule.enabled).length;
+});
+
+/// 给音源选择器用的 `SourceInfo` 列表。
+///
+/// id 统一带 `lume:` 前缀，`MusicSourceManager` 靠这个前缀把请求路由到规则引擎，
+/// 不会和 LX 插件源的 id 撞车。
+final lumeSourceInfosProvider = Provider<List<SourceInfo>>((ref) {
+  final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+  return [
+    for (final rule in rules)
+      if (rule.enabled) SourceInfo(id: rule.sourceId, name: rule.name),
+  ];
+});

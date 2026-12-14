@@ -29,7 +29,16 @@ subprojects {
         if (plugins.hasPlugin("com.android.library")) {
             extensions.configure<com.android.build.gradle.LibraryExtension> {
                 ndkVersion = "28.2.13676358"
+                // 插件的 AAR 元数据要求使用方 compileSdk >= 34/36，
+                // 而部分插件自身仍停在 34，统一抬到 36 以满足校验。
+                compileSdk = 36
                 defaultConfig.minSdk = maxOf(defaultConfig.minSdk ?: 21, 21)
+            }
+            // AGP 9 的 Lint 在分析第三方插件时因其内置 JavaDocParser 与
+            // Kotlin 2.4 不兼容而抛 NoSuchMethodError，与项目代码无关，
+            // release 构建直接跳过这些库模块的 lint 任务。
+            project.tasks.matching { it.name.startsWith("lint") }.configureEach {
+                enabled = false
             }
         }
     }

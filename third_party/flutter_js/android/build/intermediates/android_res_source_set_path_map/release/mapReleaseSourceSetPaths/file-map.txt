@@ -1,0 +1,9 @@
+io.abner.flutter_js-pngs-0 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\build\generated\res\pngs\release
+io.abner.flutter_js-updated_navigation_xml-1 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\build\generated\updated_navigation_xml\release
+io.abner.flutter_js-mergeReleaseResources-2 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+io.abner.flutter_js-mergeReleaseResources-3 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+io.abner.flutter_js-release-4 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\build\intermediates\merged_res\release\mergeReleaseResources
+io.abner.flutter_js-release-5 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\build\intermediates\packaged_res\release\packageReleaseResources
+io.abner.flutter_js-main-6 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\src\main\res
+io.abner.flutter_js-release-7 D:\apps\deepseekWJ\purge\lume\src\third_party\flutter_js\android\src\release\res
+gradleHome-0 D:\apps\deepseekWJ\purge\lume\toolchain\gradle

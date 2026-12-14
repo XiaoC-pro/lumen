@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/constants/app_routes.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/platform/directory_opener.dart';
@@ -2516,6 +2518,8 @@ class _MusicSourceContent extends ConsumerWidget {
     // 运行中的实现”判断，避免插件关闭后仍保留失效的默认音源。
     bool hasActiveImplementation(String sourceId) {
       if (sourceId.isEmpty) return false;
+      // Lume 规则源本身就是实现，不需要插件宿主。
+      if (sourceId.startsWith('lume:')) return true;
       if (v2.providerImplementations(sourceId).isNotEmpty) return true;
       if (v3Service.hostsFor(sourceId).isNotEmpty) return true;
       for (final plugin in pluginService.enabledPlugins) {
@@ -2585,6 +2589,30 @@ class _MusicSourceContent extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        _SettingGroup(
+          title: '扩展',
+          subtitle: '自定义音乐源规则、和朋友一起听',
+          colors: colors,
+          children: [
+            _SettingRow(
+              icon: Icons.rule,
+              title: '音乐源规则',
+              subtitle: '用链接 / JSON 装规则源，或从 GitHub 镜像整份同步',
+              trailing: Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+              colors: colors,
+              onTap: () => context.push(AppRoutes.lumeSources),
+            ),
+            _SettingDivider(colors: colors),
+            _SettingRow(
+              icon: Icons.group,
+              title: '一起听',
+              subtitle: '局域网 / UU 联机房 / 公网中继同步播放',
+              trailing: Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+              colors: colors,
+              onTap: () => context.push(AppRoutes.together),
+            ),
+          ],
+        ),
         _SettingGroup(
           title: '音乐源选择',
           subtitle: '选择音乐来源和音质配置',

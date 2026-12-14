@@ -11,6 +11,8 @@ import 'v2/v2_plugin_service.dart';
 import '../data/v3/v3_plugin_host.dart';
 import 'v3/v3_plugin_service.dart';
 import 'v2/v2_song_adapter.dart';
+import '../../lume_sources/domain/lume_source_rule.dart';
+import '../../lume_sources/data/lume_source_repository.dart';
 
 class _CacheEntry<T> {
   final T data;
@@ -822,6 +824,20 @@ class MusicSourceManager {
   }) async {
     if (query.isEmpty) return [];
 
+    // Lume 规则源（JSON 声明式 / HTML 抓取）走独立引擎，不经过 LX 插件宿主。
+    if (sourceId.startsWith(LumeSourceRule.idPrefix)) {
+      try {
+        final runtime = await LumeRuleRuntime.ensure();
+        final songs =
+            await runtime.search(sourceId, query, page: page, limit: limit);
+        print('[MusicSourceManager] Lume 规则源搜索: $sourceId -> ${songs.length} 首');
+        return songs;
+      } catch (e) {
+        print('[MusicSourceManager] Lume 规则源搜索失败: $sourceId, $e');
+        return const <Song>[];
+      }
+    }
+
     final effectiveSourceId = _canonicalSourceId(sourceId);
     final cacheKey = '$effectiveSourceId:$query:$page:$limit';
     final cached = _cacheEntry(_searchPageCache, cacheKey);
@@ -1527,6 +1543,21 @@ class MusicSourceManager {
   }) async {
     final sourceId = song.source;
     if (sourceId == null) return const <PluginMusicUrlResult>[];
+
+    // Lume 规则源：直接问规则引擎要直链，绕开 LX 插件宿主。
+    if (sourceId.startsWith(LumeSourceRule.idPrefix)) {
+      try {
+        final runtime = await LumeRuleRuntime.ensure();
+        final url = await runtime.resolvePlayUrl(song);
+        if (url == null || url.trim().isEmpty) return const <PluginMusicUrlResult>[];
+        return <PluginMusicUrlResult>[
+          PluginMusicUrlResult(url: url.trim(), quality: quality),
+        ];
+      } catch (e) {
+        print('[MusicSourceManager] Lume 规则源解析失败: $sourceId, $e');
+        return const <PluginMusicUrlResult>[];
+      }
+    }
 
     final musicInfo = _buildPluginMusicInfo(song, sourceId);
     final results = <PluginMusicUrlResult>[];

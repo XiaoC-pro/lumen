@@ -1,0 +1,133 @@
+name: build
+
+# 推 tag（v*）自动出包并发布 Release；也可以手动跑一次拿产物。
+on:
+  push:
+    tags: ['v*']
+    branches: [main, lume]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.38.8'
+  APP_VERSION_NAME: 'a1'
+  PUB_CACHE: ${{ github.workspace }}/.pub-cache
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 装 Android SDK 组件
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+                     "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub get
+        working-directory: .
+        run: flutter pub get
+
+      - name: 打插件补丁（AGP 9 兼容）
+        run: python3 toolchain/ci_patch_pubcache.py
+
+      - name: 生成 CI 签名证书
+        run: |
+          mkdir -p "$RUNNER_TEMP/ks"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ks/ci.jks" -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 36500 -alias lume \
+            -storepass lume2024 -keypass lume2024 \
+            -dname "CN=Lume CI, OU=Lume, O=Lume, L=CI, ST=CI, C=CN" > /dev/null
+
+      - name: 构建 release APK
+        env:
+          LUME_KEYSTORE: ${{ runner.temp }}/ks/ci.jks
+          LUME_KEYSTORE_PASSWORD: lume2024
+          LUME_KEY_ALIAS: lume
+          LUME_KEY_PASSWORD: lume2024
+        run: |
+          flutter build apk --release \
+            --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}"
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Lume-${APP_VERSION_NAME}-Android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/Lume-*-Android.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub get
+        run: flutter pub get
+
+      - name: 打插件补丁
+        run: python3 toolchain/ci_patch_pubcache.py
+
+      - name: 构建 iOS（不签名）
+        run: |
+          flutter build ios --release --no-codesign \
+            --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}"
+
+      - name: 打包未签名 ipa
+        run: |
+          mkdir -p dist Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "dist/Lume-${APP_VERSION_NAME}-ios.ipa" Payload
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: dist/Lume-*-ios.ipa
+          if-no-files-found: error
+
+  release:
+    name: 发布 Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 列产物
+        run: ls -la dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Lume ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/Lume-*-Android.apk
+            dist/Lume-*-ios.ipa

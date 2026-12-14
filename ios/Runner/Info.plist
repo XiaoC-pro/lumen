@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>薄荷音乐</string>
+	<string>Lume</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>mintmusic</string>
+	<string>Lume</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -74,14 +74,23 @@
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
 	</dict>
 	<key>NSAppleMusicUsageDescription</key>
-	<string>薄荷音乐需要访问您的音乐资料库，以便扫描并播放设备上的本地音乐。</string>
+	<string>需要访问您的音乐资料库，以便扫描并播放设备上的本地音乐。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>薄荷音乐需要访问麦克风，以便进行听歌识曲。</string>
+	<string>需要访问麦克风，以便进行听歌识曲。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>与同一局域网内的好友一起听歌时，需要访问本地网络来发现并连接房间。</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_lume-room._tcp</string>
+		<string>_lume-room._udp</string>
+	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 </dict>
-</plist>
+</plist>
