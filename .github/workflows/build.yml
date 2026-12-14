@@ -1,22 +1,20 @@
 name: build
 
-# 推 tag（v*）自动出包并发布 Release；也可以手动跑一次拿产物。
+# 推 tag（v*）自动出包并发布 Release（APK + 未签名 IPA）；也可以手动跑一次拿产物。
 on:
   push:
     tags: ['v*']
-    branches: [main, lume]
-  pull_request:
   workflow_dispatch:
 
 env:
   FLUTTER_VERSION: '3.38.8'
   APP_VERSION_NAME: 'a1'
-  PUB_CACHE: ${{ github.workspace }}/.pub-cache
 
 jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +38,6 @@ jobs:
           cache: true
 
       - name: pub get
-        working-directory: .
         run: flutter pub get
 
       - name: 打插件补丁（AGP 9 兼容）
@@ -65,6 +62,7 @@ jobs:
             --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}"
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/Lume-${APP_VERSION_NAME}-Android.apk"
+          ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -74,7 +72,8 @@ jobs:
 
   ios:
     name: iOS unsigned IPA
-    runs-on: macos-latest
+    runs-on: macos-15
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -90,16 +89,30 @@ jobs:
       - name: 打插件补丁
         run: python3 toolchain/ci_patch_pubcache.py
 
-      - name: 构建 iOS（不签名）
+      - name: CocoaPods
+        working-directory: ios
         run: |
-          flutter build ios --release --no-codesign \
+          pod repo update || true
+          pod install
+
+      - name: 关掉代码签名
+        run: |
+          printf '#include "Generated.xcconfig"\nCODE_SIGNING_ALLOWED=NO\nCODE_SIGNING_REQUIRED=NO\nCODE_SIGN_IDENTITY=""\nCODE_SIGN_STYLE=Manual\nDEVELOPMENT_TEAM=""\nPROVISIONING_PROFILE=""\n' > ios/Flutter/NoCodesign.xcconfig
+          echo '#include "NoCodesign.xcconfig"' > ios/Flutter/Debug.xcconfig
+          echo '#include "NoCodesign.xcconfig"' > ios/Flutter/Release.xcconfig
+
+      - name: 构建 iOS archive
+        run: |
+          flutter build ipa --release --no-codesign \
             --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}"
 
       - name: 打包未签名 ipa
         run: |
-          mkdir -p dist Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry "dist/Lume-${APP_VERSION_NAME}-ios.ipa" Payload
+          mkdir -p dist build/ios/ipa/Payload
+          APP_PATH=$(find build/ios/archive/Runner.xcarchive/Products -name "Runner.app" -type d | head -1)
+          test -n "$APP_PATH" || { echo "Runner.app 没找到"; exit 1; }
+          cp -R "$APP_PATH" build/ios/ipa/Payload/
+          ( cd build/ios/ipa && zip -qry "$GITHUB_WORKSPACE/dist/Lume-${APP_VERSION_NAME}-ios.ipa" Payload )
           ls -la dist
 
       - uses: actions/upload-artifact@v4
@@ -121,8 +134,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: 列产物
-        run: ls -la dist
+      - run: ls -la dist
 
       - uses: softprops/action-gh-release@v2
         with:
