@@ -91,13 +91,7 @@ Future<void> _doPersist(
   } catch (_) {}
 }
 
-enum SettingsCategory {
-  appearance,
-  playback,
-  musicSource,
-  storage,
-  about,
-}
+enum SettingsCategory { appearance, playback, musicSource, storage, about }
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -113,8 +107,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final ScrollController _tabScrollController = ScrollController();
 
   /// 每个标签按钮的 GlobalKey，用于测量位置
-  final List<GlobalKey> _tabKeys =
-      List.generate(SettingsCategory.values.length, (_) => GlobalKey());
+  final List<GlobalKey> _tabKeys = List.generate(
+    SettingsCategory.values.length,
+    (_) => GlobalKey(),
+  );
 
   static const _categoryConfig = {
     SettingsCategory.appearance: (icon: Icons.palette, label: '外观设置'),
@@ -147,13 +143,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (box == null) return;
 
       final buttonCenter = box.localToGlobal(Offset(box.size.width / 2, 0)).dx;
-      final viewportWidth =
-          _tabScrollController.position.viewportDimension;
+      final viewportWidth = _tabScrollController.position.viewportDimension;
       final currentScroll = _tabScrollController.offset;
 
       // 计算需要滚动的距离，使按钮居中
-      final targetOffset =
-          currentScroll + buttonCenter - viewportWidth / 2;
+      final targetOffset = currentScroll + buttonCenter - viewportWidth / 2;
       final clampedOffset = targetOffset.clamp(
         _tabScrollController.position.minScrollExtent,
         _tabScrollController.position.maxScrollExtent,
@@ -278,12 +272,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               );
             }).toList(),
           ),
-
         ],
       ),
     );
   }
-
 
   Widget _buildContent(ThemeColors colors) {
     // Only build the active category to avoid constructing all 6 categories
@@ -315,7 +307,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         return const _AboutContent();
     }
   }
-
 }
 
 class _SettingGroup extends StatelessWidget {
@@ -573,10 +564,7 @@ class _AppearanceContent extends ConsumerWidget {
       children: [
         // 首屏分组同步构建，其余分组延后一帧：外观页仅「桌面歌词」一组就有
         // 十几行开关和 4 个滑块，全部和页面切换挤在同一帧会明显掉帧。
-        _SettingsSection(
-          builder: _AppearanceSections.theme,
-          deferred: false,
-        ),
+        _SettingsSection(builder: _AppearanceSections.theme, deferred: false),
         _SettingsSection(builder: _AppearanceSections.desktopLyric),
         _SettingsSection(builder: _AppearanceSections.backgroundMode),
         _SettingsSection(builder: _AppearanceSections.performance),
@@ -632,11 +620,7 @@ class _SettingsSectionState extends State<_SettingsSection> {
 
 /// 外观设置的各个分组（静态方法：由 [_SettingsSection] 单独调度构建）。
 abstract final class _AppearanceSections {
-  static Widget theme(
-    BuildContext context,
-    WidgetRef ref,
-    ThemeColors colors,
-  ) {
+  static Widget theme(BuildContext context, WidgetRef ref, ThemeColors colors) {
     final themeMode = ref.watch(themeModeProvider);
     final platformBrightness = ref.watch(platformBrightnessProvider);
     final themeName = _themeModeLabel(themeMode);
@@ -1141,7 +1125,8 @@ abstract final class _AppearanceSections {
           divisions: 7,
           valueLabel: '${s.maxLineNum} 行',
           colors: colors,
-          onChanged: (v) => update((cur) => cur.copyWith(maxLineNum: v.round())),
+          onChanged: (v) =>
+              update((cur) => cur.copyWith(maxLineNum: v.round())),
         ),
         _SettingDivider(colors: colors),
         _SettingSlider(
@@ -1489,10 +1474,7 @@ void _showDesktopLyricColorPicker(
                                     color: colors.textPrimary,
                                     width: 3,
                                   )
-                                : Border.all(
-                                    color: colors.divider,
-                                    width: 1.5,
-                                  ),
+                                : Border.all(color: colors.divider, width: 1.5),
                           ),
                           child: isSelected
                               ? Icon(
@@ -1948,7 +1930,10 @@ class _PlaybackContent extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: colors.surface,
-        title: Text(context.tr('保存为新预设'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('保存为新预设'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
@@ -1966,7 +1951,10 @@ class _PlaybackContent extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -1975,7 +1963,10 @@ class _PlaybackContent extends ConsumerWidget {
               Navigator.pop(ctx);
               _saveNewPreset(context, name);
             },
-            child: Text(context.tr('保存'), style: TextStyle(color: colors.primary)),
+            child: Text(
+              context.tr('保存'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -2023,7 +2014,10 @@ class _PlaybackContent extends ConsumerWidget {
       }),
     );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tr('预设保存成功')), backgroundColor: Colors.green),
+      SnackBar(
+        content: Text(context.tr('预设保存成功')),
+        backgroundColor: Colors.green,
+      ),
     );
   }
 
@@ -2099,7 +2093,10 @@ class _PlaybackContent extends ConsumerWidget {
                 ),
               );
             },
-            child: Text(context.tr('删除'), style: const TextStyle(color: Colors.red)),
+            child: Text(
+              context.tr('删除'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -2120,12 +2117,18 @@ class _PlaybackContent extends ConsumerWidget {
       await File('${dir.path}/mintmusic_eq_config.json').writeAsString(data);
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('均衡器配置已导出')), backgroundColor: colors.primary),
+          SnackBar(
+            content: Text(context.tr('均衡器配置已导出')),
+            backgroundColor: colors.primary,
+          ),
         );
     } catch (e) {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('导出失败: $e')), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(context.tr('导出失败: $e')),
+            backgroundColor: Colors.red,
+          ),
         );
     }
   }
@@ -2184,12 +2187,18 @@ class _PlaybackContent extends ConsumerWidget {
       }
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('均衡器配置导入成功')), backgroundColor: colors.primary),
+          SnackBar(
+            content: Text(context.tr('均衡器配置导入成功')),
+            backgroundColor: colors.primary,
+          ),
         );
     } catch (e) {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('导入失败: $e')), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(context.tr('导入失败: $e')),
+            backgroundColor: Colors.red,
+          ),
         );
     }
   }
@@ -2296,7 +2305,9 @@ class _PlaybackContent extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  context.tr(bassPresetLabels[bassBoostPreset] ?? bassBoostPreset),
+                  context.tr(
+                    bassPresetLabels[bassBoostPreset] ?? bassBoostPreset,
+                  ),
                   style: TextStyle(fontSize: 13, color: colors.textHint),
                 ),
                 const SizedBox(width: 4),
@@ -2565,7 +2576,8 @@ class _MusicSourceContent extends ConsumerWidget {
     }
     // 插件关闭/卸载后，保存的音源不再可用时清空选择（对齐 CeruMusic 的
     // selectSources 对账：没有可回退的本地音源时置空）。
-    final musicSource = pluginsReady &&
+    final musicSource =
+        pluginsReady &&
             storedMusicSource.isNotEmpty &&
             (!allSources.contains(storedMusicSource) ||
                 !hasActiveImplementation(sourceIdForName(storedMusicSource)))
@@ -2581,15 +2593,14 @@ class _MusicSourceContent extends ConsumerWidget {
       });
     }
     final currentSourceId = sourceIdForName(musicSource);
-    final supportedQualities = musicSourceManager.getSupportedQualitiesForSourceId(
-      currentSourceId,
-    );
+    final supportedQualities = musicSourceManager
+        .getSupportedQualitiesForSourceId(currentSourceId);
     final savedQuality = sourceQuality[musicSource] ?? '320k';
     final currentQuality = supportedQualities.contains(savedQuality)
         ? savedQuality
         : supportedQualities.isNotEmpty
-            ? supportedQualities.last
-            : savedQuality;
+        ? supportedQualities.last
+        : savedQuality;
     final qualityDisplayNames = supportedQualities
         .map((q) => getQualityDisplayName(q))
         .toList();
@@ -2598,7 +2609,9 @@ class _MusicSourceContent extends ConsumerWidget {
         ? '—'
         : getQualityDisplayName(currentQuality);
     final globalQualityDisplay = getQualityDisplayName(globalQuality);
-    final musicSourceLabel = musicSource.isEmpty ? context.tr('未选择') : musicSource;
+    final musicSourceLabel = musicSource.isEmpty
+        ? context.tr('未选择')
+        : musicSource;
     final v2Implementations = v2.providerImplementations(currentSourceId);
     final v3Implementations = v3Service.hostsFor(currentSourceId);
     // 「平台实现」需要同时列出 v2 与 v3 插件，同一插件只出现一次。
@@ -2607,12 +2620,16 @@ class _MusicSourceContent extends ConsumerWidget {
       for (final h in v3Implementations) h.pluginId: h.manifest.name,
     };
     final implementationOwnerId =
-        v2.providerOwner(currentSourceId) ?? v3Service.providerOwner(currentSourceId);
+        v2.providerOwner(currentSourceId) ??
+        v3Service.providerOwner(currentSourceId);
     String implementationName(String id) =>
         implementationNames[id] ?? context.tr('自动');
     final implementationDisplay = implementationName(
-        implementationOwnerId ??
-            (implementationNames.isNotEmpty ? implementationNames.keys.first : ''));
+      implementationOwnerId ??
+          (implementationNames.isNotEmpty
+              ? implementationNames.keys.first
+              : ''),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -2625,7 +2642,11 @@ class _MusicSourceContent extends ConsumerWidget {
               icon: Icons.rule,
               title: '音乐源规则',
               subtitle: '用链接 / JSON 装规则源，或从 GitHub 镜像整份同步',
-              trailing: Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+              trailing: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: colors.textHint,
+              ),
               colors: colors,
               onTap: () => context.push(AppRoutes.lumeSources),
             ),
@@ -2634,7 +2655,11 @@ class _MusicSourceContent extends ConsumerWidget {
               icon: Icons.group,
               title: '一起听',
               subtitle: '局域网 / UU 联机房 / 公网中继同步播放',
-              trailing: Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+              trailing: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: colors.textHint,
+              ),
               colors: colors,
               onTap: () => context.push(AppRoutes.together),
             ),
@@ -2702,10 +2727,7 @@ class _MusicSourceContent extends ConsumerWidget {
                   context,
                   colors,
                   '平台实现',
-                  [
-                    context.tr('自动'),
-                    ...implementationNames.values,
-                  ],
+                  [context.tr('自动'), ...implementationNames.values],
                   implementationDisplay,
                   (value) async {
                     final autoLabel = context.tr('自动');
@@ -2721,13 +2743,24 @@ class _MusicSourceContent extends ConsumerWidget {
                     try {
                       // 先清空两代实现，再写入被选中的那一个，避免两个插件同时抢占同一平台。
                       await v2.selectProviderOwner(currentSourceId, null);
-                      await v3Service.selectProviderOwner(currentSourceId, null);
+                      await v3Service.selectProviderOwner(
+                        currentSourceId,
+                        null,
+                      );
                       if (selected != null) {
-                        final isV3 = v3Implementations.any((h) => h.pluginId == selected);
+                        final isV3 = v3Implementations.any(
+                          (h) => h.pluginId == selected,
+                        );
                         if (isV3) {
-                          await v3Service.selectProviderOwner(currentSourceId, selected);
+                          await v3Service.selectProviderOwner(
+                            currentSourceId,
+                            selected,
+                          );
                         } else {
-                          await v2.selectProviderOwner(currentSourceId, selected);
+                          await v2.selectProviderOwner(
+                            currentSourceId,
+                            selected,
+                          );
                         }
                       }
                       ref.read(v2RoutingRevisionProvider.notifier).state++;
@@ -2848,9 +2881,7 @@ class _MusicSourceContent extends ConsumerWidget {
                   final updated = <String, String>{};
                   for (final src in allSources) {
                     final supported = musicSourceManager
-                        .getSupportedQualitiesForSourceId(
-                          sourceIdForName(src),
-                        );
+                        .getSupportedQualitiesForSourceId(sourceIdForName(src));
                     if (supported.contains(globalQuality)) {
                       updated[src] = globalQuality;
                     } else {
@@ -2866,7 +2897,9 @@ class _MusicSourceContent extends ConsumerWidget {
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text(context.tr('已将所有音源音质设置为 $globalQualityDisplay')),
+                      content: Text(
+                        context.tr('已将所有音源音质设置为 $globalQualityDisplay'),
+                      ),
                       backgroundColor: colors.primary,
                     ),
                   );
@@ -2929,7 +2962,9 @@ class _MusicSourceContent extends ConsumerWidget {
                     subtitle:
                         '音质: ${getQualityDisplayName(sourceQuality[src] ?? "320k")}',
                     trailing: Text(
-                      context.tr(getQualityDisplayName(sourceQuality[src] ?? '320k')),
+                      context.tr(
+                        getQualityDisplayName(sourceQuality[src] ?? '320k'),
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: colors.textSecondary,
@@ -3086,9 +3121,9 @@ class _StorageContent extends ConsumerWidget {
     ThemeColors colors,
   ) async {
     try {
-      final file = await ref.read(backupServiceProvider).exportToFile(
-        directory: ref.read(backupDirProvider),
-      );
+      final file = await ref
+          .read(backupServiceProvider)
+          .exportToFile(directory: ref.read(backupDirProvider));
       if (!context.mounted) return;
       final shareText = context.tr('薄荷音乐备份文件');
       await _showBackupSuccessDialog(context, colors, file, shareText);
@@ -3119,10 +3154,7 @@ class _StorageContent extends ConsumerWidget {
           children: [
             const Icon(Icons.check_circle, color: Colors.green, size: 22),
             const SizedBox(width: 8),
-            Text(
-              ctx.tr('备份成功'),
-              style: TextStyle(color: colors.textPrimary),
-            ),
+            Text(ctx.tr('备份成功'), style: TextStyle(color: colors.textPrimary)),
           ],
         ),
         content: Column(
@@ -3156,9 +3188,7 @@ class _StorageContent extends ConsumerWidget {
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
-              unawaited(
-                Share.shareXFiles([XFile(file.path)], text: shareText),
-              );
+              unawaited(Share.shareXFiles([XFile(file.path)], text: shareText));
             },
             child: Text(ctx.tr('分享')),
           ),
@@ -3264,7 +3294,10 @@ class _StorageContent extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.tr('覆盖'), style: const TextStyle(color: Colors.red)),
+            child: Text(
+              ctx.tr('覆盖'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -3478,7 +3511,8 @@ class _StorageContent extends ConsumerWidget {
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton(
-                onPressed: () => unawaited(_openDirectory(context, downloadDir)),
+                onPressed: () =>
+                    unawaited(_openDirectory(context, downloadDir)),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
@@ -3544,7 +3578,10 @@ class _StorageContent extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: colors_surface(context).surface,
-        title: Text(context.tr('重置目录设置'), style: TextStyle(color: text_primary(context))),
+        title: Text(
+          context.tr('重置目录设置'),
+          style: TextStyle(color: text_primary(context)),
+        ),
         content: Text(
           context.tr('确定要重置为默认目录吗？这将清除当前的自定义目录设置。'),
           style: TextStyle(color: text_secondary(context)),
@@ -3552,7 +3589,10 @@ class _StorageContent extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: text_hint(context))),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: text_hint(context)),
+            ),
           ),
           TextButton(
             onPressed: () async {
@@ -3666,7 +3706,10 @@ class _StorageContent extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: colors.surface,
-        title: Text(context.tr('清除缓存'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('清除缓存'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Text(
           context.tr('确定要清除所有缓存吗？这将删除临时文件和播放历史。'),
           style: TextStyle(color: colors.textSecondary),
@@ -3674,14 +3717,20 @@ class _StorageContent extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               _clearCache(context);
             },
-            child: Text(context.tr('确定'), style: TextStyle(color: colors.primary)),
+            child: Text(
+              context.tr('确定'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -4145,7 +4194,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                             ),
                           ),
                           error: (e, st) => Text(
-                            'v1.0.0',
+                            'v${AppConstants.appVersion}',
                             style: TextStyle(
                               fontSize: 11,
                               color: colors.textHint,
@@ -4212,7 +4261,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             error: (e, st) => Text(
-              'v1.0.0',
+              'v${AppConstants.appVersion}',
               style: TextStyle(fontSize: 13, color: colors.textHint),
             ),
           ),
@@ -4394,10 +4443,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           subtitle: '提交 Bug 或功能建议',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(
-            context,
-            'https://github.com/XiaoC-pro/lume/issues',
-          ),
+          onTap: () =>
+              _openUrl(context, 'https://github.com/XiaoC-pro/lume/issues'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4406,10 +4453,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           subtitle: 'release 版本与更新说明',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(
-            context,
-            'https://github.com/XiaoC-pro/lume/releases',
-          ),
+          onTap: () =>
+              _openUrl(context, 'https://github.com/XiaoC-pro/lume/releases'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4418,10 +4463,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           subtitle: '查看源代码',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(
-            context,
-            'https://github.com/XiaoC-pro/lume',
-          ),
+          onTap: () => _openUrl(context, 'https://github.com/XiaoC-pro/lume'),
         ),
       ],
     );

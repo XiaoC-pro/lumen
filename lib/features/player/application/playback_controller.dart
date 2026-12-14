@@ -202,19 +202,21 @@ final playbackControllerProvider =
                 // `MusicAudioHandler`（内含 BehaviorSubject），属于不可发送
                 // 对象，结果是每次后台编码都抛 "Illegal argument in isolate
                 // message"，保存静默失败。
-                compute(_encodePlaybackStateJson, data).then((encoded) async {
-                  // Only the newest snapshot may win; encodes can finish out
-                  // of order because each one spawns its own worker.
-                  if (seq != playbackStateSaveSeq) return;
-                  try {
-                    await svc.setLastPlaybackStateJson(encoded);
-                    debugPrint('[PlaybackMemory] write ${encoded.length}B');
-                  } catch (e) {
-                    debugPrint('[PlaybackMemory] write failed: $e');
-                  }
-                }).catchError((Object e) {
-                  debugPrint('[PlaybackMemory] encode failed: $e');
-                }),
+                compute(_encodePlaybackStateJson, data)
+                    .then((encoded) async {
+                      // Only the newest snapshot may win; encodes can finish out
+                      // of order because each one spawns its own worker.
+                      if (seq != playbackStateSaveSeq) return;
+                      try {
+                        await svc.setLastPlaybackStateJson(encoded);
+                        debugPrint('[PlaybackMemory] write ${encoded.length}B');
+                      } catch (e) {
+                        debugPrint('[PlaybackMemory] write failed: $e');
+                      }
+                    })
+                    .catchError((Object e) {
+                      debugPrint('[PlaybackMemory] encode failed: $e');
+                    }),
               );
             };
             // 从最近任务划掉应用时 audio_service 的回调，是「清除后台」场景
@@ -332,6 +334,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
   void Function(Song)? onSongUpdated;
   void Function(String message, {Color? backgroundColor})? onMessage;
   String Function(String sourceId)? getQualityForSource;
+
   /// [urgent] 为 true 时调用方会同步编码并立即写盘（退出/划掉后台等
   /// 进程可能马上被杀的时机），false 时走后台 isolate 编码。
   void Function(Map<String, dynamic> data, bool urgent)? onSavePlaybackState;
@@ -342,6 +345,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
   List<String> Function()? getAvailableSourceIds;
 
   int _currentPlayRequestId = 0;
+  Future<void> _audioSwitchTail = Future<void>.value();
   final Map<String, _PrefetchedUrl> _prefetchedUrls = {};
   final Set<String> _prefetching = {};
   int _prefetchGeneration = 0;
@@ -676,8 +680,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
       // 照搬 CeruMusic：仅消费 restoreLastSession 设置的一次性进度标记
       // _pendingRestorePosition → 在 restoreLastSession 中设置。
       // 不设回退读取 SharedPrefs 的路径，避免重新播放同源同首歌时误续进度。
-      final savedPos =
-          _pendingRestoreSongId == song.id ? _pendingRestorePosition : null;
+      final savedPos = _pendingRestoreSongId == song.id
+          ? _pendingRestorePosition
+          : null;
       if (savedPos != null && savedPos > 0) {
         await _audioHandler.seek(Duration(milliseconds: savedPos));
         // 同步 state.position：紧接着的强制落盘会以它为准，否则会把刚恢复
@@ -699,6 +704,43 @@ class PlaybackController extends StateNotifier<PlaybackState>
       _savePlaybackState(force: true);
       _startSaveTimer();
     }
+  }
+
+  /// 串行化底层 setAudioSource，并丢弃已被新播放请求取代的旧请求。
+  ///
+  /// 切歌时解析 URL / 换源是异步的：旧请求在 await 之后才把它的 URL 写进
+  /// 播放器的话，会把刚切到的新歌覆盖回上一首（表现为"切歌后还在放上一首"）。
+  /// 所有 setAudioSource 都经这里按顺序执行，轮到自己的时候检查 requestId，
+  /// 过期请求直接放弃，保证最后一次用户操作一定胜出。
+  Future<bool> _switchAudioSourceForRequest(
+    int requestId,
+    String url,
+    Song song,
+  ) async {
+    final previous = _audioSwitchTail;
+    final gate = Completer<void>();
+    _audioSwitchTail = gate.future;
+    try {
+      await previous;
+      if (_currentPlayRequestId != requestId) return false;
+      await _audioHandler
+          .setAudioSource(url, song: song)
+          .timeout(_audioSetTimeout);
+      return _currentPlayRequestId == requestId;
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+    }
+  }
+
+  /// 设置音源并开始播放；请求过期时返回 false，调用方不得再改状态。
+  Future<bool> _startPlaybackForRequest(
+    int requestId,
+    String url,
+    Song song,
+  ) async {
+    if (!await _switchAudioSourceForRequest(requestId, url, song)) return false;
+    await _restoreAndPlay(song);
+    return _currentPlayRequestId == requestId;
   }
 
   Future<void> _ensureMusicSourcesReady() async {
@@ -1104,11 +1146,15 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
       if (isLocal && urlToPlay != null && urlToPlay.isNotEmpty) {
         try {
-          await _audioHandler
-              .setAudioSource(urlToPlay, song: currentSongToPlay)
-              .timeout(_audioSetTimeout);
-          await _restoreAndPlay(currentSongToPlay);
+          if (!await _startPlaybackForRequest(
+            requestId,
+            urlToPlay,
+            currentSongToPlay,
+          )) {
+            return;
+          }
         } catch (_) {
+          if (_currentPlayRequestId != requestId) return;
           state = state.copyWith(isLoading: false, isPlaying: false);
           return;
         }
@@ -1210,10 +1256,13 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
       if (urlToPlay != null && urlToPlay.isNotEmpty) {
         try {
-          await _audioHandler
-              .setAudioSource(urlToPlay, song: currentSongToPlay)
-              .timeout(_audioSetTimeout);
-          await _restoreAndPlay(currentSongToPlay);
+          if (!await _startPlaybackForRequest(
+            requestId,
+            urlToPlay,
+            currentSongToPlay,
+          )) {
+            return;
+          }
         } catch (_) {
           if (_currentPlayRequestId != requestId) return;
 
@@ -1242,10 +1291,13 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 clearSourceHeaders: candidate.headers.isEmpty,
                 clearSourceQuality: candidate.quality.isEmpty,
               );
-              await _audioHandler
-                  .setAudioSource(candidateUrl, song: fallbackSong)
-                  .timeout(_audioSetTimeout);
-              await _restoreAndPlay(fallbackSong);
+              if (!await _startPlaybackForRequest(
+                requestId,
+                candidateUrl,
+                fallbackSong,
+              )) {
+                return;
+              }
               currentSongToPlay = fallbackSong;
               _replaceSongInQueue(index, fallbackSong);
               final fallbackQuality = candidate.quality.isEmpty
@@ -1322,10 +1374,13 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 );
                 _replaceSongInQueue(index, switchedSong);
 
-                await _audioHandler
-                    .setAudioSource(url, song: switchedSong)
-                    .timeout(_audioSetTimeout);
-                await _restoreAndPlay(switchedSong);
+                if (!await _startPlaybackForRequest(
+                  requestId,
+                  url,
+                  switchedSong,
+                )) {
+                  return;
+                }
 
                 // CeruMusic：只有播放成功后（waitForAudioReady/setAudioSource 成功）
                 // 才显示切换成功消息，避免切换消息显示后播放又失败
@@ -1410,10 +1465,13 @@ class PlaybackController extends StateNotifier<PlaybackState>
               );
               _replaceSongInQueue(index, switchedSong);
 
-              await _audioHandler
-                  .setAudioSource(url, song: switchedSong)
-                  .timeout(_audioSetTimeout);
-              await _restoreAndPlay(switchedSong);
+              if (!await _startPlaybackForRequest(
+                requestId,
+                url,
+                switchedSong,
+              )) {
+                return;
+              }
 
               onMessage?.call(
                 tr('已自动切换到 ${_getSourceName(candidate.source ?? '')} 源播放'),
@@ -1871,9 +1929,17 @@ class PlaybackController extends StateNotifier<PlaybackState>
         sourceQuality: result.quality.isEmpty ? quality : result.quality,
         clearSourceHeaders: result.headers.isEmpty,
       );
-      await _audioHandler.setAudioSource(result.url, song: updatedSong);
+      if (!await _switchAudioSourceForRequest(
+        requestId,
+        result.url,
+        updatedSong,
+      )) {
+        return;
+      }
       await _audioHandler.seek(currentPosition);
+      if (_currentPlayRequestId != requestId) return;
       await _audioHandler.play();
+      if (_currentPlayRequestId != requestId) return;
       state = state.copyWith(
         isLoading: false,
         isPlaying: true,
@@ -1889,11 +1955,20 @@ class PlaybackController extends StateNotifier<PlaybackState>
       // 恢复原音源
       try {
         if (originalUrl != null && originalUrl.isNotEmpty) {
-          await _audioHandler.setAudioSource(originalUrl, song: currentSong);
+          if (!await _switchAudioSourceForRequest(
+            requestId,
+            originalUrl,
+            currentSong,
+          )) {
+            return;
+          }
           await _audioHandler.seek(currentPosition);
+          if (_currentPlayRequestId != requestId) return;
           await _audioHandler.play();
+          if (_currentPlayRequestId != requestId) return;
         }
       } catch (_) {}
+      if (_currentPlayRequestId != requestId) return;
       state = state.copyWith(isLoading: false);
       _finishQualitySwitch(requestId);
       onMessage?.call(tr('切换音质失败，当前音质保持不变: $e'), backgroundColor: Colors.red);
@@ -2008,10 +2083,13 @@ class PlaybackController extends StateNotifier<PlaybackState>
             clearSourceHeaders: result.headers.isEmpty,
             clearSourceQuality: false,
           );
-          await _audioHandler
-              .setAudioSource(result.url, song: switchedSong)
-              .timeout(_audioSetTimeout);
-          await _restoreAndPlay(switchedSong);
+          if (!await _startPlaybackForRequest(
+            requestId,
+            result.url,
+            switchedSong,
+          )) {
+            return false;
+          }
           _replaceSongInQueue(index, switchedSong);
           state = state.copyWith(
             currentSong: switchedSong,
@@ -2193,11 +2271,15 @@ class PlaybackController extends StateNotifier<PlaybackState>
         );
 
         try {
-          await _audioHandler
-              .setAudioSource(candidate.url, song: fallbackSong)
-              .timeout(_audioSetTimeout);
-          await _restoreAndPlay(fallbackSong);
+          if (!await _startPlaybackForRequest(
+            requestId,
+            candidate.url,
+            fallbackSong,
+          )) {
+            return null;
+          }
           await _resumeFromPosition(resumePosition);
+          if (_currentPlayRequestId != requestId) return null;
           _replaceSongInQueue(index, fallbackSong);
           state = state.copyWith(
             currentSong: fallbackSong,
@@ -2257,11 +2339,15 @@ class PlaybackController extends StateNotifier<PlaybackState>
       );
 
       try {
-        await _audioHandler
-            .setAudioSource(candidate.url, song: fallbackSong)
-            .timeout(_audioSetTimeout);
-        await _restoreAndPlay(fallbackSong);
+        if (!await _startPlaybackForRequest(
+          requestId,
+          candidate.url,
+          fallbackSong,
+        )) {
+          return null;
+        }
         await _resumeFromPosition(resumePosition);
+        if (_currentPlayRequestId != requestId) return null;
         _replaceSongInQueue(index, fallbackSong);
         state = state.copyWith(
           currentSong: fallbackSong,
@@ -2368,11 +2454,15 @@ class PlaybackController extends StateNotifier<PlaybackState>
           // 原源新 URL 成功 → 直接播放
           _replaceSongInQueue(index, resolved);
           try {
-            await _audioHandler
-                .setAudioSource(resolved.sourceUrl!, song: resolved)
-                .timeout(_audioSetTimeout);
-            await _restoreAndPlay(resolved);
+            if (!await _startPlaybackForRequest(
+              requestId,
+              resolved.sourceUrl!,
+              resolved,
+            )) {
+              return;
+            }
             await _resumeFromPosition(resumePosition);
+            if (_currentPlayRequestId != requestId) return;
             state = state.copyWith(currentSong: resolved, isLoading: false);
             onMessage?.call(
               tr('已重新获取 ${_getSourceName(resolved.source ?? '')} 源 URL，继续播放'),
@@ -2430,11 +2520,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
             );
             _replaceSongInQueue(index, switchedSong);
 
-            await _audioHandler
-                .setAudioSource(url, song: switchedSong)
-                .timeout(_audioSetTimeout);
-            await _restoreAndPlay(switchedSong);
+            if (!await _startPlaybackForRequest(requestId, url, switchedSong)) {
+              return;
+            }
             await _resumeFromPosition(resumePosition);
+            if (_currentPlayRequestId != requestId) return;
 
             onMessage?.call(
               tr('已自动切换到 ${_getSourceName(candidate.source ?? '')} 源播放'),

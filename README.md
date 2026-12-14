@@ -3,9 +3,16 @@
 一个干净、免费、能和朋友「一起听」的音乐播放器。Flutter 一套代码，安卓和 iOS 同源。
 没有广告、没有登录、没有会员墙：能放什么，取决于你挂了哪些**源规则**。
 
-**当前版本：`c1`**
-- 安卓：`Lume-c1-Android.apk`
-- iOS：`Lume-c1-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+**当前版本：`2.0.1`**
+- 安卓：`Lume-2.0.1-Android.apk`
+- iOS：`Lume-2.0.1-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+- 版本号统一使用数字语义化版本（`2.0.1`），不再使用 `c1`/`b2` 这类字母命名。
+
+**2.0.1 更新**
+- 修复切歌后旧请求覆盖播放器、仍然播放上一首歌的问题（播放器音源切换串行化 + 请求过期检查）。
+- 修复歌曲匹配错歌：原版 / Live / 伴奏 / 翻唱 / Remix 等版本分别匹配、不再合并，歌手必须真实匹配。
+- 开始支持无损音质：GD JOOX 源按所选音质解析（FLAC / 320k / 128k），无损失败自动回退 320k。
+- QQ 音乐继续走公共解析接口（VIP 曲目可出 320k AAC，含歌词）。
 
 > 本项目由 **DeepSeek（DSH agent）** 全程驱动开发：选型调研、Fork 与改造、一起听协议与实现、
 > 源规则引擎、中继服务、图标、构建流水线，均在人与 Agent 的对话中完成。
@@ -137,7 +144,7 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
-# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-c1-Android.apk
+# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.1-Android.apk
 ```
 
 **iOS 不需要 Mac**：推 tag 就会由 GitHub Actions 的 `macos-latest` 构建未签名 IPA 并发布 Release。
@@ -147,8 +154,8 @@ git tag v1.7.0 && git push gh v1.7.0
 ```
 
 流水线（[.github/workflows/build.yml](.github/workflows/build.yml)）跑两个 job：
-- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-c1-Android.apk`
-- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-c1-ios.ipa`
+- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.1-Android.apk`
+- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.1-ios.ipa`
 
 未签名 IPA 通过 AltStore / SideStore（自签 7 天）或 TrollStore（免签）安装；
 有开发者账号的话把证书塞进 CI 即可直接出可安装签名包。

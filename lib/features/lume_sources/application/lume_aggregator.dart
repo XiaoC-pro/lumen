@@ -48,7 +48,7 @@ class LumeChartShelf {
 ///     用「歌名 歌手」重新聚合搜索一次 —— 用户不用知道源是哪家。
 class LumeAggregator {
   LumeAggregator(this._runtime, {LumeStreamAuditor? auditor})
-      : _auditor = auditor ?? LumeStreamAuditor();
+    : _auditor = auditor ?? LumeStreamAuditor();
 
   final LumeRuleRuntime _runtime;
 
@@ -61,14 +61,14 @@ class LumeAggregator {
   static const String _aggSourceId = 'lume:agg';
 
   final Map<String, int> _latency = <String, int>{};
+
   /// 每首歌上次实测最快的源（歌名|歌手 → ruleId），下次直接走它。
   final Map<String, String> _fastRule = <String, String>{};
   Future<void>? _latencyLoading;
   SharedPreferences? _prefs;
   LumeArtistCatalog? _coverCatalog;
 
-  LumeArtistCatalog get _catalog =>
-      _coverCatalog ??= LumeArtistCatalog();
+  LumeArtistCatalog get _catalog => _coverCatalog ??= LumeArtistCatalog();
 
   int latencyOf(String ruleId) => _latency[ruleId] ?? 600;
 
@@ -136,8 +136,9 @@ class LumeAggregator {
         // 先看规则权重（全曲源 > 试听源），再看历史延迟。
         final byWeight = _weightOf(b).compareTo(_weightOf(a));
         if (byWeight != 0) return byWeight;
-        final byLatency = latencyOf(_ruleIdOf(a))
-            .compareTo(latencyOf(_ruleIdOf(b)));
+        final byLatency = latencyOf(
+          _ruleIdOf(a),
+        ).compareTo(latencyOf(_ruleIdOf(b)));
         if (byLatency != 0) return byLatency;
         return 0;
       });
@@ -192,7 +193,8 @@ class LumeAggregator {
       final needle = needles[i];
       for (final song in buckets[i]) {
         final fields = _splitArtists(song.artist).map(_normalize).toList();
-        final matches = fields.any(
+        final matches =
+            fields.any(
               (item) => item.contains(needle) || needle.contains(item),
             ) ||
             _normalize(song.artist).contains(needle);
@@ -206,9 +208,11 @@ class LumeAggregator {
     }
     if (merged.isNotEmpty) return merged;
     // 一个都没匹配上（歌手名写法特别怪）时退回原始搜索结果，不要让页面空掉。
-    return (await search(name, perSource: perSource, max: max * 2))
-        .take(max)
-        .toList(growable: false);
+    return (await search(
+      name,
+      perSource: perSource,
+      max: max * 2,
+    )).take(max).toList(growable: false);
   }
 
   /// 从一批搜索结果里抽出歌手入口（按出现次数排序，中英文名已归一）。
@@ -319,18 +323,20 @@ class LumeAggregator {
   /// 搜索页的歌手入口补真实头像（网易云歌手资料），失败保留原封面/占位。
   Future<List<LumeArtistHit>> fillArtistCovers(List<LumeArtistHit> hits) async {
     if (hits.isEmpty) return hits;
-    return Future.wait(hits.map((hit) async {
-      try {
-        final profile = await _catalog
-            .profile(hit.name)
-            .timeout(const Duration(seconds: 4));
-        final cover = profile?.cover ?? '';
-        if (isUsableCoverUrl(cover)) {
-          return LumeArtistHit(name: hit.name, cover: cover);
-        }
-      } catch (_) {}
-      return hit;
-    }));
+    return Future.wait(
+      hits.map((hit) async {
+        try {
+          final profile = await _catalog
+              .profile(hit.name)
+              .timeout(const Duration(seconds: 4));
+          final cover = profile?.cover ?? '';
+          if (isUsableCoverUrl(cover)) {
+            return LumeArtistHit(name: hit.name, cover: cover);
+          }
+        } catch (_) {}
+        return hit;
+      }),
+    );
   }
 
   static bool isUsableCoverUrl(String? url) {
@@ -341,12 +347,13 @@ class LumeAggregator {
     return true;
   }
 
-  static String _normalizeTitle(String value) =>
-      value.toLowerCase().replaceAll(RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？"]'), '');
+  static String _normalizeTitle(String value) => value.toLowerCase().replaceAll(
+    RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？"]'),
+    '',
+  );
 
   static bool _hasCjk(String value) =>
       value.codeUnits.any((unit) => unit >= 0x4E00 && unit <= 0x9FFF);
-
 
   // ---------------------------------------------------------------------------
   // 推荐 / 榜单
@@ -422,11 +429,15 @@ class LumeAggregator {
     }
     if (chart == null) return null;
     try {
-      final tracks =
-          await _runtime.engine.fetchChart(rule, chart, limit: perChart);
+      final tracks = await _runtime.engine.fetchChart(
+        rule,
+        chart,
+        limit: perChart,
+      );
       if (tracks.isEmpty) return null;
-      final songs =
-          tracks.map((track) => _chartSong(rule, track)).toList(growable: false);
+      final songs = tracks
+          .map((track) => _chartSong(rule, track))
+          .toList(growable: false);
       return LumeChartShelf(
         ruleId: rule.id,
         chartId: chart.id,
@@ -445,10 +456,7 @@ class LumeAggregator {
     return song.copyWith(
       id: 'chart_${rule.id}_${track.id}',
       source: _aggSourceId,
-      lx: {
-        'lumeChart': true,
-        'lumeChartRule': rule.id,
-      },
+      lx: {'lumeChart': true, 'lumeChartRule': rule.id},
     );
   }
 
@@ -457,23 +465,26 @@ class LumeAggregator {
   // ---------------------------------------------------------------------------
 
   /// 上次解析成功的那条候选（含源和 trackId），下次重播直接试它，不再全站重搜。
-  final Map<String, _LumeCandidate> _fastCandidate =
-      <String, _LumeCandidate>{};
+  final Map<String, _LumeCandidate> _fastCandidate = <String, _LumeCandidate>{};
 
-  Future<String?> resolve(Song song) async {
+  Future<String?> resolve(Song song, {String quality = '320k'}) async {
     final key = _dedupeKey(song.title, song.artist);
     final knownFast = _fastRule[key];
+    bool usable(_LumeCandidate candidate) =>
+        quality != 'flac' || _supportsLossless(candidate);
     // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
     if (knownFast != null) {
       final candidates = _candidatesOf(song);
-      final preferred = candidates.where((c) => c.ruleId == knownFast);
+      final preferred = candidates.where(
+        (c) => c.ruleId == knownFast && usable(c),
+      );
       if (preferred.isNotEmpty) {
-        final hit = await _play(preferred.first);
+        final hit = await _play(preferred.first, quality);
         if (hit != null && !hit.partial) return hit.url;
       }
     }
-    final candidates = _candidatesOf(song);
-    var result = await _racePlay(candidates);
+    final candidates = _candidatesOf(song).where(usable).toList();
+    var result = await _racePlay(candidates, quality);
     if (result != null && !result.partial) {
       _fastRule[key] = result.ruleId;
       return result.url;
@@ -482,17 +493,17 @@ class LumeAggregator {
 
     // 榜单歌 / 元数据歌：上次解析成功的那条候选先试一次。
     final fastCandidate = _fastCandidate[key];
-    if (fastCandidate != null) {
-      final hit = await _play(fastCandidate);
+    if (fastCandidate != null && usable(fastCandidate)) {
+      final hit = await _play(fastCandidate, quality);
       if (hit != null && !hit.partial) return hit.url;
     }
 
     // 按歌名+歌手在所有音源里流式匹配：哪个源先搜出匹配就先解析哪个，
     // 放出完整直链立刻返回，不等慢源；所有命中项都竞速，不再死磕最高分那一条。
-    result = await _resolveBySearch(song, key, song.artist);
+    result = await _resolveBySearch(song, key, song.artist, quality);
     if (result == null && song.artist.isNotEmpty) {
       // 「歌名+歌手」被某些源的搜索拆坏了，只搜歌名兜底。
-      result = await _resolveBySearch(song, key, '');
+      result = await _resolveBySearch(song, key, '', quality);
     }
     if (result != null) {
       if (!result.partial) return result.url;
@@ -506,6 +517,7 @@ class LumeAggregator {
     Song song,
     String key,
     String artist,
+    String quality,
   ) {
     final completer = Completer<_PlayResult?>();
     _PlayResult? partial;
@@ -519,24 +531,29 @@ class LumeAggregator {
       while (!aborted && running < 6 && queue.isNotEmpty) {
         final candidate = queue.removeAt(0);
         running++;
-        _play(candidate).then((result) {
-          if (result == null) return;
-          if (!result.partial) {
-            if (!completer.isCompleted) {
-              aborted = true;
-              _fastRule[key] = result.ruleId;
-              _fastCandidate[key] = candidate;
-              completer.complete(result);
-            }
-          } else {
-            partial ??= result;
-          }
-        }).whenComplete(() {
-          running--;
-          pump();
-        });
+        _play(candidate, quality)
+            .then((result) {
+              if (result == null) return;
+              if (!result.partial) {
+                if (!completer.isCompleted) {
+                  aborted = true;
+                  _fastRule[key] = result.ruleId;
+                  _fastCandidate[key] = candidate;
+                  completer.complete(result);
+                }
+              } else {
+                partial ??= result;
+              }
+            })
+            .whenComplete(() {
+              running--;
+              pump();
+            });
       }
-      if (!searching && running == 0 && queue.isEmpty && !completer.isCompleted) {
+      if (!searching &&
+          running == 0 &&
+          queue.isEmpty &&
+          !completer.isCompleted) {
         completer.complete(partial);
       }
     }
@@ -551,6 +568,9 @@ class LumeAggregator {
               if (aborted) return;
               for (final item in matches.take(4)) {
                 for (final candidate in _candidatesOf(item.song)) {
+                  if (quality == 'flac' && !_supportsLossless(candidate)) {
+                    continue;
+                  }
                   if (seen.add('${candidate.ruleId}|${candidate.trackId}')) {
                     queue.add(candidate);
                   }
@@ -569,44 +589,50 @@ class LumeAggregator {
 
   /// 并发体检多个候选源：谁先给出「完整可播放」的直链就用谁，
   /// 先出的直接返回，不等慢源，用户点下去就能听到声音。
-  Future<_PlayResult?> _racePlay(List<_LumeCandidate> candidates) {
+  Future<_PlayResult?> _racePlay(
+    List<_LumeCandidate> candidates,
+    String quality,
+  ) {
     if (candidates.isEmpty) return Future.value(null);
     // 同一次只并发体检前 5 个候选，避免一首歌把全站源都打一遍；
     // 这一批全挂再换下一批，保证排在后面的源也有机会。
     final probe = candidates.length > 5 ? candidates.sublist(0, 5) : candidates;
-    final rest =
-        candidates.length > 5 ? candidates.sublist(5) : const <_LumeCandidate>[];
+    final rest = candidates.length > 5
+        ? candidates.sublist(5)
+        : const <_LumeCandidate>[];
     final completer = Completer<_PlayResult?>();
     var pending = probe.length;
     _PlayResult? partial;
     for (final candidate in probe) {
-      _play(candidate).then((result) {
-        if (result == null) return;
-        if (!result.partial) {
-          if (!completer.isCompleted) completer.complete(result);
-          return;
-        }
-        partial ??= result;
-      }).whenComplete(() {
-        pending--;
-        if (pending == 0 && !completer.isCompleted) {
-          completer.complete(partial);
-        }
-      });
+      _play(candidate, quality)
+          .then((result) {
+            if (result == null) return;
+            if (!result.partial) {
+              if (!completer.isCompleted) completer.complete(result);
+              return;
+            }
+            partial ??= result;
+          })
+          .whenComplete(() {
+            pending--;
+            if (pending == 0 && !completer.isCompleted) {
+              completer.complete(partial);
+            }
+          });
     }
     return completer.future.then((result) async {
       if (result != null || rest.isEmpty) return result;
-      return _racePlay(rest);
+      return _racePlay(rest, quality);
     });
   }
 
-  Future<_PlayResult?> _play(_LumeCandidate candidate) async {
+  Future<_PlayResult?> _play(_LumeCandidate candidate, String quality) async {
     final rule = _runtime.store.byId(candidate.ruleId);
     if (rule == null || rule.metadataOnly) return null;
     final watch = Stopwatch()..start();
     try {
       final url = await _runtime.engine
-          .resolvePlayUrl(rule, candidate.toTrack())
+          .resolvePlayUrl(rule, candidate.toTrack(), quality: quality)
           .timeout(const Duration(seconds: 12));
       watch.stop();
       if (url == null || url.isEmpty) return null;
@@ -616,7 +642,8 @@ class LumeAggregator {
         url,
         durationSeconds: candidate.duration,
         headers: {
-          if (rule.headers['Referer'] != null) 'Referer': rule.headers['Referer']!,
+          if (rule.headers['Referer'] != null)
+            'Referer': rule.headers['Referer']!,
         },
       );
       if (audit.verdict == LumeStreamVerdict.snippet) {
@@ -627,6 +654,11 @@ class LumeAggregator {
       return _PlayResult(url, partial: false, ruleId: rule.id);
     } catch (_) {}
     return null;
+  }
+
+  bool _supportsLossless(_LumeCandidate candidate) {
+    final rule = _runtime.store.byId(candidate.ruleId);
+    return rule?.qualityMap.containsKey('flac') ?? false;
   }
 
   List<_LumeCandidate> _candidatesOf(Song song) {
@@ -672,8 +704,9 @@ class LumeAggregator {
     // 快源优先；历史延迟相同的保持原本顺序。
     final indexed = list.asMap().entries.toList()
       ..sort((a, b) {
-        final byLatency =
-            latencyOf(a.value.ruleId).compareTo(latencyOf(b.value.ruleId));
+        final byLatency = latencyOf(
+          a.value.ruleId,
+        ).compareTo(latencyOf(b.value.ruleId));
         if (byLatency != 0) return byLatency;
         return a.key.compareTo(b.key);
       });
@@ -684,8 +717,7 @@ class LumeAggregator {
   // 工具
   // ---------------------------------------------------------------------------
 
-  String _ruleIdOf(Song song) =>
-      song.lx?['lumeRuleId']?.toString() ?? '';
+  String _ruleIdOf(Song song) => song.lx?['lumeRuleId']?.toString() ?? '';
 
   static Map<String, String> _stringMap(Object? raw) {
     if (raw is! Map) return const {};
@@ -703,20 +735,103 @@ class LumeAggregator {
         .toList(growable: false);
   }
 
-  static String _normalize(String raw) {
+  static final RegExp _bracketPattern = RegExp(r'[\(\[（【][^\)\]）】]*[\)\]）】]');
+
+  /// 版本标签：原版为空串；Live / 伴奏 / 翻唱 / Remix 等各自成组。
+  /// 只扫描括号内、连字符后的后缀和末尾词，避免把 "Live Forever" 这类
+  /// 正常歌名误判成 Live 版本。
+  static String versionSignature(String raw) {
+    var text = raw.toLowerCase().trim();
+    text = text
+        .replaceAll('（', '(')
+        .replaceAll('）', ')')
+        .replaceAll('【', '[')
+        .replaceAll('】', ']')
+        .replaceAll('《', ' ')
+        .replaceAll('》', ' ');
+    final tags = <String>{};
+
+    void scan(String segment) {
+      final s = segment.toLowerCase();
+      if (RegExp(r'\blive\b|现场|演唱会|综艺|声生不息|音乐现场').hasMatch(s)) {
+        tags.add('live');
+      }
+      if (RegExp(
+        r'伴奏|纯音乐|无人声|消音|卡拉ok|ktv|karaoke|instrumental|\binst\b|\binst\.',
+      ).hasMatch(s)) {
+        tags.add('inst');
+      }
+      if (RegExp(r'\bcover\b|翻唱|翻自|翻版').hasMatch(s)) {
+        tags.add('cover');
+      }
+      if (RegExp(r'\bremix\b|\bdj\b|混音|重混').hasMatch(s)) {
+        tags.add('remix');
+      }
+      if (RegExp(r'\bdemo\b').hasMatch(s)) tags.add('demo');
+      if (RegExp(r'加速|\bspeed ?up\b|\bsped up\b').hasMatch(s)) {
+        tags.add('speedup');
+      }
+      if (RegExp(r'降速|\bslow(?:ed)? ?down\b').hasMatch(s)) {
+        tags.add('slowed');
+      }
+      if (RegExp(r'降调|升调|变速|变调').hasMatch(s)) tags.add('pitch');
+      if (RegExp(r'试听|片段|剪辑|\bpreview\b|\bsnippet\b').hasMatch(s)) {
+        tags.add('preview');
+      }
+      if (RegExp(r'钢琴版|吉他版|\bpiano version\b|\bguitar version\b').hasMatch(s)) {
+        tags.add('arrangement');
+      }
+    }
+
+    for (final match in _bracketPattern.allMatches(text)) {
+      final content = match.group(0) ?? '';
+      scan(content.replaceAll(RegExp(r'^[\(\[\（【]|[\)\]\）】]$'), ''));
+    }
+    final withoutBrackets = text.replaceAll(_bracketPattern, ' ').trim();
+    // "歌名 - Live" / "歌名 Live" 这类后缀
+    final dashMatch = RegExp(r'\s*[-–—]\s*(.+)$').firstMatch(withoutBrackets);
+    if (dashMatch != null) scan(dashMatch.group(1) ?? '');
+    final tokens = withoutBrackets
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .toList();
+    if (tokens.length > 1) scan(tokens.last);
+    // 紧贴歌名的中文后缀：三人游伴奏 / 三人游现场版
+    final attached = RegExp(
+      r'(?:live版|remix版|demo版|伴奏|纯音乐|现场版?|伴奏版?|dj版?|加速版?|降调版?|升调版?|翻唱版?)$',
+    ).firstMatch(withoutBrackets);
+    if (attached != null) scan(attached.group(0) ?? '');
+    final list = tags.toList()..sort();
+    return list.join('+');
+  }
+
+  /// 用于比较的歌名主体：去掉括号内容、版本后缀和标点。
+  static String baseTitle(String raw) {
     var text = raw.toLowerCase();
-    text = text.replaceAll(RegExp(r'\(.*?\)|\[.*?\]|（.*?）|【.*?】|《|》'), '');
+    text = text.replaceAll(_bracketPattern, ' ');
+    final dash = RegExp(r'\s*[-–—]\s*').firstMatch(text);
+    if (dash != null) {
+      text = text.substring(0, dash.start);
+    }
     text = text.replaceAll(
-      RegExp(r'(live|remix|伴奏|纯音乐|现场|版|inst\.?|instrumental|demo)$'),
+      RegExp(
+        r'\s*(?:\blive\b|\bremix\b|\bdemo\b|\binst\.?\b|\binstrumental\b|\bcover\b|\bkaraoke\b|\bktv\b|伴奏|纯音乐|现场版?|伴奏版?|dj版?|加速版?|降调版?|升调版?|翻唱版?)\s*$',
+      ),
       '',
     );
-    text = text.replaceAll(RegExp(r"""[\s\-_·・.,;:"'!?~]"""), '');
+    text = text.replaceAll(RegExp(r"""[\s\-_·・.,;:"'!?~《》]"""), '');
+    return text.trim();
+  }
+
+  static String _normalize(String raw) {
+    var text = raw.toLowerCase();
+    text = text.replaceAll(RegExp(r"""[\s\-_·・.,;:"'!?~《》()（）]"""), '');
     return text.trim();
   }
 
   static String _dedupeKey(String title, String artist) {
     final firstArtist = _splitArtists(artist).firstOrNull ?? artist;
-    return '${_normalize(title)}|${_normalize(firstArtist)}';
+    return '${baseTitle(title)}|${versionSignature(title)}|${_normalize(firstArtist)}';
   }
 }
 
@@ -785,15 +900,15 @@ class _LumeCandidate {
   final Map<String, String> vars;
 
   LumeTrack toTrack() => LumeTrack(
-        id: trackId,
-        title: title,
-        artist: artist,
-        album: album,
-        cover: cover,
-        durationSeconds: duration,
-        detailUrl: detail,
-        vars: vars,
-      );
+    id: trackId,
+    title: title,
+    artist: artist,
+    album: album,
+    cover: cover,
+    durationSeconds: duration,
+    detailUrl: detail,
+    vars: vars,
+  );
 }
 
 /// 一次播放解析的结果。[partial] 为 true 表示体检判定「只有试听片段」。

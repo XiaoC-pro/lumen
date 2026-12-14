@@ -39,15 +39,16 @@ class LumeTrack {
 /// 体系本来就在)。
 class LumeSourceEngine {
   LumeSourceEngine({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 15),
-                followRedirects: true,
-                validateStatus: (status) => status != null && status < 500,
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 15),
+              followRedirects: true,
+              validateStatus: (status) => status != null && status < 500,
+            ),
+          );
 
   final Dio _dio;
 
@@ -94,8 +95,10 @@ class LumeSourceEngine {
       if (!_looksLikeJson(response)) return const [];
       return _searchJson(rule, response, vars, limit);
     }
-    final useHtml = rule.kind == RuleKind.html ||
-        (rule.kind == RuleKind.hybrid && rule.search.items.contains(RegExp(r'[.#>\s]')));
+    final useHtml =
+        rule.kind == RuleKind.html ||
+        (rule.kind == RuleKind.hybrid &&
+            rule.search.items.contains(RegExp(r'[.#>\s]')));
     if (useHtml || !_looksLikeJson(response)) {
       return _searchHtml(rule, response, url, vars, limit);
     }
@@ -110,11 +113,7 @@ class LumeSourceEngine {
     int limit = 20,
   }) async {
     if (chart.url.isEmpty) return const [];
-    final vars = <String, String>{
-      ...rule.vars,
-      'limit': '$limit',
-      'page': '1',
-    };
+    final vars = <String, String>{...rule.vars, 'limit': '$limit', 'page': '1'};
     final url = _expand(chart.url, vars);
     final response = await _request(
       url,
@@ -129,8 +128,9 @@ class LumeSourceEngine {
     } catch (_) {
       return const [];
     }
-    final container =
-        chart.items.isEmpty ? decoded : _readPath(decoded, chart.items);
+    final container = chart.items.isEmpty
+        ? decoded
+        : _readPath(decoded, chart.items);
     if (container is! List) return const [];
     final fields = <String, String>{...rule.search.fields, ...chart.fields};
     final tracks = <LumeTrack>[];
@@ -148,7 +148,9 @@ class LumeSourceEngine {
           artist: _field(map, fields['artist'] ?? 'artist'),
           album: _field(map, fields['album'] ?? 'album'),
           cover: _coverUrl(rule, cover, id),
-          durationSeconds: _parseDuration(_field(map, fields['duration'] ?? '')),
+          durationSeconds: _parseDuration(
+            _field(map, fields['duration'] ?? ''),
+          ),
           vars: {
             'id': id,
             if (cover.isNotEmpty) 'cover': cover,
@@ -173,8 +175,9 @@ class LumeSourceEngine {
     } catch (_) {
       return const [];
     }
-    final dynamic container =
-        rule.search.items.isEmpty ? decoded : _readPath(decoded, rule.search.items);
+    final dynamic container = rule.search.items.isEmpty
+        ? decoded
+        : _readPath(decoded, rule.search.items);
     final List<dynamic> items;
     if (container is List) {
       items = container;
@@ -227,8 +230,14 @@ class LumeSourceEngine {
     for (final element in items.take(limit)) {
       final title = _cssField(element, rule.search.fields['title'] ?? 'a@text');
       if (title.isEmpty) continue;
-      final detail = _cssField(element, rule.search.fields['detail'] ?? 'a@href');
-      final cover = _cssField(element, rule.search.fields['cover'] ?? 'img@src');
+      final detail = _cssField(
+        element,
+        rule.search.fields['detail'] ?? 'a@href',
+      );
+      final cover = _cssField(
+        element,
+        rule.search.fields['cover'] ?? 'img@src',
+      );
       final id = _cssField(element, rule.search.fields['id'] ?? '');
       tracks.add(
         LumeTrack(
@@ -257,9 +266,12 @@ class LumeSourceEngine {
   /// 解析播放直链。返回 null 表示这条规则在这首歌上拿不到地址。
   Future<String?> resolvePlayUrl(
     LumeSourceRule rule,
-    LumeTrack track,
-  ) async {
+    LumeTrack track, {
+    String quality = '320k',
+  }) async {
     final vars = <String, String>{...rule.vars, ...track.vars};
+    vars['quality'] =
+        rule.qualityMap[quality] ?? rule.qualityMap['320k'] ?? quality;
     if (rule.metadataOnly) return null;
     if (track.detailUrl.isNotEmpty && !vars.containsKey('detail')) {
       vars['detail'] = track.detailUrl;
@@ -336,7 +348,9 @@ class LumeSourceEngine {
       return cached.songs;
     }
     final tracks = await search(rule, keyword, page: page, limit: limit);
-    final songs = tracks.map((track) => toSong(rule, track)).toList(growable: false);
+    final songs = tracks
+        .map((track) => toSong(rule, track))
+        .toList(growable: false);
     if (songs.isNotEmpty) {
       if (_searchCache.length > 300) _searchCache.clear();
       _searchCache[key] = _SearchCacheEntry(songs, DateTime.now());
@@ -507,7 +521,8 @@ class LumeSourceEngine {
       return minutes * 60 + seconds;
     }
     final minuteOnly = RegExp(r'^(\d+)\s*分').firstMatch(text);
-    if (minuteOnly != null) return (int.tryParse(minuteOnly.group(1) ?? '') ?? 0) * 60;
+    if (minuteOnly != null)
+      return (int.tryParse(minuteOnly.group(1) ?? '') ?? 0) * 60;
     final value = int.tryParse(text) ?? 0;
     // 超过 4 位数基本就是毫秒（`214000`），除以 1000。
     return value > 10000 ? value ~/ 1000 : value;
@@ -551,9 +566,8 @@ class LumeSourceEngine {
     // 接口可能还多包了一层反斜杠（`\\u0026`），所以吃掉连续的反斜杠。
     return raw.replaceAllMapped(
       RegExp(r'\\+u([0-9a-fA-F]{4})'),
-      (match) => String.fromCharCode(
-        int.parse(match.group(1) ?? '0000', radix: 16),
-      ),
+      (match) =>
+          String.fromCharCode(int.parse(match.group(1) ?? '0000', radix: 16)),
     );
   }
 

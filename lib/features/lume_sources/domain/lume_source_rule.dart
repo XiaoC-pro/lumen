@@ -33,6 +33,7 @@ class LumeSourceRule {
     this.metadataOnly = false,
     this.weight = 0,
     this.jsonLoose = false,
+    this.qualityMap = const {},
   });
 
   /// 所有 Lume 规则源的 sourceId 都以这个前缀开头，避免和 LX/Ceru 插件撞车。
@@ -71,6 +72,11 @@ class LumeSourceRule {
 
   /// 接口返回的是单引号伪 JSON（酷我 `r.s` 这种），解析前先做一次宽松转换。
   final bool jsonLoose;
+
+  /// 应用音质名（`128k` / `320k` / `flac`）到源接口参数的映射，
+  /// 例如 GD JOOX 用 `{"128k":"128","320k":"320","flac":"999"}`。
+  /// 播放地址模板里用 `{quality}` 引用。
+  final Map<String, String> qualityMap;
 
   String get sourceId => '$idPrefix$id';
 
@@ -112,7 +118,8 @@ class LumeSourceRule {
       charts: [
         if (json['charts'] is List)
           for (final item in json['charts'] as List)
-            if (item is Map) RuleChart.fromJson(Map<String, dynamic>.from(item)),
+            if (item is Map)
+              RuleChart.fromJson(Map<String, dynamic>.from(item)),
       ],
       search: RuleSearch.fromJson(Map<String, dynamic>.from(search)),
       play: RulePlay.fromJson(Map<String, dynamic>.from(play)),
@@ -123,49 +130,52 @@ class LumeSourceRule {
           ? json['weight'] as int
           : int.tryParse(json['weight']?.toString() ?? '') ?? 0,
       jsonLoose: json['jsonLoose'] is bool ? json['jsonLoose'] as bool : false,
+      qualityMap: _stringMap(json['qualityMap']),
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        if (description.isNotEmpty) 'description': description,
-        'version': version,
-        if (author.isNotEmpty) 'author': author,
-        'kind': kind.wireName,
-        if (headers.isNotEmpty) 'headers': headers,
-        if (vars.isNotEmpty) 'vars': vars,
-        if (coverTemplate.isNotEmpty) 'cover': coverTemplate,
-        if (artistSearch.isNotEmpty) 'artist': artistSearch,
-        if (metadataOnly) 'metadataOnly': true,
-        if (weight != 0) 'weight': weight,
-        if (jsonLoose) 'jsonLoose': true,
-        if (charts.isNotEmpty)
-          'charts': charts.map((chart) => chart.toJson()).toList(growable: false),
-        'enabled': enabled,
-        'search': search.toJson(),
-        'play': play.toJson(),
-      };
+    'id': id,
+    'name': name,
+    if (description.isNotEmpty) 'description': description,
+    'version': version,
+    if (author.isNotEmpty) 'author': author,
+    'kind': kind.wireName,
+    if (headers.isNotEmpty) 'headers': headers,
+    if (vars.isNotEmpty) 'vars': vars,
+    if (coverTemplate.isNotEmpty) 'cover': coverTemplate,
+    if (artistSearch.isNotEmpty) 'artist': artistSearch,
+    if (metadataOnly) 'metadataOnly': true,
+    if (weight != 0) 'weight': weight,
+    if (jsonLoose) 'jsonLoose': true,
+    if (qualityMap.isNotEmpty) 'qualityMap': qualityMap,
+    if (charts.isNotEmpty)
+      'charts': charts.map((chart) => chart.toJson()).toList(growable: false),
+    'enabled': enabled,
+    'search': search.toJson(),
+    'play': play.toJson(),
+  };
 
   LumeSourceRule copyWith({bool? enabled}) => LumeSourceRule(
-        id: id,
-        name: name,
-        description: description,
-        version: version,
-        author: author,
-        kind: kind,
-        headers: headers,
-        vars: vars,
-        coverTemplate: coverTemplate,
-        enabled: enabled ?? this.enabled,
-        charts: charts,
-        artistSearch: artistSearch,
-        search: search,
-        play: play,
-        metadataOnly: metadataOnly,
-        weight: weight,
-        jsonLoose: jsonLoose,
-      );
+    id: id,
+    name: name,
+    description: description,
+    version: version,
+    author: author,
+    kind: kind,
+    headers: headers,
+    vars: vars,
+    coverTemplate: coverTemplate,
+    enabled: enabled ?? this.enabled,
+    charts: charts,
+    artistSearch: artistSearch,
+    search: search,
+    play: play,
+    metadataOnly: metadataOnly,
+    weight: weight,
+    jsonLoose: jsonLoose,
+    qualityMap: qualityMap,
+  );
 
   static Map<String, String> _stringMap(Object? raw) {
     if (raw is! Map) return const {};
@@ -222,24 +232,22 @@ class RuleChart {
   final String cover;
 
   factory RuleChart.fromJson(Map<String, dynamic> json) => RuleChart(
-        id: json['id']?.toString() ??
-            json['title']?.toString() ??
-            'chart',
-        title: json['title']?.toString() ?? '榜单',
-        url: json['url']?.toString() ?? '',
-        items: json['items']?.toString() ?? '',
-        fields: LumeSourceRule._stringMap(json['fields']),
-        cover: json['cover']?.toString() ?? '',
-      );
+    id: json['id']?.toString() ?? json['title']?.toString() ?? 'chart',
+    title: json['title']?.toString() ?? '榜单',
+    url: json['url']?.toString() ?? '',
+    items: json['items']?.toString() ?? '',
+    fields: LumeSourceRule._stringMap(json['fields']),
+    cover: json['cover']?.toString() ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'url': url,
-        if (items.isNotEmpty) 'items': items,
-        if (fields.isNotEmpty) 'fields': fields,
-        if (cover.isNotEmpty) 'cover': cover,
-      };
+    'id': id,
+    'title': title,
+    'url': url,
+    if (items.isNotEmpty) 'items': items,
+    if (fields.isNotEmpty) 'fields': fields,
+    if (cover.isNotEmpty) 'cover': cover,
+  };
 }
 
 enum RuleKind {
@@ -284,20 +292,20 @@ class RuleSearch {
   final Map<String, String> fields;
 
   factory RuleSearch.fromJson(Map<String, dynamic> json) => RuleSearch(
-        url: json['url']?.toString() ?? '',
-        method: (json['method']?.toString() ?? 'GET').toUpperCase(),
-        body: json['body']?.toString() ?? '',
-        items: json['items']?.toString() ?? '',
-        fields: LumeSourceRule._stringMap(json['fields']),
-      );
+    url: json['url']?.toString() ?? '',
+    method: (json['method']?.toString() ?? 'GET').toUpperCase(),
+    body: json['body']?.toString() ?? '',
+    items: json['items']?.toString() ?? '',
+    fields: LumeSourceRule._stringMap(json['fields']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'url': url,
-        'method': method,
-        if (body.isNotEmpty) 'body': body,
-        if (items.isNotEmpty) 'items': items,
-        if (fields.isNotEmpty) 'fields': fields,
-      };
+    'url': url,
+    'method': method,
+    if (body.isNotEmpty) 'body': body,
+    if (items.isNotEmpty) 'items': items,
+    if (fields.isNotEmpty) 'fields': fields,
+  };
 }
 
 enum PlayKind { api, regex, template }
@@ -363,17 +371,17 @@ class RulePlay {
   }
 
   Map<String, dynamic> toJson() => {
-        'kind': kind.name,
-        'url': url,
-        if (method != 'GET') 'method': method,
-        if (body.isNotEmpty) 'body': body,
-        if (kind == PlayKind.api) 'fields': fields,
-        if (regex.isNotEmpty) 'regex': regex,
-        if (referer.isNotEmpty) 'referer': referer,
-        if (headers.isNotEmpty) 'headers': headers,
-        if (rejectIf.isNotEmpty)
-          'rejectIf': {
-            for (final entry in rejectIf.entries) entry.key: entry.value,
-          },
-      };
+    'kind': kind.name,
+    'url': url,
+    if (method != 'GET') 'method': method,
+    if (body.isNotEmpty) 'body': body,
+    if (kind == PlayKind.api) 'fields': fields,
+    if (regex.isNotEmpty) 'regex': regex,
+    if (referer.isNotEmpty) 'referer': referer,
+    if (headers.isNotEmpty) 'headers': headers,
+    if (rejectIf.isNotEmpty)
+      'rejectIf': {
+        for (final entry in rejectIf.entries) entry.key: entry.value,
+      },
+  };
 }

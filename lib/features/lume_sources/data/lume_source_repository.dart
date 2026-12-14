@@ -45,7 +45,8 @@ class LumeSourceStore {
         }
       } catch (_) {}
     }
-    final seeded = prefs.getBool(_seededKey) ?? false;    // 第一次启动：全部播种；之后每次启动：只补「新版才加进来的内置源」，
+    final seeded =
+        prefs.getBool(_seededKey) ?? false; // 第一次启动：全部播种；之后每次启动：只补「新版才加进来的内置源」，
     // 用户改过的启用状态和自建源都不动。
     var added = false;
     final builtins = await _loadBuiltinRules();
@@ -137,12 +138,16 @@ class LumeSourceStore {
     final rules = <LumeSourceRule>[];
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-      final paths = manifest
-          .listAssets()
-          .where((path) =>
-              path.startsWith('assets/lume_sources/') && path.endsWith('.json'))
-          .toList()
-        ..sort();
+      final paths =
+          manifest
+              .listAssets()
+              .where(
+                (path) =>
+                    path.startsWith('assets/lume_sources/') &&
+                    path.endsWith('.json'),
+              )
+              .toList()
+            ..sort();
       for (final path in paths) {
         final raw = await rootBundle.loadString(path);
         final rule = LumeSourceRule.tryParse(raw);
@@ -174,11 +179,13 @@ class LumeRuleRuntime {
   static Future<LumeRuleRuntime> ensure() {
     final ready = _instance;
     if (ready != null) return Future.value(ready);
-    return _loading ??= LumeSourceStore.load().then((store) {
-      final runtime = LumeRuleRuntime._(store, LumeSourceEngine());
-      _instance = runtime;
-      return runtime;
-    }).whenComplete(() => _loading = null);
+    return _loading ??= LumeSourceStore.load()
+        .then((store) {
+          final runtime = LumeRuleRuntime._(store, LumeSourceEngine());
+          _instance = runtime;
+          return runtime;
+        })
+        .whenComplete(() => _loading = null);
   }
 
   /// 供 `MusicSourceManager.search` 调用：`sourceId` 形如 `lume:gdstudio`。
@@ -194,8 +201,8 @@ class LumeRuleRuntime {
   }
 
   /// 供 `MusicSourceManager` / `MusicSearchService` 调用。
-  Future<String?> resolvePlayUrl(Song song) async {
-    return aggregator.resolve(song);
+  Future<String?> resolvePlayUrl(Song song, {String quality = '320k'}) async {
+    return aggregator.resolve(song, quality: quality);
   }
 
   /// 一起听解析房间曲目用：所有启用的规则并发搜一遍，取最像的那条。
@@ -307,8 +314,14 @@ class LumeRuleRuntime {
       .toList(growable: false);
 
   int _score(Song song, String title, String artist) {
-    final songTitle = _norm(song.title);
-    final want = _norm(title);
+    // 版本必须一致：原版不匹配 Live / 伴奏 / 翻唱 / Remix 等变体，
+    // 变体之间也各自比较，避免把「三人游 (Live)」当成原版播放。
+    final wantVersion = LumeAggregator.versionSignature(title);
+    final songVersion = LumeAggregator.versionSignature(song.title);
+    if (wantVersion != songVersion) return 0;
+    final songTitle = _norm(LumeAggregator.baseTitle(song.title));
+    final want = _norm(LumeAggregator.baseTitle(title));
+    if (want.isEmpty || songTitle.isEmpty) return 0;
     var score = 0;
     if (songTitle == want) {
       score += 3;
@@ -330,12 +343,6 @@ class LumeRuleRuntime {
     } else if (wantTokens.any(songTokens.contains)) {
       // 至少有一位共同歌手（合作曲拆开逐个比），不能只看大串包含。
       artistScore = 3;
-    } else if (wantTokens.any(
-          (w) => songTokens.any((s) => w.contains(s) || s.contains(w)),
-        ) ||
-        songArtist.contains(wantArtist) ||
-        wantArtist.contains(songArtist)) {
-      artistScore = 2;
     }
     if (artistScore == 0) return 0;
     return score + artistScore;
