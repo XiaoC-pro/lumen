@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/lume_artist_catalog.dart';
 import '../data/lume_source_catalog.dart';
 import '../data/lume_source_repository.dart';
 import '../domain/lume_source_rule.dart';
@@ -184,10 +185,37 @@ final lumeChartsProvider = FutureProvider<List<LumeChartShelf>>((ref) async {
 });
 
 /// 歌手页曲目。
-final lumeArtistSongsProvider =
-    FutureProvider.family<List<Song>, String>((ref, artist) async {
+/// 歌手页数据来源：优先镜像网易云（歌手信息 + 热度/最新两套排序），
+/// 网易云查不到这个歌手时退回多源聚合搜索（这样小众歌手也有歌可听）。
+final lumeArtistCatalogProvider = Provider<LumeArtistCatalog>((ref) {
+  return LumeArtistCatalog();
+});
+
+/// 歌手资料（头像、专辑数、歌曲数），拿不到就返回 null。
+final lumeArtistProfileProvider =
+    FutureProvider.family<LumeArtistProfile?, String>((ref, artist) async {
+  return ref.watch(lumeArtistCatalogProvider).profile(artist);
+});
+
+/// 歌手页曲目。
+final lumeArtistSongsProvider = FutureProvider.family<List<Song>,
+    ({String artist, bool byTime})>((ref, key) async {
+  final catalog = ref.watch(lumeArtistCatalogProvider);
+  final profile = await ref.watch(lumeArtistProfileProvider(key.artist).future);
+  if (profile != null && profile.hasId) {
+    final songs = await catalog.songs(
+      key.artist,
+      order: key.byTime ? LumeArtistOrder.time : LumeArtistOrder.hot,
+      profile: profile,
+    );
+    if (songs.isNotEmpty) return songs;
+  }
   final aggregator = await ref.watch(lumeAggregatorProvider.future);
-  return aggregator.artistSongs(artist);
+  final fallback = await aggregator.artistSongs(key.artist);
+  if (!key.byTime) return fallback;
+  final list = [...fallback]
+    ..sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+  return list;
 });
 
 /// 单条榜单货架详情。

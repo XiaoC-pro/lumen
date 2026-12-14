@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme.dart';
-import '../../../features/player/domain/models/song.dart';
 import '../application/lume_source_providers.dart';
 import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
 
 enum _SortMode { hot, time }
 
-/// 歌手页：这个歌手在所有源里的歌，按热度或时间排。
+/// 歌手页：歌手资料与曲目镜像网易云，热度/最新两套排序都由网易云接口给，
+/// 网易云没有这个歌手时退回多源聚合搜索。
 class LumeArtistPage extends ConsumerStatefulWidget {
   const LumeArtistPage({super.key, required this.artist});
 
@@ -22,29 +22,16 @@ class LumeArtistPage extends ConsumerStatefulWidget {
 class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
   _SortMode _sort = _SortMode.hot;
 
-  List<Song> _sorted(List<Song> songs) {
-    final list = [...songs];
-    if (_sort == _SortMode.hot) {
-      list.sort((a, b) {
-        final ha = (a.lx?['lumeSources'] as int?) ?? 1;
-        final hb = (b.lx?['lumeSources'] as int?) ?? 1;
-        return hb.compareTo(ha);
-      });
-    } else {
-      list.sort((a, b) {
-        final ya = a.year ?? 0;
-        final yb = b.year ?? 0;
-        if (ya != yb) return yb.compareTo(ya);
-        return 0;
-      });
-    }
-    return list;
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = ref.watch(themeColorsProvider);
-    final songsAsync = ref.watch(lumeArtistSongsProvider(widget.artist));
+    final songsAsync = ref.watch(
+      lumeArtistSongsProvider((
+        artist: widget.artist,
+        byTime: _sort == _SortMode.time,
+      )),
+    );
+    final profile = ref.watch(lumeArtistProfileProvider(widget.artist)).valueOrNull;
     return Scaffold(
       backgroundColor: colors.background,
       bottomNavigationBar: const LumeMiniPlayerBar(),
@@ -54,7 +41,7 @@ class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),
         title: Text(
-          widget.artist,
+          profile?.name ?? widget.artist,
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
@@ -72,25 +59,30 @@ class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
           ),
         ),
         data: (songs) {
-          final list = _sorted(songs);
           return ListView.builder(
             padding: const EdgeInsets.only(bottom: 120),
-            itemCount: list.length + 1,
+            itemCount: songs.length + 1,
             itemBuilder: (context, index) {
               if (index == 0) {
                 return _Header(
-                  artist: widget.artist,
-                  count: list.length,
-                  cover: list.isEmpty ? null : list.first.coverUrl,
+                  artist: profile?.name ?? widget.artist,
+                  count: songs.isEmpty
+                      ? (profile?.songCount ?? 0)
+                      : songs.length,
+                  cover: profile?.cover ??
+                      (songs.isEmpty ? null : songs.first.coverUrl),
+                  subtitle: profile == null
+                      ? null
+                      : '${profile.albumCount} 张专辑 · ${profile.songCount} 首歌',
                   sort: _sort,
                   onSort: (mode) => setState(() => _sort = mode),
-                  onPlayAll: () => playLumeList(ref, list),
+                  onPlayAll: () => playLumeList(ref, songs),
                 );
               }
-              final song = list[index - 1];
+              final song = songs[index - 1];
               return LumeSongTile(
                 song: song,
-                onTap: () => playLumeList(ref, list, startIndex: index - 1),
+                onTap: () => playLumeList(ref, songs, startIndex: index - 1),
               );
             },
           );
@@ -108,11 +100,13 @@ class _Header extends StatelessWidget {
     required this.sort,
     required this.onSort,
     required this.onPlayAll,
+    this.subtitle,
   });
 
   final String artist;
   final int count;
   final String? cover;
+  final String? subtitle;
   final _SortMode sort;
   final ValueChanged<_SortMode> onSort;
   final VoidCallback onPlayAll;
@@ -143,7 +137,7 @@ class _Header extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '$count 首歌',
+                      subtitle ?? '$count 首歌',
                       style: TextStyle(
                         fontSize: 12,
                         color: ref_colors(context).textSecondary,

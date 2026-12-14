@@ -1,0 +1,176 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:mintmusic/features/lume_sources/data/lume_artist_catalog.dart';
+import 'package:mintmusic/features/lume_sources/data/lume_source_engine.dart';
+import 'package:mintmusic/features/lume_sources/domain/lume_source_rule.dart';
+
+/// a4 的验收：首页榜单与歌手页镜像网易云（metadataOnly），播放仍走自建音源。
+///
+/// 跑法：`flutter test test/lume_sources_a4_test.dart`（联网用例需要出网，
+/// 本机走代理时先设 HTTPS_PROXY）。
+void main() {
+  final engine = LumeSourceEngine();
+
+  LumeSourceRule load(String name) {
+    final file = File('docs/lume-sources/$name');
+    expect(file.existsSync(), isTrue, reason: '规则文件不存在: ${file.path}');
+    final rule = LumeSourceRule.tryParse(file.readAsStringSync());
+    expect(rule, isNotNull, reason: '规则解析失败: $name');
+    return rule!;
+  }
+
+  test('netease-discover：metadataOnly + 四个榜单 + 和 assets 里那份一致', () {
+    final rule = load('netease-discover.json');
+    expect(rule.id, 'netease-discover');
+    expect(rule.metadataOnly, isTrue, reason: '只出元数据，不放音频');
+    expect(rule.charts.length, greaterThanOrEqualTo(4));
+    final ids = rule.charts.map((chart) => chart.id).toList();
+    expect(ids, contains('netease-hot'));
+    expect(ids, contains('netease-new'));
+    expect(ids, contains('netease-soar'));
+    expect(ids, contains('netease-original'));
+    for (final chart in rule.charts) {
+      expect(chart.items, 'result.tracks');
+      expect(chart.fields['artist'], 'artists[0].name',
+          reason: 'playlist/detail 的曲目用的是 artists[]，不是 top/song 的 ar[]');
+    }
+
+    final asset = File('assets/lume_sources/netease-discover.json');
+    expect(asset.existsSync(), isTrue, reason: '内置种子规则缺失');
+    final fromAsset = jsonDecode(asset.readAsStringSync()) as Map;
+    expect(fromAsset['id'], 'netease-discover');
+    expect(fromAsset['version'], 1);
+  });
+
+  test('索引：version 7，netease-discover 在第一位且文件都在', () {
+    final index = File('docs/lume-sources/lume-sources.json');
+    final decoded = jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
+    expect(decoded['version'], 7);
+    final sources = (decoded['sources'] as List).cast<Map>();
+    expect(sources.first['url'], 'netease-discover.json');
+    for (final source in sources) {
+      final file = File('docs/lume-sources/${source['url']}');
+      expect(file.existsSync(), isTrue, reason: '索引里的 ${source['url']} 不存在');
+    }
+    expect(sources.length, 12);
+  });
+
+  test('歌手目录：解析网易云 search/top-song 响应（离线 mock）', () async {
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      if (path.contains('/api/search/get')) {
+        return http.Response(
+          jsonEncode({
+            'result': {
+              'artists': [
+                {
+                  'id': 6452,
+                  'name': '周杰伦',
+                  'picUrl': 'https://p1.music.126.net/jay.jpg',
+                  'albumSize': 46,
+                  'musicSize': 591,
+                },
+              ],
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (path.contains('/api/artist/top/song')) {
+        final byTime = request.url.queryParameters['order'] == 'time';
+        return http.Response(
+          jsonEncode({
+            'code': 200,
+            'songs': [
+              {
+                'id': byTime ? 9001 : 8001,
+                'name': byTime ? '最新那首' : '最热那首',
+                'ar': [
+                  {'id': 6452, 'name': '周杰伦'},
+                ],
+                'al': {'name': '专辑', 'picUrl': 'https://p1.music.126.net/al.jpg'},
+                'dt': 245000,
+                'pop': byTime ? 60 : 100,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('{}', 404);
+    });
+
+    final catalog = LumeArtistCatalog(client: client);
+    final profile = await catalog.profile('周杰伦');
+    expect(profile, isNotNull);
+    expect(profile!.hasId, isTrue);
+    expect(profile.albumCount, 46);
+
+    final hot = await catalog.songs('周杰伦', profile: profile);
+    expect(hot, hasLength(1));
+    expect(hot.first.title, '最热那首');
+    expect(hot.first.duration, 245, reason: 'dt 是毫秒，要转成秒');
+    expect(hot.first.lx?['lumeRuleId'], LumeArtistCatalog.ruleId);
+    expect(hot.first.lx?['lumeSources'], 100);
+
+    final latest = await catalog.songs(
+      '周杰伦',
+      order: LumeArtistOrder.time,
+      profile: profile,
+    );
+    expect(latest.first.title, '最新那首');
+  });
+
+  test('歌手目录：网易云查不到就返回空（交给聚合搜索兜底）', () async {
+    final client = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'result': {'artists': <Object>[]},
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final catalog = LumeArtistCatalog(client: client);
+    expect(await catalog.profile('不存在的歌手'), isNull);
+    expect(await catalog.songs('不存在的歌手'), isEmpty);
+  });
+
+  test('联网：网易云热歌榜能拉到条目', () async {
+    final rule = load('netease-discover.json');
+    final chart = rule.charts.firstWhere((item) => item.id == 'netease-hot');
+    final tracks = await engine.fetchChart(rule, chart, limit: 8);
+    expect(tracks, isNotEmpty);
+    final first = tracks.first;
+    expect(first.title, isNotEmpty);
+    expect(first.artist, isNotEmpty);
+    expect(first.id, isNotEmpty);
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
+  test('联网：歌手页热度/最新两套排序都能出歌', () async {
+    final catalog = LumeArtistCatalog();
+    final profile = await catalog.profile('周杰伦');
+    expect(profile, isNotNull);
+    expect(profile!.hasId, isTrue);
+
+    final hot = await catalog.songs('周杰伦', profile: profile, limit: 20);
+    expect(hot, isNotEmpty);
+    expect(hot.first.artist, contains('周杰伦'));
+
+    final latest = await catalog.songs(
+      '周杰伦',
+      order: LumeArtistOrder.time,
+      profile: profile,
+      limit: 20,
+    );
+    expect(latest, isNotEmpty);
+    expect(latest.first.id, isNot(hot.first.id), reason: '两种排序结果不应该一样');
+  }, timeout: const Timeout(Duration(seconds: 120)));
+}

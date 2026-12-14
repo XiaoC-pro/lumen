@@ -104,7 +104,11 @@ class LumeAggregator {
   }) async {
     final keyword = query.trim();
     if (keyword.isEmpty) return const [];
-    final rules = _runtime.store.enabledRules;
+    // metadataOnly 的源（网易云榜单/歌手镜像）只供货架与歌手页，不进搜索结果，
+    // 免得同一首歌多出一条「点进去还得再换源」的元数据行。
+    final rules = _runtime.store.enabledRules
+        .where((rule) => !rule.metadataOnly)
+        .toList(growable: false);
     if (rules.isEmpty) return const [];
 
     final lists = await Future.wait([
@@ -199,9 +203,16 @@ class LumeAggregator {
   // ---------------------------------------------------------------------------
 
   Future<List<LumeChartShelf>> charts({int perChart = 12}) async {
-    final rules = _runtime.store.enabledRules
+    // 首页货架先上「元数据镜像源」（网易云榜单），再按权重排别的源，
+    // 这样推荐位永远是网易云的榜单内容，播放仍落到自建音源。
+    final all = _runtime.store.enabledRules
         .where((rule) => rule.charts.isNotEmpty)
-        .toList(growable: false);
+        .toList();
+    final rules = <LumeSourceRule>[
+      ...all.where((rule) => rule.metadataOnly),
+      ...(all.where((rule) => !rule.metadataOnly).toList()
+        ..sort((a, b) => b.weight.compareTo(a.weight))),
+    ];
     if (rules.isEmpty) return const [];
     final shelves = <LumeChartShelf>[];
     final futures = <Future<void>>[];

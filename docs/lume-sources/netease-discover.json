@@ -1,0 +1,84 @@
+{
+  "id": "netease-discover",
+  "name": "网易云音乐（榜单/歌手）",
+  "description": "镜像网易云网页版的榜单与歌手数据：首页推荐榜单、歌手页的热度/最新排序都走这里。metadataOnly 表示它只出「这歌叫什么、谁唱的、排第几」，不放音频——播放时聚合器会拿歌名+歌手去酷狗/酷我/QQ 这些自建源里找直链，找不到才换下一个源。",
+  "version": 1,
+  "author": "lume",
+  "kind": "api",
+  "weight": 0,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://music.163.com/"
+  },
+  "search": {
+    "url": "https://music.163.com/api/search/get?s={keyword}&type=1&limit={limit}&offset={offset}",
+    "items": "result.songs",
+    "fields": {
+      "id": "id",
+      "title": "name",
+      "artist": "artists[0].name",
+      "album": "album.name",
+      "cover": "album.picUrl"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": "",
+    "referer": "https://music.163.com/"
+  },
+  "charts": [
+    {
+      "id": "netease-hot",
+      "title": "网易云热歌榜",
+      "url": "https://music.163.com/api/playlist/detail?id=3778678",
+      "items": "result.tracks",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artists[0].name",
+        "album": "album.name",
+        "cover": "album.picUrl"
+      }
+    },
+    {
+      "id": "netease-new",
+      "title": "网易云新歌榜",
+      "url": "https://music.163.com/api/playlist/detail?id=3779629",
+      "items": "result.tracks",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artists[0].name",
+        "album": "album.name",
+        "cover": "album.picUrl"
+      }
+    },
+    {
+      "id": "netease-soar",
+      "title": "网易云飙升榜",
+      "url": "https://music.163.com/api/playlist/detail?id=19723756",
+      "items": "result.tracks",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artists[0].name",
+        "album": "album.name",
+        "cover": "album.picUrl"
+      }
+    },
+    {
+      "id": "netease-original",
+      "title": "网易云原创榜",
+      "url": "https://music.163.com/api/playlist/detail?id=2884035",
+      "items": "result.tracks",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artists[0].name",
+        "album": "album.name",
+        "cover": "album.picUrl"
+      }
+    }
+  ]
+}

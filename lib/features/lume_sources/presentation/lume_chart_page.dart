@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme.dart';
-import '../application/lume_aggregator.dart';
 import '../application/lume_source_providers.dart';
 import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
