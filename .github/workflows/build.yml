@@ -63,7 +63,7 @@ jobs:
       - name: 预热 Gradle wrapper（重试，防网络抖动）
         working-directory: android
         run: |
-          for i in 1 2 3; do ./gradlew --version && break || sleep 10; done
+          sh ./gradlew --version || true
 
       - name: 构建 release APK
         env:
