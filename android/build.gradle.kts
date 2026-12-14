@@ -1,5 +1,10 @@
 allprojects {
     repositories {
+        // 阿里云镜像排在前面：Actions 的出口 IP 被 Maven Central 限流（429）时，
+        // 官方仓库一旦报错就会被 Gradle 整条禁用，退回镜像能正常解析。
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/central")
+        maven("https://maven.aliyun.com/repository/public")
         google()
         mavenCentral()
     }
