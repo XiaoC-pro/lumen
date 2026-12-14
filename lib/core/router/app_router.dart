@@ -297,7 +297,7 @@ final appRouter = GoRouter(
       pageBuilder: (context, state) => CustomTransitionPage(
         key: state.pageKey,
         child: LumeArtistPage(
-          artist: Uri.decodeComponent(state.pathParameters['name'] ?? ''),
+          artist: state.pathParameters['name'] ?? '',
         ),
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),

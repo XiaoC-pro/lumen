@@ -1,9 +1,9 @@
-﻿# Lume 音乐源规则镜像仓
+# Lume 音乐源规则镜像仓
 
 把整个目录推到任意静态托管（GitHub Pages / raw / jsDelivr / Gitee / 自己的 Nginx），
 然后在 App 里「设置 → 音乐源 → 镜像地址」填 `lume-sources.json` 的地址，就能一键同步全部源。
 
-内置的 12 个源在安装包里也有一份（首次启动播种、升级时自动补新增的），
+内置的 8 个源在安装包里也有一份（首次启动播种、升级时自动补新增的），
 不联网也能直接用；镜像同步的作用是**升级规则**和**换成别人的规则集**。
 
 ## 内置源一览
@@ -11,15 +11,16 @@
 | 源 | 文件 | 权重 | 说明 |
 | --- | --- | --- | --- |
 | 网易云音乐（榜单/歌手） | `netease-discover.json` | 0 | `metadataOnly`：首页四个网易云榜单 + 歌手页热度/最新排序，本身不放音频 |
+| QQ 音乐（推荐榜单） | `qq-discover.json` | 0 | `metadataOnly`：QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱），本身不放音频 |
 | 酷狗音乐 | `kugou.json` | 45 | 移动端免签名接口，全曲库；付费曲接口不给直链，会自动换源；带「飙升榜」 |
 | 酷我音乐 | `kuwo.json` | 40 | 免费曲目给完整 128kbps mp3；带「热歌榜」「短视频热歌榜」 |
-| 网易云音乐（官方接口） | `netease-open.json` | 38 | 网页版官方搜索 + `song/media/outer/url` 外链 |
-| 网易云音乐（备用） | `netease-outer.json` | 35 | 第三方聚合搜索 + 官方外链 |
 | 网易云（GD 镜像） | `gd-netease.json` | 25 | 搜索 + 320k 直链，免费无 key |
 | JOOX（GD 镜像） | `gd-joox.json` | 20 | 港台曲库偏多 |
-| iTunes 试听 | `itunes-cn.json` | 10 | Apple 30 秒试听 + 中港台榜单，只在别的源都放不了时兜底 |
-| MyFreeMP3 曲库 | `myfreemp3.json` | 5 | 只补元数据（`metadataOnly`），本身没有直链 |
-| 咪咕音乐（曲库索引） | `migu.json` | 60 | 中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（`metadataOnly`），歌词也优先从这里取 |
+| MyFreeMP3 曲库 | `myfreemp3.json` | 0 | 只补元数据（`metadataOnly`），本身没有直链 |
+| 咪咕音乐（曲库索引） | `migu.json` | 0 | 中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（`metadataOnly`），歌词也优先从这里取 |
+
+推荐榜单等页面数据镜像网易云和 QQ 音乐；听歌只用非官方来源（酷我 / 酷狗 / GD 镜像），
+原版「网易云官方 outer」和「iTunes 30 秒试听」已从内置源里移掉（升级时会自动关闭一次）。
 
 同一首歌多源命中时列表里只显示一条（歌名 + 歌手，不标源），
 播放时按 `weight` 和实测延迟挑源，拿到直链先过**体检器**（HEAD/Range 探真实长度），
@@ -28,18 +29,15 @@
 ## 结构
 
 ```
-lume-sources.json        索引：列出所有规则（version 6）
+lume-sources.json        索引：列出所有规则（version 10）
+netease-discover.json    网易云榜单 + 歌手元数据
+qq-discover.json         QQ 音乐榜单
 kugou.json               酷狗
 kuwo.json                酷我（含两个榜单货架）
-netease-open.json        网易云官方接口
-netease-outer.json       网易云备用
-vkeys-qq.json            QQ 音乐
 gd-netease.json          GD 镜像网易云
 gd-joox.json             GD 镜像 JOOX
-itunes-cn.json           iTunes 试听 + 榜单
-radio-browser.json       电台
 myfreemp3.json           曲库元数据
-template-html.json       HTML 抓取模板
+migu.json                咪咕曲库元数据
 ```
 
 `lume-sources.json` 里 `url` 支持**相对路径**（相对索引文件所在地址），也支持绝对 URL。
@@ -102,8 +100,9 @@ template-html.json       HTML 抓取模板
 | --- | --- |
 | `kind` | `api`（JSON 接口）、`html`（网页抓取）或 `hybrid` |
 | `weight` | 排序/挑源权重，越大越优先（酷狗 45 > 酷我 40 > …） |
-| `metadataOnly` | `true` = 只提供搜索元数据、不提供直链（如 MyFreeMP3） |
+| `metadataOnly` | `true` = 只提供元数据，不提供直链（榜单/曲库索引） |
 | `jsonLoose` | `true` = 兼容单引号伪 JSON（酷我这类接口） |
+| `cover` | 封面模板，支持 `{cover}`、`{id}`，如 QQ 的 `T002R300x300M000{cover}.jpg` |
 | `search.url` | 搜索地址，占位符：`{keyword}` `{limit}` `{page}` `{page0}` `{offset}` |
 | `search.items` | 结果数组路径，留空 = 响应根就是数组 |
 | `search.fields` | 字段映射，值支持 `a.b.c`、`list[0].x` 这样的路径 |

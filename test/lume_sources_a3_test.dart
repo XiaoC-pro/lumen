@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:mintmusic/features/lume_sources/data/lume_source_engine.dart';
 import 'package:mintmusic/features/lume_sources/data/lume_stream_auditor.dart';
@@ -39,44 +41,6 @@ void main() {
     expect(audit.verdict, isNot(LumeStreamVerdict.unreachable));
   }, timeout: const Timeout(Duration(seconds: 90)));
 
-  test('网易云外链：搜得到，直链要么能放要么被判死', () async {
-    final rule = load('netease-outer.json');
-    final songs = await engine.searchSongs(rule, '晴天', limit: 5);
-    expect(songs, isNotEmpty);
-    final url = await engine.resolvePlayUrl(rule, trackOf(songs.first));
-    expect(url, isNotNull);
-    final audit = await auditor.audit(
-      url!,
-      durationSeconds: songs.first.duration,
-    );
-    // 免费曲给 mp3；VIP/下架曲给 107191 字节的 404 网页 —— 两种都必须被识别。
-    expect(
-      audit.verdict,
-      anyOf(
-        LumeStreamVerdict.ok,
-        LumeStreamVerdict.snippet,
-        LumeStreamVerdict.notAudio,
-      ),
-      reason: '详情: ${audit.detail} (${audit.bytes} bytes)',
-    );
-  }, timeout: const Timeout(Duration(seconds: 90)));
-
-  test('QQ 音乐：VIP 试听被 rejectIf 挡掉', () async {
-    final rule = load('vkeys-qq.json');
-    expect(rule.play.rejectIf, isNotEmpty);
-    final songs = await engine.searchSongs(rule, '晴天', limit: 5);
-    expect(songs, isNotEmpty);
-    final url = await engine.resolvePlayUrl(rule, trackOf(songs.first));
-    // 拿不到（被拦）或者拿到真直链，都算对；拿到 25kbps 试听才算错。
-    if (url != null) {
-      final audit = await auditor.audit(
-        url,
-        durationSeconds: songs.first.duration,
-      );
-      expect(audit.verdict, isNot(LumeStreamVerdict.snippet));
-    }
-  }, timeout: const Timeout(Duration(seconds: 90)));
-
   test('MyFreeMP3：只当元数据源，解析直链必须返回 null', () async {
     final rule = load('myfreemp3.json');
     expect(rule.metadataOnly, isTrue);
@@ -88,19 +52,25 @@ void main() {
     }
   }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test('体检器：30 秒试听会被判 snippet', () async {
-    // 用已知的 30 秒片段（iTunes 预览）验证「字节/秒」那套逻辑。
-    final rule = load('itunes-cn.json');
-    final songs = await engine.searchSongs(rule, '告白气球', limit: 3);
-    expect(songs, isNotEmpty);
-    final url = await engine.resolvePlayUrl(rule, trackOf(songs.first));
-    expect(url, isNotNull);
-    final audit = await auditor.audit(
-      url!,
-      durationSeconds: songs.first.duration,
+  test('体检器：按码率把短片段判成 snippet（离线 mock）', () async {
+    final snippetAuditor = LumeStreamAuditor(
+      client: MockClient((request) async {
+        return http.Response(
+          '',
+          200,
+          headers: {
+            'content-type': 'audio/mpeg',
+            'content-length': '120000',
+          },
+        );
+      }),
+    );
+    final audit = await snippetAuditor.audit(
+      'https://example.com/preview.mp3',
+      durationSeconds: 30,
     );
     expect(audit.verdict, LumeStreamVerdict.snippet, reason: audit.detail);
-  }, timeout: const Timeout(Duration(seconds: 90)));
+  });
 
   test('酷狗：搜得到、榜单有货、直链要么整首要么明确为空', () async {
     final rule = load('kugou.json');
@@ -124,13 +94,6 @@ void main() {
       expect(audit.verdict, isNot(LumeStreamVerdict.unreachable));
     }
   }, timeout: const Timeout(Duration(seconds: 120)));
-
-  test('网易云官方接口：搜得到且有榜单以外的元数据', () async {
-    final rule = load('netease-open.json');
-    final tracks = await engine.search(rule, '晴天', limit: 5);
-    expect(tracks, isNotEmpty);
-    expect(tracks.first.artist, isNotEmpty);
-  }, timeout: const Timeout(Duration(seconds: 90)));
 
   test('酷我带两个榜单货架', () async {
     final rule = load('kuwo.json');

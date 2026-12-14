@@ -47,17 +47,44 @@ void main() {
     expect(fromAsset['version'], 1);
   });
 
-  test('索引：version 7，netease-discover 在第一位且文件都在', () {
+  test('索引：version 10，netease-discover/qq-discover 在前且文件都在', () {
     final index = File('docs/lume-sources/lume-sources.json');
     final decoded = jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
-    expect(decoded['version'], 7);
+    expect(decoded['version'], 10);
     final sources = (decoded['sources'] as List).cast<Map>();
     expect(sources.first['url'], 'netease-discover.json');
+    expect(sources[1]['url'], 'qq-discover.json');
     for (final source in sources) {
       final file = File('docs/lume-sources/${source['url']}');
       expect(file.existsSync(), isTrue, reason: '索引里的 ${source['url']} 不存在');
+      expect(File('assets/lume_sources/${source['url']}').existsSync(), isTrue,
+          reason: 'assets 里缺 ${source['url']}');
     }
-    expect(sources.length, 12);
+    expect(sources.length, 8);
+    // 官方直链源已经移出默认目录，听歌走非官方音源。
+    expect(decoded.toString().contains('netease-open.json'), isFalse);
+    expect(decoded.toString().contains('itunes-cn.json'), isFalse);
+  });
+
+  test('qq-discover：metadataOnly + 5 个榜单 + 封面模板可用', () {
+    final rule = load('qq-discover.json');
+    expect(rule.id, 'qq-discover');
+    expect(rule.metadataOnly, isTrue);
+    expect(rule.charts.length, 5);
+    final ids = rule.charts.map((chart) => chart.id).toList();
+    expect(ids, containsAll(['qq-hot', 'qq-new', 'qq-soar', 'qq-pop', 'qq-rap']));
+    for (final chart in rule.charts) {
+      expect(chart.items, 'songlist');
+      expect(chart.fields['id'], 'data.songmid');
+      expect(chart.fields['title'], 'data.songname');
+      expect(chart.fields['cover'], 'data.albummid');
+    }
+    expect(rule.coverTemplate, contains('{cover}'));
+
+    final asset = File('assets/lume_sources/qq-discover.json');
+    expect(asset.existsSync(), isTrue, reason: '内置种子规则缺失');
+    final fromAsset = jsonDecode(asset.readAsStringSync()) as Map;
+    expect(fromAsset['id'], 'qq-discover');
   });
 
   test('歌手目录：解析网易云 search/top-song 响应（离线 mock）', () async {

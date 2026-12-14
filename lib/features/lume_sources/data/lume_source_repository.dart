@@ -61,6 +61,24 @@ class LumeSourceStore {
         added = true;
       }
     }
+    // 老版本内置过官方直链源（网易云官方 outer、iTunes 试听），听歌改用
+    // 酷我/酷狗这些非官方音源后，首次升级时把它们关掉一次；之后用户手动
+    // 再打开就保持用户的选择。
+    const deprecatedOfficialIds = <String>{
+      'netease-open',
+      'netease-outer',
+      'itunes-cn',
+    };
+    const migratedKey = 'lume.sources.officialOff.v1';
+    if (!(prefs.getBool(migratedKey) ?? false)) {
+      for (var i = 0; i < rules.length; i++) {
+        if (deprecatedOfficialIds.contains(rules[i].id) && rules[i].enabled) {
+          rules[i] = rules[i].copyWith(enabled: false);
+          added = true;
+        }
+      }
+      await prefs.setBool(migratedKey, true);
+    }
     final store = LumeSourceStore(prefs, _dedupe(rules));
     if (added) await store.persist();
     return store;

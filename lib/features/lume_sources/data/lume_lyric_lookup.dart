@@ -50,7 +50,8 @@ class LumeLyricLookup {
     final lx = song.lx;
     if (lx == null) return false;
     final ruleId = lx['lumeRuleId'];
-    return ruleId is String && ruleId.isNotEmpty;
+    if (ruleId is String && ruleId.isNotEmpty) return true;
+    return lx['lumeChart'] == true;
   }
 
   /// 返回 LRC 文本，拿不到就 null。

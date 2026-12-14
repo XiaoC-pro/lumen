@@ -1,11 +1,11 @@
-﻿# Lume · 开源免费听歌 App（Android / iOS）
+# Lume · 开源免费听歌 App（Android / iOS）
 
 一个干净、免费、能和朋友「一起听」的音乐播放器。Flutter 一套代码，安卓和 iOS 同源。
 没有广告、没有登录、没有会员墙：能放什么，取决于你挂了哪些**源规则**。
 
-**当前版本：`a1`**
-- 安卓：`Lume-a1-Android.apk`
-- iOS：`Lume-a1-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+**当前版本：`b2`**
+- 安卓：`Lume-b2-Android.apk`
+- iOS：`Lume-b2-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
 
 > 本项目由 **DeepSeek（DSH agent）** 全程驱动开发：选型调研、Fork 与改造、一起听协议与实现、
 > 源规则引擎、中继服务、图标、构建流水线，均在人与 Agent 的对话中完成。
@@ -38,9 +38,9 @@ Lume 不是一个从零写起的播放器，而是把几个成熟开源项目的
 | 播放 | 本地文件、在线流、播放队列、歌词、后台播放与通知栏控制 |
 | 源规则 | 网页解析（XPath）与 API 解析（JSON 路径）两种规则，可一键从 GitHub/任意静态地址**镜像导入** |
 | 一起听 | 同一首歌同一进度，房主权威同步、漂移自动纠偏、房内聊天、成员状态 |
-| 搜索 | 10 个内置源聚合搜索（其中 3 个只做曲库索引），同一首歌只出一条（歌名 + 歌手，不标源），点结果直接放 |
+| 搜索 | 8 个内置源聚合搜索（其中 3 个只做曲库索引），同一首歌只出一条（歌名 + 歌手，不标源），点结果直接放 |
 | 歌手页 | 歌手资料与曲目镜像网易云，「热度 / 时间」两套排序也用网易云的；网易云没收录的歌手自动退回多源搜索（QQ 音乐等在列） |
-| 首页推荐 | 推荐货架镜像网易云（热歌榜 / 新歌榜 / 飙升榜 / 原创榜），播放仍走自建音源；规则里 `charts` 想加几个加几个，酷狗/酷我的榜也在 |
+| 首页推荐 | 推荐货架镜像网易云（热歌榜 / 新歌榜 / 飙升榜 / 原创榜）和 QQ 音乐（热歌榜 / 新歌榜 / 飙升榜 / 流行指数 / 说唱榜），播放走非官方音源；规则里 `charts` 想加几个加几个，酷狗/酷我的榜也在 |
 | 挑源 | 按权重 + 实测延迟挑最快的源，直链先体检，试听/失效自动换下一个 |
 | 界面 | Material 3、深浅色、手机/平板自适应 |
 
@@ -80,27 +80,29 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 2. 在 `rules/` 里加你的规则文件，再登记到 `lume-sources.json` 的 `sources` 数组；
 3. 把 `lume-sources.json` 的地址填进 App。改完 push，用户点同步就生效 —— App 不用发版。
 
-规则长这样（完整的见 `docs/lume-sources/rules/`）：
+规则长这样（完整的见 `docs/lume-sources/`，这里用 QQ 推荐榜单规则节选）：
 
 ```json
 {
-  "id": "itunes-preview",
-  "name": "iTunes 试听",
-  "version": 2,
+  "id": "qq-discover",
+  "name": "QQ音乐（推荐榜单）",
+  "version": 1,
   "kind": "api",
-  "search": {
-    "url": "https://itunes.apple.com/search?media=music&limit={limit}&term={keyword}",
-    "items": "results",
-    "fields": {
-      "id": "trackId", "title": "trackName", "artist": "artistName",
-      "album": "collectionName", "cover": "artworkUrl100", "duration": "trackTimeMillis"
+  "weight": 0,
+  "metadataOnly": true,
+  "cover": "https://y.qq.com/music/photo_new/T002R300x300M000{cover}.jpg",
+  "charts": [
+    {
+      "id": "qq-hot",
+      "title": "QQ音乐热歌榜",
+      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=26&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
+      "items": "songlist",
+      "fields": {
+        "id": "data.songmid", "title": "data.songname", "artist": "data.singer[0].name",
+        "album": "data.albumname", "cover": "data.albummid", "duration": "data.interval"
+      }
     }
-  },
-  "play": {
-    "kind": "api",
-    "url": "https://itunes.apple.com/lookup?id={id}",
-    "fields": { "url": "results[0].previewUrl" }
-  }
+  ]
 }
 ```
 
@@ -112,21 +114,21 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 | 源 | 权重 | 能放什么 |
 | --- | --- | --- |
-| 网易云音乐（榜单/歌手） | 0 | 只出元数据（`metadataOnly`）：首页四个网易云榜单 + 歌手页热度/最新排序，本身不供音频 |
-| 酷狗音乐 | 45 | 全曲库，付费曲无直链时自动换源；带「飙升榜」 |
+| 网易云音乐（榜单/歌手） | 0 | 只出元数据（`metadataOnly`）：首页四个网易云榜单 + 歌手页热度/最新排序，不放音频 |
+| QQ音乐（推荐榜单） | 0 | 只出元数据（`metadataOnly`）：热歌/新歌/飙升/流行指数/说唱 5 个榜单，播放走非官方音源 |
+| 酷狗音乐 | 45 | 全曲库免费曲给整首，付费曲无直链时自动换源；带「飙升榜」 |
 | 酷我音乐 | 40 | 免费曲给完整 128kbps mp3；带「热歌榜」「短视频热歌榜」 |
-| 网易云音乐（官方接口） | 38 | 官方搜索 + outer 外链，免费曲整首 |
-| 网易云音乐（备用） | 35 | 第三方聚合搜索 + 官方外链 |
-| QQ 音乐 | 30 | VIP 试听被 `rejectIf` 当场拦掉，只留完整直链 |
-| 网易云 / JOOX（GD 镜像） | 25 / 20 | 320k 直链，免费无 key |
-| iTunes 试听 | 10 | 苹果官方 30 秒试听 + 中港台榜单 |
-| Radio Browser 电台 | 10 | 全球公开网络电台直播流 |
+| 咪咕音乐（曲库索引） | 60 | 只出元数据（`metadataOnly`）：华语曲库搜索，也做歌词兜底 |
+| 网易云 / JOOX（GD 镜像） | 25 / 20 | 第三方聚合 320k 直链，免费无 key |
 | MyFreeMP3 曲库 | 5 | 只补元数据（`metadataOnly`） |
 
+> 官方接口源（网易云搜索+outer 外链、iTunes 30 秒试听、Radio Browser 电台）已经移除：
+> 榜单与歌手页继续镜像网易云/QQ，实际播放走酷我/酷狗/GD 这些非官方音源。
+
 同一首歌多个源都有时，列表里**只显示一条**（歌名 + 歌手，不标源）；
-播放时按权重和实测延迟挑最快的源，拿到直链先体检（HEAD/Range 探真实长度），
-判定是 30 秒试听或不可达就**自动换下一个源**。榜单里的网易云曲目也走同一条链路：
-先按歌名 + 歌手去自建音源里找，找不到才退下一个源。
+播放时只从能放整首的源里按实测延迟竞速，拿到直链先体检（HEAD/Range 探真实长度），
+判定是 30 秒试听或不可达就**自动换下一个源**。榜单曲目也走同一条链路：
+先按歌名 + 歌手去非官方音源里找，找不到才退下一个源。
 
 ## 五、出包：本地 + GitHub Actions
 
@@ -134,18 +136,18 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
-# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-a1-Android.apk
+# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-b2-Android.apk
 ```
 
 **iOS 不需要 Mac**：推 tag 就会由 GitHub Actions 的 `macos-latest` 构建未签名 IPA 并发布 Release。
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.7.0 && git push gh v1.7.0
 ```
 
 流水线（[.github/workflows/build.yml](.github/workflows/build.yml)）跑两个 job：
-- `android`：ubuntu + JDK 17 + Flutter 3.38.8 → `Lume-a1-Android.apk`
-- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-a1-ios.ipa`
+- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-b2-Android.apk`
+- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-b2-ios.ipa`
 
 未签名 IPA 通过 AltStore / SideStore（自签 7 天）或 TrollStore（免签）安装；
 有开发者账号的话把证书塞进 CI 即可直接出可安装签名包。
