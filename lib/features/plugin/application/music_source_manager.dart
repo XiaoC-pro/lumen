@@ -1569,17 +1569,34 @@ class MusicSourceManager {
       try {
         final runtime = await LumeRuleRuntime.ensure();
         var effectiveQuality = quality;
-        String? url = await runtime.resolvePlayUrl(song, quality: quality);
-        if ((url == null || url.trim().isEmpty) && quality == 'flac') {
+        var resolution = await runtime.resolvePlayWithCandidate(
+          song,
+          quality: quality,
+        );
+        if ((resolution == null || resolution.url.trim().isEmpty) &&
+            quality == 'flac') {
           // 无损解析不到时自动退到 320k，结果如实标成 320k。
           effectiveQuality = '320k';
-          url = await runtime.resolvePlayUrl(song, quality: '320k');
+          resolution = await runtime.resolvePlayWithCandidate(
+            song,
+            quality: '320k',
+          );
         }
-        if (url == null || url.trim().isEmpty) {
+        if (resolution == null || resolution.url.trim().isEmpty) {
           return const <PluginMusicUrlResult>[];
         }
+        // 把实际命中的候选身份（源规则 / 曲目 id / 时长）合进歌曲，
+        // 上层把它写回当前歌曲后，歌词检索就按真正在播的版本匹配。
+        final resolvedSong = resolution.mergeInto(song).copyWith(
+          sourceUrl: resolution.url.trim(),
+          sourceQuality: effectiveQuality,
+        );
         return <PluginMusicUrlResult>[
-          PluginMusicUrlResult(url: url.trim(), quality: effectiveQuality),
+          PluginMusicUrlResult(
+            url: resolution.url.trim(),
+            quality: effectiveQuality,
+            resolvedSong: resolvedSong,
+          ),
         ];
       } catch (e) {
         print('[MusicSourceManager] Lume 规则源解析失败: $sourceId, $e');

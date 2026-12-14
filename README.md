@@ -3,10 +3,16 @@
 一个干净、免费、能和朋友「一起听」的音乐播放器。Flutter 一套代码，安卓和 iOS 同源。
 没有广告、没有登录、没有会员墙：能放什么，取决于你挂了哪些**源规则**。
 
-**当前版本：`2.0.3`**
-- 安卓：`Lume-2.0.3-Android.apk`
-- iOS：`Lume-2.0.3-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
-- 版本号统一使用数字语义化版本（`2.0.3`），不再使用 `c1`/`b2` 这类字母命名。
+**当前版本：`2.0.4`**
+- 安卓：`Lume-2.0.4-Android.apk`
+- iOS：`Lume-2.0.4-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+- 版本号统一使用数字语义化版本（`2.0.4`），不再使用 `c1`/`b2` 这类字母命名。
+
+**2.0.4 更新**
+- 修复《三人游》这类「歌词与音频版本对不上」的问题：多源聚合的同一首歌可能混着原版、剪辑版、Live 版等不同时长的音频；此前播放解析直接选出最快的候选，歌词却按搜索列表那一条的时长去查，于是对不上。现在解析结果会把**实际命中播放的那个候选**的规则 / 曲目 id / 时长写回歌曲，歌词兜底、歌词缓存与下载歌词都以真正在播的版本为准。
+- 聚合解析会过滤掉与歌曲时长相差超过 5 秒的同名候选（通常是剪辑版 / 错版）；确实没有同版本候选时才退回原逻辑，避免整首歌无源。
+- 歌词缓存 key 升级到 v3（带上真实播放身份），旧的错版缓存自动失效；同一首歌换源成另一个时长版本后歌词会重新加载。
+- 下载歌词（LRC / 逐字）对聚合源也走同一套歌词兜底，不再出现「聚合歌曲下载后没歌词」。
 
 **2.0.3 更新**
 - 修复 iOS 下载音乐后闪退、且打开 App 就继续下载再闪退的循环：iOS 跳过有崩溃风险的 AVFoundation 原生内嵌标签写入（保留同名封面图片和 `.lrc` 旁车文件），下载任务启动时立即把「下载中」状态落盘，崩溃重启后转为暂停，不再自动重下。
@@ -154,18 +160,18 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
-# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.3-Android.apk
+# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.4-Android.apk
 ```
 
 **iOS 不需要 Mac**：推 tag 就会由 GitHub Actions 的 `macos-latest` 构建未签名 IPA 并发布 Release。
 
 ```bash
-git tag v2.0.3 && git push gh v2.0.3
+git tag v2.0.4 && git push gh v2.0.4
 ```
 
 流水线（[.github/workflows/build.yml](.github/workflows/build.yml)）跑两个 job：
-- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.3-Android.apk`
-- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.3-ios.ipa`
+- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.4-Android.apk`
+- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.4-ios.ipa`
 
 未签名 IPA 通过 AltStore / SideStore（自签 7 天）或 TrollStore（免签）安装；
 有开发者账号的话把证书塞进 CI 即可直接出可安装签名包。

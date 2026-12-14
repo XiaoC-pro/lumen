@@ -205,6 +205,15 @@ class LumeRuleRuntime {
     return aggregator.resolve(song, quality: quality);
   }
 
+  /// 与 [resolvePlayUrl] 相同，但带上实际命中候选的身份（规则 / 曲目 id /
+  /// 时长），播放层用它把真正在播的版本写回歌曲，保证歌词顺手能对上。
+  Future<LumePlayResolution?> resolvePlayWithCandidate(
+    Song song, {
+    String quality = '320k',
+  }) async {
+    return aggregator.resolveWithCandidate(song, quality: quality);
+  }
+
   /// 一起听解析房间曲目用：所有启用的规则并发搜一遍，取最像的那条。
   Future<Song?> findBestMatch(
     String title,

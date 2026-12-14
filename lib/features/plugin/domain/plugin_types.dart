@@ -1,3 +1,5 @@
+import '../../player/domain/models/song.dart';
+
 class PluginSourceInfo {
   final String name;
   final List<String> qualities;
@@ -220,10 +222,15 @@ class PluginMusicUrlResult {
   final String quality;
   final Map<String, String> headers;
 
+  /// Lume 规则源解析时，把「实际命中候选」的元数据（源规则 / 曲目 id /
+  /// 时长）带回的更新后歌曲；其它（插件）源为 null。
+  final Song? resolvedSong;
+
   const PluginMusicUrlResult({
     required this.url,
     this.quality = '',
     this.headers = const <String, String>{},
+    this.resolvedSong,
   });
 }
 

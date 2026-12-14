@@ -90,7 +90,6 @@ class LyricController extends StateNotifier<LyricState> {
   /// 进行中的歌词请求。切歌 / 页面重建会对同一首歌重复调用 loadLyrics，
   /// 必须复用同一个请求，否则后一次调用递增 _requestId 会让前一次的结果
   /// 被当成过期结果丢弃，这首歌就永远拿不到歌词（慢平台必现）。
-  String? _pendingSongId;
   Future<void>? _pendingLoad;
 
   /// 当前歌词语言。由 [applyLyricLocale] 设置(初始值来自
@@ -100,6 +99,25 @@ class LyricController extends StateNotifier<LyricState> {
   /// 最近一次解析出的简体原始歌词行,切换语言时据此重建,
   /// 避免繁体状态下无法还原回简体。
   List<LyricLine>? _rawLines;
+
+  /// 当前正在加载 / 已加载歌词的播放身份（见 [playbackIdentity]）。
+  String _pendingIdentity = '';
+  String _loadedIdentity = '';
+
+  /// 歌曲的「播放访问身份」：同一首歌（id/source 不变）在换源后可能变成另一个
+  /// 候选版本——时长、lume 指向的规则 / 曲目 id 都会变。歌词加载与复用都要
+  /// 比对这个身份，不能只看 id。
+  static String playbackIdentity(Song? song) {
+    if (song == null) return '';
+    final lx = song.lx;
+    return [
+      song.id,
+      song.source ?? '',
+      song.duration,
+      lx?['lumeRuleId'] ?? '',
+      lx?['lumeTrackId'] ?? '',
+    ].join('|');
+  }
 
   LyricController(this._musicSourceManager, this._ttmlDbService, [this._cache])
     : super(const LyricState());
@@ -165,8 +183,9 @@ class LyricController extends StateNotifier<LyricState> {
       debugPrint('[LyricController] song is null, clearing lyrics');
       // 播放停止时同样要让在途请求失效，避免迟到结果回填到空状态。
       _requestId++;
-      _pendingSongId = null;
       _pendingLoad = null;
+      _pendingIdentity = '';
+      _loadedIdentity = '';
       _rawLines = null;
       state = const LyricState();
       return;
@@ -181,14 +200,16 @@ class LyricController extends StateNotifier<LyricState> {
     // 这里必须复用而不是「重新发起」：重新发起会递增 _requestId，
     // 前一次请求拿到结果时会被 `requestId != _requestId` 判定为过期而丢弃，
     // 于是这首歌永远拿不到歌词。慢链路（酷狗歌词要串行 2 跳 HTTP）必然踩中。
-    if (_pendingSongId == song.id && _pendingLoad != null) {
+    final identity = playbackIdentity(song);
+    if (_pendingIdentity == identity && _pendingLoad != null) {
       debugPrint('[LyricController] lyric load in progress, reuse pending');
       return _pendingLoad;
     }
 
     // 只有「当前歌曲 + 已加载完成 + 有歌词」才算就绪。
     // 切歌时 state 会被立即清空（见下方），不会把上一首的歌词误判为本首已加载。
-    if (state.currentSongId == song.id &&
+    if (_loadedIdentity == identity &&
+        state.currentSongId == song.id &&
         state.currentSongSource == song.source &&
         state.lines.isNotEmpty &&
         !state.isLoading) {
@@ -207,6 +228,7 @@ class LyricController extends StateNotifier<LyricState> {
         currentSongSource: song.source,
         hasYrc: memCached.hasYrc,
       );
+      _loadedIdentity = identity;
       return;
     }
 
@@ -224,14 +246,14 @@ class LyricController extends StateNotifier<LyricState> {
       hasYrc: false,
     );
 
-    final pending = _loadLyrics(song, requestId);
-    _pendingSongId = song.id;
+    final pending = _loadLyrics(song, requestId, identity);
+    _pendingIdentity = identity;
     _pendingLoad = pending;
     try {
       await pending;
     } finally {
       if (identical(_pendingLoad, pending)) {
-        _pendingSongId = null;
+        _pendingIdentity = '';
         _pendingLoad = null;
       }
     }
@@ -259,7 +281,7 @@ class LyricController extends StateNotifier<LyricState> {
   }
 
   /// 真正的歌词加载流程。[requestId] 用于丢弃过期结果。
-  Future<void> _loadLyrics(Song song, int requestId) async {
+  Future<void> _loadLyrics(Song song, int requestId, String identity) async {
     final fetchTimeout = song.source == 'kg'
         ? _kgLyricFetchTimeout
         : _lyricFetchTimeout;
@@ -278,6 +300,7 @@ class LyricController extends StateNotifier<LyricState> {
             currentSongSource: song.source,
             hasYrc: cached.hasYrc,
           );
+          _loadedIdentity = identity;
           return;
         }
       }
@@ -374,6 +397,7 @@ class LyricController extends StateNotifier<LyricState> {
             currentSongSource: song.source,
             hasYrc: hasYrc,
           );
+          _loadedIdentity = identity;
           return;
         }
       }
@@ -387,6 +411,7 @@ class LyricController extends StateNotifier<LyricState> {
           currentSongId: song.id,
           currentSongSource: song.source,
         );
+        _loadedIdentity = identity;
         return;
       }
 
@@ -420,6 +445,7 @@ class LyricController extends StateNotifier<LyricState> {
           currentSongId: song.id,
           currentSongSource: song.source,
         );
+        _loadedIdentity = identity;
         return;
       }
 
@@ -434,6 +460,7 @@ class LyricController extends StateNotifier<LyricState> {
         currentSongSource: song.source,
         hasYrc: hasYrc,
       );
+      _loadedIdentity = identity;
     } catch (e, stack) {
       debugPrint('[LyricController] Error loading lyrics: $e');
       debugPrint('[LyricController] Stack: $stack');
@@ -443,10 +470,16 @@ class LyricController extends StateNotifier<LyricState> {
         currentSongId: song.id,
         currentSongSource: song.source,
       );
+      _loadedIdentity = identity;
     }
   }
 
   void clear() {
+    _pendingLoad = null;
+    _pendingIdentity = '';
+    _loadedIdentity = '';
+    _rawLines = null;
+    _requestId++;
     state = const LyricState();
   }
 }
@@ -481,7 +514,8 @@ final lyricControllerProvider = StateNotifierProvider<LyricController, LyricStat
   }
 
   ref.listen<PlaybackState>(playbackControllerProvider, (previous, next) {
-    if (next.currentSong?.id != previous?.currentSong?.id) {
+    if (LyricController.playbackIdentity(next.currentSong) !=
+        LyricController.playbackIdentity(previous?.currentSong)) {
       debugPrint(
         '[LyricController] Song changed from ${previous?.currentSong?.title} to ${next.currentSong?.title}',
       );

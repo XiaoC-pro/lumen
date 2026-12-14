@@ -1141,7 +1141,21 @@ class PlaybackController extends StateNotifier<PlaybackState>
       final prefetched = _takePrefetchedUrls(song.id);
       if (prefetched != null && prefetched.isNotEmpty) {
         resolvedUrlCandidates = prefetched;
-        urlToPlay = prefetched.first.url;
+        final first = prefetched.first;
+        urlToPlay = first.url;
+        final resolved = first.resolvedSong;
+        if (resolved != null) {
+          currentSongToPlay = resolved.copyWith(
+            id: currentSongToPlay.id,
+            source: currentSongToPlay.source,
+            sourceUrl: urlToPlay,
+            sourceHeaders: first.headers.isEmpty ? null : first.headers,
+            sourceQuality: first.quality.isEmpty ? null : first.quality,
+            clearSourceHeaders: first.headers.isEmpty,
+            clearSourceQuality: first.quality.isEmpty,
+          );
+          _replaceSongInQueue(index, currentSongToPlay);
+        }
       }
 
       if (isLocal && urlToPlay != null && urlToPlay.isNotEmpty) {
@@ -1197,7 +1211,10 @@ class PlaybackController extends StateNotifier<PlaybackState>
             (candidate) => candidate.url == urlToPlay,
             orElse: () => const PluginMusicUrlResult(url: ''),
           );
-          currentSongToPlay = currentSongToPlay.copyWith(
+          final base = result.resolvedSong ?? currentSongToPlay;
+          currentSongToPlay = base.copyWith(
+            id: currentSongToPlay.id,
+            source: currentSongToPlay.source,
             sourceUrl: urlToPlay,
             sourceHeaders: result.headers.isEmpty ? null : result.headers,
             sourceQuality: result.quality.isEmpty ? null : result.quality,
@@ -1280,7 +1297,10 @@ class PlaybackController extends StateNotifier<PlaybackState>
             failedUrls.add(candidateUrl);
 
             try {
-              final fallbackSong = currentSongToPlay.copyWith(
+              final fallbackSong =
+                  (candidate.resolvedSong ?? currentSongToPlay).copyWith(
+                id: currentSongToPlay.id,
+                source: currentSongToPlay.source,
                 sourceUrl: candidateUrl,
                 sourceHeaders: candidate.headers.isEmpty
                     ? null
@@ -1364,7 +1384,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 if (url == urlToPlay) continue;
 
                 // 照搬 CeruMusic：保留原始 song 的 id，确保队列索引一致
-                final switchedSong = candidate.copyWith(
+                final switchedSong = (result.resolvedSong ?? candidate).copyWith(
                   id: song.id,
                   sourceUrl: url,
                   sourceHeaders: result.headers.isEmpty ? null : result.headers,
@@ -1452,7 +1472,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
               final url = result.url;
 
               // 照搬 CeruMusic：保留原始 song 的 id，确保队列索引一致
-              final switchedSong = candidate.copyWith(
+              final switchedSong = (result.resolvedSong ?? candidate).copyWith(
                 id: song.id,
                 sourceUrl: url,
                 title: song.title,
@@ -1923,7 +1943,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
         return;
       }
 
-      final updatedSong = currentSong.copyWith(
+      final updatedSong = (result.resolvedSong ?? currentSong).copyWith(
+        id: currentSong.id,
+        source: currentSong.source,
         sourceUrl: result.url,
         sourceHeaders: result.headers.isEmpty ? null : result.headers,
         sourceQuality: result.quality.isEmpty ? quality : result.quality,
@@ -2075,7 +2097,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
               .timeout(_urlFetchTimeout);
           if (result == null || result.url.isEmpty) continue;
 
-          final switchedSong = candidate.copyWith(
+          final switchedSong = (result.resolvedSong ?? candidate).copyWith(
             id: originalSong.id,
             sourceUrl: result.url,
             sourceHeaders: result.headers.isEmpty ? null : result.headers,
@@ -2187,15 +2209,16 @@ class PlaybackController extends StateNotifier<PlaybackState>
           if (candidate.url.isNotEmpty &&
               !excludedUrls.contains(candidate.url) &&
               !results.any((item) => item.url == candidate.url)) {
-            results.add(
-              candidate.quality.isEmpty
-                  ? PluginMusicUrlResult(
-                      url: candidate.url,
-                      quality: fallbackQuality,
-                      headers: candidate.headers,
-                    )
-                  : candidate,
-            );
+                results.add(
+                  candidate.quality.isEmpty
+                      ? PluginMusicUrlResult(
+                          url: candidate.url,
+                          quality: fallbackQuality,
+                          headers: candidate.headers,
+                          resolvedSong: candidate.resolvedSong,
+                        )
+                      : candidate,
+                );
           }
         }
       } catch (e) {
@@ -2262,7 +2285,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
         final resolvedQuality = candidate.quality.isEmpty
             ? fallbackQuality
             : candidate.quality;
-        final fallbackSong = song.copyWith(
+        final fallbackSong = (candidate.resolvedSong ?? song).copyWith(
+          id: song.id,
+          source: song.source,
           sourceUrl: candidate.url,
           sourceHeaders: candidate.headers.isEmpty ? null : candidate.headers,
           sourceQuality: resolvedQuality,
@@ -2510,7 +2535,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
             if (url == song.sourceUrl) continue;
 
             // 照搬 CeruMusic：保留原始 song 的 id，确保队列索引一致
-            final switchedSong = candidate.copyWith(
+            final switchedSong = (result.resolvedSong ?? candidate).copyWith(
               id: song.id,
               sourceUrl: url,
               sourceHeaders: result.headers.isEmpty ? null : result.headers,

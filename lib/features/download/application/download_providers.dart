@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../local/application/local_providers.dart';
+import '../../lume_sources/data/lume_lyric_lookup.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../plugin/application/plugin_providers.dart';
 import '../../player/domain/models/lyric_line.dart';
@@ -82,9 +83,15 @@ final downloadRepositoryProvider = Provider<DownloadRepository>((ref) {
   });
 
   // 设置歌词获取器（下载时若歌词为空则实时获取）
+  final lumeLyricLookup = LumeLyricLookup();
   repo.setLyricFetcher((song) async {
     try {
-      return await musicSourceManager.getLyric(song);
+      final lyric = await musicSourceManager.getLyric(song);
+      if (lyric != null && lyric.trim().isNotEmpty) return lyric;
+      if (LumeLyricLookup.appliesTo(song)) {
+        return await lumeLyricLookup.lrcFor(song);
+      }
+      return lyric;
     } catch (e) {
       return null;
     }
@@ -93,7 +100,19 @@ final downloadRepositoryProvider = Provider<DownloadRepository>((ref) {
   // 设置逐字歌词获取器（下载时获取逐字歌词）
   repo.setLyricResultFetcher((song) async {
     try {
-      final result = await musicSourceManager.getLyricResult(song);
+      var result = await musicSourceManager.getLyricResult(song);
+      if ((result?.lrc == null || result!.lrc!.trim().isEmpty) &&
+          LumeLyricLookup.appliesTo(song)) {
+        final lrc = await lumeLyricLookup.lrcFor(song);
+        if (lrc != null && lrc.trim().isNotEmpty) {
+          result = LyricResult(
+            lrc: lrc,
+            crlyric: result?.crlyric,
+            tlyric: result?.tlyric,
+            rlyric: result?.rlyric,
+          );
+        }
+      }
       if (ref.read(tagWriteLyricFormatProvider) != 'word-by-word') {
         return result;
       }

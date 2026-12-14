@@ -38,6 +38,55 @@ class LumeChartShelf {
   String get key => '$ruleId::$chartId';
 }
 
+/// 一次播放解析的完整结果：除了能出声的 URL，还带上「实际命中的那个候选源」
+/// 的身份（规则、曲目 id、时长）。
+///
+/// 聚合搜索里同一首歌的不同源可能是不同版本（例如原版 237s、剪辑版 169s、
+/// Live 版），最终被选中播放的候选未必是搜索列表上展示的那条。把命中的候选
+/// 写回歌曲，歌词兜底、下载歌词、下一次重播才会对着真正在播的版本，而不是
+/// 对着搜索页的元数据猜。
+class LumePlayResolution {
+  const LumePlayResolution({
+    required this.url,
+    required this.ruleId,
+    required this.trackId,
+    required this.title,
+    required this.artist,
+    required this.album,
+    required this.duration,
+    required this.detail,
+    required this.vars,
+    required this.partial,
+  });
+
+  final String url;
+  final String ruleId;
+  final String trackId;
+  final String title;
+  final String artist;
+  final String album;
+  final int duration;
+  final String detail;
+  final Map<String, String> vars;
+  final bool partial;
+
+  /// 把命中候选的身份与时长合进原歌曲。保留原 id / source / 歌名歌手 / 封面
+  /// （展示与队列索引不跳变），只更新 lume 源定位与时长。
+  Song mergeInto(Song song) {
+    final lx = <String, dynamic>{...?song.lx};
+    lx['lumeRuleId'] = ruleId;
+    lx['lumeTrackId'] = trackId;
+    lx['lumeVars'] = vars;
+    if (detail.isNotEmpty) {
+      lx['lumeDetail'] = detail;
+    } else {
+      lx.remove('lumeDetail');
+    }
+    final nextDuration = duration > 0 ? duration : song.duration;
+    return song.copyWith(duration: nextDuration, lx: lx);
+  }
+}
+
 /// 多源聚合层。
 ///
 /// 职责：
@@ -519,57 +568,129 @@ class LumeAggregator {
   /// 上次解析成功的那条候选（含源和 trackId），下次重播直接试它，不再全站重搜。
   final Map<String, _LumeCandidate> _fastCandidate = <String, _LumeCandidate>{};
 
+  /// 同名不同版本（剪辑 / DJ / 加速 / 试听）的时长容差，超过即视为不同版本。
+  static const int durationToleranceSeconds = 5;
+
+  /// 候选自带的时长与目标时长是否明确对不上。任一方时长未知（<= 0）不算错配，
+  /// 交给后续流程判断，避免把不返回时长的源（GD / QQ）直接淘汰。
+  static bool durationMismatch(int candidateSeconds, int targetSeconds) {
+    if (candidateSeconds <= 0 || targetSeconds <= 0) return false;
+    return (candidateSeconds - targetSeconds).abs() > durationToleranceSeconds;
+  }
+
   Future<String?> resolve(Song song, {String quality = '320k'}) async {
+    final result = await resolveWithCandidate(song, quality: quality);
+    return result?.url;
+  }
+
+  /// 与 [resolve] 相同，但返回实际命中的候选源信息（规则 / 曲目 id / 时长），
+  /// 供播放层把「真正在播的版本」写回歌曲，用于歌词匹配与后续换源。
+  Future<LumePlayResolution?> resolveWithCandidate(
+    Song song, {
+    String quality = '320k',
+  }) async {
+    final strict = await _resolveInternal(
+      song,
+      quality: quality,
+      matchDuration: true,
+    );
+    if (strict != null || song.duration <= 0) return strict;
+    // 时长对得上的候选全挂了：放开时长限制兜底，至少保证能播出声。
+    return _resolveInternal(song, quality: quality, matchDuration: false);
+  }
+
+  Future<LumePlayResolution?> _resolveInternal(
+    Song song, {
+    required String quality,
+    required bool matchDuration,
+  }) async {
     final key = _dedupeKey(song.title, song.artist);
     final knownFast = _fastRule[key];
     bool usable(_LumeCandidate candidate) =>
         quality != 'flac' || _supportsLossless(candidate);
+    bool allowed(_LumeCandidate candidate) =>
+        !matchDuration ||
+        (!candidate.legacyMeta &&
+            !durationMismatch(candidate.duration, song.duration));
+    final candidates = _candidatesOf(
+      song,
+    ).where(usable).where(allowed).toList();
     // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
     if (knownFast != null) {
-      final candidates = _candidatesOf(song);
       final preferred = candidates.where(
-        (c) => c.ruleId == knownFast && usable(c),
+        (c) => c.ruleId == knownFast,
       );
       if (preferred.isNotEmpty) {
         final hit = await _play(preferred.first, quality);
-        if (hit != null && !hit.partial) return hit.url;
+        if (hit != null && !hit.partial) return _resolution(hit);
       }
     }
-    final candidates = _candidatesOf(song).where(usable).toList();
     var result = await _racePlay(candidates, quality);
     if (result != null && !result.partial) {
       _fastRule[key] = result.ruleId;
-      return result.url;
+      return _resolution(result);
     }
     _PlayResult? partial = result?.partial == true ? result : null;
 
     // 榜单歌 / 元数据歌：上次解析成功的那条候选先试一次。
     final fastCandidate = _fastCandidate[key];
-    if (fastCandidate != null && usable(fastCandidate)) {
+    if (fastCandidate != null &&
+        usable(fastCandidate) &&
+        allowed(fastCandidate)) {
       final hit = await _play(fastCandidate, quality);
-      if (hit != null && !hit.partial) return hit.url;
+      if (hit != null && !hit.partial) return _resolution(hit);
     }
 
     // 按歌名+歌手在所有音源里流式匹配：哪个源先搜出匹配就先解析哪个，
     // 放出完整直链立刻返回，不等慢源；所有命中项都竞速，不再死磕最高分那一条。
-    result = await _resolveBySearch(song, key, song.artist, quality);
+    result = await _resolveBySearch(
+      song,
+      key,
+      song.artist,
+      quality,
+      matchDuration: matchDuration,
+    );
     if (result == null && song.artist.isNotEmpty) {
       // 「歌名+歌手」被某些源的搜索拆坏了，只搜歌名兜底。
-      result = await _resolveBySearch(song, key, '', quality);
+      result = await _resolveBySearch(
+        song,
+        key,
+        '',
+        quality,
+        matchDuration: matchDuration,
+      );
     }
     if (result != null) {
-      if (!result.partial) return result.url;
+      if (!result.partial) return _resolution(result);
       partial ??= result;
     }
     // 实在只有 30 秒试听，也好过什么都没有 —— 交给上层提示「这是试听」。
-    return partial?.url;
+    return partial == null ? null : _resolution(partial);
+  }
+
+  LumePlayResolution _resolution(_PlayResult result) {
+    final candidate = result.candidate;
+    return LumePlayResolution(
+      url: result.url,
+      ruleId: candidate.ruleId,
+      trackId: candidate.trackId,
+      title: candidate.title,
+      artist: candidate.artist,
+      album: candidate.album,
+      duration: candidate.duration,
+      detail: candidate.detail,
+      vars: candidate.vars,
+      partial: result.partial,
+    );
   }
 
   Future<_PlayResult?> _resolveBySearch(
     Song song,
     String key,
     String artist,
-    String quality,
+    String quality, {
+    bool matchDuration = true,
+  }
   ) {
     final completer = Completer<_PlayResult?>();
     _PlayResult? partial;
@@ -621,6 +742,13 @@ class LumeAggregator {
               for (final item in matches.take(4)) {
                 for (final candidate in _candidatesOf(item.song)) {
                   if (quality == 'flac' && !_supportsLossless(candidate)) {
+                    continue;
+                  }
+                  if (matchDuration &&
+                      (candidate.legacyMeta ||
+                          durationMismatch(candidate.duration, song.duration))) {
+                    // 同名剪辑 / DJ 版（如 169s 的《三人游》）：和元数据时长
+                    // 明确对不上的候选直接跳过，避免播错版本还带回错歌词。
                     continue;
                   }
                   if (seen.add('${candidate.ruleId}|${candidate.trackId}')) {
@@ -699,11 +827,11 @@ class LumeAggregator {
         },
       );
       if (audit.verdict == LumeStreamVerdict.snippet) {
-        return _PlayResult(url, partial: true, ruleId: rule.id);
+        return _PlayResult(url, partial: true, candidate: candidate);
       }
       if (!audit.isPlayable) return null;
       await _recordLatency(rule.id, watch.elapsedMilliseconds);
-      return _PlayResult(url, partial: false, ruleId: rule.id);
+      return _PlayResult(url, partial: false, candidate: candidate);
     } catch (_) {}
     return null;
   }
@@ -738,17 +866,24 @@ class LumeAggregator {
         final map = Map<String, dynamic>.from(item);
         final altRule = map['ruleId']?.toString();
         if (altRule == null || altRule.isEmpty) continue;
+        // 旧版本保存的 lumeAlt 没有 duration 字段：这些候选来自老搜索，
+        // 版本信息不可信，标记后只在「放开时长限制」的最后兜底里才使用。
+        final hasDuration = map.containsKey('duration');
+        final altDuration = hasDuration
+            ? (int.tryParse(map['duration']?.toString() ?? '') ?? 0)
+            : 0;
         list.add(
           _LumeCandidate(
             ruleId: altRule,
             trackId: map['trackId']?.toString() ?? '',
-            title: song.title,
-            artist: song.artist,
-            album: song.album,
-            cover: song.coverUrl ?? '',
-            duration: song.duration,
+            title: map['title']?.toString() ?? song.title,
+            artist: map['artist']?.toString() ?? song.artist,
+            album: map['album']?.toString() ?? song.album,
+            cover: map['cover']?.toString() ?? song.coverUrl ?? '',
+            duration: altDuration,
             detail: map['detail']?.toString() ?? '',
             vars: _stringMap(map['vars']),
+            legacyMeta: !hasDuration,
           ),
         );
       }
@@ -917,6 +1052,14 @@ class _SongGroup {
         'vars': song.lx?['lumeVars'] ?? const <String, String>{},
         if ((song.lx?['lumeDetail']?.toString() ?? '').isNotEmpty)
           'detail': song.lx!['lumeDetail'],
+        // 候选自己的版本信息：解析时用来淘汰同名不同时长的错版，
+        // 并让上层把实际播放版本的身份同步给歌词检索。
+        'duration': song.duration,
+        'title': song.title,
+        'artist': song.artist,
+        if (song.album.isNotEmpty) 'album': song.album,
+        if (song.coverUrl != null && song.coverUrl!.isNotEmpty)
+          'cover': song.coverUrl,
       });
     }
     final lx = <String, dynamic>{
@@ -939,6 +1082,7 @@ class _LumeCandidate {
     required this.duration,
     required this.detail,
     required this.vars,
+    this.legacyMeta = false,
   });
 
   final String ruleId;
@@ -950,6 +1094,10 @@ class _LumeCandidate {
   final int duration;
   final String detail;
   final Map<String, String> vars;
+
+  /// 来自旧版本缓存的候选（lumeAlt 缺少 duration 字段）：默认不可信，
+  /// 严格时长过滤阶段不让它参与竞速。
+  final bool legacyMeta;
 
   LumeTrack toTrack() => LumeTrack(
     id: trackId,
@@ -965,9 +1113,11 @@ class _LumeCandidate {
 
 /// 一次播放解析的结果。[partial] 为 true 表示体检判定「只有试听片段」。
 class _PlayResult {
-  const _PlayResult(this.url, {required this.partial, required this.ruleId});
+  const _PlayResult(this.url, {required this.partial, required this.candidate});
 
   final String url;
   final bool partial;
-  final String ruleId;
+  final _LumeCandidate candidate;
+
+  String get ruleId => candidate.ruleId;
 }
