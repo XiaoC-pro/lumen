@@ -22,8 +22,9 @@ class CachedLyric {
 
 /// 持久化的结构化歌词缓存：内存 LRU + 磁盘文件 + 读去重。
 ///
-/// 缓存 key 只取 `source + id`（不含连接来源、音质），与 CeruMusic 的
-/// `songCacheKey` 同思路，保证搜索结果 / 歌单 / 播放队列入口互相命中。
+/// 缓存 key 取 `source + id`（不含连接来源、音质），与 CeruMusic 的
+/// `songCacheKey` 同思路，保证搜索结果 / 歌单 / 播放队列入口互相命中；
+/// Lume 聚合歌额外带一代前缀，旧版按错版本歌词写入的缓存自然失效。
 /// 空歌词不写缓存，避免一次网络失败导致以后永远空白。
 class LyricCacheService {
   static final LyricCacheService _instance = LyricCacheService._();
@@ -35,7 +36,17 @@ class LyricCacheService {
   final Map<String, Future<CachedLyric?>> _pendingReads = {};
   Directory? _cacheDir;
 
-  static String keyFor(Song song) => '${song.source ?? 'local'}::${song.id}';
+  static String keyFor(Song song) {
+    final base = '${song.source ?? 'local'}::${song.id}';
+    final lx = song.lx;
+    if (lx == null) return base;
+    final ruleId = lx['lumeRuleId'];
+    final isLume = (ruleId is String && ruleId.isNotEmpty) ||
+        lx['lumeChart'] == true;
+    // v2：Lume 歌词兜底改为按音频时长选同版本，旧缓存可能来自剪辑版/
+    // Live 版，换一代 key 让它们不再命中。
+    return isLume ? 'lume-lyric-v2::$base' : base;
+  }
 
   /// 同步读取内存缓存（命中即返回，无 await）。
   CachedLyric? getFromMemory(Song song) {

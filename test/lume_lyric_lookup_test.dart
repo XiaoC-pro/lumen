@@ -1,0 +1,138 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mintmusic/features/lume_sources/data/lume_lyric_lookup.dart';
+import 'package:mintmusic/features/player/domain/models/song.dart';
+
+http.Response _json(Object body) => http.Response.bytes(
+      utf8.encode(jsonEncode(body)),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+
+void main() {
+  test('歌词兜底按音频时长选同一版本，不拿剪辑版/Live 版歌词', () async {
+    final requestedLyricIds = <String>[];
+    final client = MockClient((request) async {
+      final url = request.url.toString();
+      if (url.contains('music.163.com/api/search/get')) {
+        return _json({
+          'result': {
+            'songs': [
+              {
+                'id': 1,
+                'name': '三人游',
+                'artists': [
+                  {'name': '方大同'},
+                ],
+                'duration': 237000,
+              }
+            ]
+          }
+        });
+      }
+      if (url.contains('app.c.nf.migu.cn')) {
+        return _json({
+          'songResultData': {'result': []}
+        });
+      }
+      if (url.contains('krcs.kugou.com/search')) {
+        return _json({
+          'candidates': [
+            {
+              'id': 'short',
+              'accesskey': 'k',
+              'song': '三人游',
+              'singer': '单依纯',
+              'duration': 97567,
+            },
+            {
+              'id': 'match',
+              'accesskey': 'k',
+              'song': '三人游',
+              'singer': '单依纯',
+              'duration': 119902,
+            },
+            {
+              'id': 'long',
+              'accesskey': 'k',
+              'song': '三人游',
+              'singer': '单依纯',
+              'duration': 267049,
+            },
+          ]
+        });
+      }
+      if (url.contains('lyrics.kugou.com/download')) {
+        final id = request.url.queryParameters['id']!;
+        requestedLyricIds.add(id);
+        final text = id == 'match'
+            ? '[00:00.00]匹配版本\n${'[00:01.00]匹配行\n' * 20}'
+            : '[00:00.00]其他版本\n${'[00:01.00]其他行\n' * 60}';
+        return _json({'content': base64Encode(utf8.encode(text))});
+      }
+      return http.Response('', 404);
+    });
+    final lookup = LumeLyricLookup(
+      client: client,
+      timeout: const Duration(seconds: 2),
+    );
+    const song = Song(
+      id: 'x',
+      title: '三人游',
+      artist: '单依纯',
+      album: '',
+      duration: 119,
+    );
+    final lrc = await lookup.lrcFor(song);
+    expect(lrc, isNotNull);
+    expect(lrc, contains('匹配版本'));
+    expect(requestedLyricIds, ['match']);
+  });
+
+  test('音频时长未知时仍按原逻辑兜底', () async {
+    final client = MockClient((request) async {
+      final url = request.url.toString();
+      if (url.contains('music.163.com/api/search/get')) {
+        return _json({
+          'result': {'songs': []}
+        });
+      }
+      if (url.contains('app.c.nf.migu.cn')) {
+        return _json({
+          'songResultData': {'result': []}
+        });
+      }
+      if (url.contains('krcs.kugou.com/search')) {
+        return _json({
+          'candidates': [
+            {
+              'id': 'any',
+              'accesskey': 'k',
+              'song': '测试之歌',
+              'singer': '测试歌手',
+              'duration': 200000,
+            }
+          ]
+        });
+      }
+      if (url.contains('lyrics.kugou.com/download')) {
+        return _json({
+          'content': base64Encode(utf8.encode('[00:00.00]测试歌词\n${'[00:01.00]测试行\n' * 30}')),
+        });
+      }
+      return http.Response('', 404);
+    });
+    final lookup = LumeLyricLookup(client: client, timeout: const Duration(seconds: 2));
+    const song = Song(
+      id: 'y',
+      title: '测试之歌',
+      artist: '测试歌手',
+      album: '',
+      duration: 0,
+    );
+    expect(await lookup.lrcFor(song), contains('测试歌词'));
+  });
+}

@@ -332,18 +332,12 @@ class LumeRuleRuntime {
       // 歌名对不上就不是同一首歌（同歌手的其他歌不能当候选）。
       return 0;
     }
-    final wantArtist = _norm(artist);
-    if (wantArtist.isEmpty) return score;
-    final songArtist = _norm(song.artist);
-    final songTokens = _artistTokens(song.artist);
     final wantTokens = _artistTokens(artist);
-    var artistScore = 0;
-    if (songArtist == wantArtist) {
-      artistScore = 3;
-    } else if (wantTokens.any(songTokens.contains)) {
-      // 至少有一位共同歌手（合作曲拆开逐个比），不能只看大串包含。
-      artistScore = 3;
-    }
+    if (wantTokens.isEmpty) return score;
+    final artistScore = LumeAggregator.artistMatchScore(
+      _artistTokens(song.artist),
+      wantTokens,
+    );
     if (artistScore == 0) return 0;
     return score + artistScore;
   }

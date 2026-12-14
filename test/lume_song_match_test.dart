@@ -54,4 +54,22 @@ void main() {
       'https://example.com/42?br=320',
     );
   });
+
+  group('LumeAggregator.artistMatchScore', () {
+    test('完全一致与合作曲里的共同歌手算命中', () {
+      expect(LumeAggregator.artistMatchScore(['单依纯'], ['单依纯']), 3);
+      expect(LumeAggregator.artistMatchScore(['梨冻紧'], ['梨冻紧', 'Wiz_H张子豪']), 3);
+    });
+
+    test('别名写法互相包含算命中（罗生门 QQ 版歌手叫张子豪）', () {
+      expect(LumeAggregator.artistMatchScore(['Wiz_H张子豪'], ['张子豪']), greaterThan(0));
+      expect(LumeAggregator.artistMatchScore(['张子豪'], ['Wiz_H张子豪']), greaterThan(0));
+    });
+
+    test('无关歌手和过短片段不命中', () {
+      expect(LumeAggregator.artistMatchScore(['周杰伦'], ['林俊杰']), 0);
+      expect(LumeAggregator.artistMatchScore(['张子豪'], ['张']), 0);
+      expect(LumeAggregator.artistMatchScore(['张子豪'], ['李宗盛']), 0);
+    });
+  });
 }

@@ -347,6 +347,36 @@ class LumeAggregator {
     return true;
   }
 
+  /// 歌手名匹配打分：
+  ///  3 = 完全一致，或合作曲里有一位共同歌手；
+  ///  2 = 别名写法互相包含（如「Wiz_H张子豪」与「张子豪」）；
+  ///  0 = 对不上。
+  /// 别名包含只接受足够长的名字，避免单字把无关歌手匹配上。
+  static int artistMatchScore(List<String> have, List<String> want) {
+    String norm(String value) => value
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\s\-_·・.,，。!！?？()（）\[\]【】]'), '');
+    final a = have.map(norm).where((item) => item.isNotEmpty).toSet();
+    final b = want.map(norm).where((item) => item.isNotEmpty).toSet();
+    if (a.isEmpty || b.isEmpty) return 0;
+    if (a.length == b.length && a.containsAll(b)) return 3;
+    for (final x in a) {
+      if (b.contains(x)) return 3;
+    }
+    for (final x in a) {
+      for (final y in b) {
+        final shorter = x.length <= y.length ? x : y;
+        final longer = x.length <= y.length ? y : x;
+        if (shorter.isEmpty) continue;
+        final minLength = RegExp(r'[\u4e00-\u9fff]').hasMatch(shorter) ? 2 : 3;
+        if (shorter.length >= minLength && longer.contains(shorter)) {
+          return 2;
+        }
+      }
+    }
+    return 0;
+  }
+
   static String _normalizeTitle(String value) => value.toLowerCase().replaceAll(
     RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？"]'),
     '',

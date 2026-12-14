@@ -27,6 +27,10 @@ class LumeLyricLookup {
   /// 短于这个长度的「歌词」基本都是纯音乐占位，宁可当没有。
   static const int _minChars = 60;
 
+  /// 歌词版本与音频时长允许的误差（毫秒）：同一首歌的歌词候选常来自
+  /// 不同版本（原版 / 剪辑 / Live），时长差太大就说明不是同一版。
+  static const int _durationToleranceMs = 5000;
+
   static const Map<String, String> _neteaseHeaders = {
     'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
@@ -129,9 +133,24 @@ class LumeLyricLookup {
   // ---------------------------------------------------------------------------
 
   Future<String?> _fromKugou(Song song, String title) async {
+    final buffer = StringBuffer(
+      'https://krcs.kugou.com/search?ver=1&man=yes&client=mobi'
+      '&keyword=${_keyword(song, title)}',
+    );
+    // 带上音频时长/酷狗文件 hash 能让酷狗直接给出对应这一版的歌词，
+    // 否则同名歌的剪辑版、Live 版、完整版歌词会混在候选里且返回不稳定。
+    if (song.duration > 0) {
+      buffer.write('&duration=${song.duration * 1000}');
+    }
+    final lx = song.lx;
+    if (lx != null && lx['lumeRuleId'] == 'kugou') {
+      final trackId = lx['lumeTrackId']?.toString() ?? '';
+      if (RegExp(r'^[0-9a-fA-F]{32}$').hasMatch(trackId)) {
+        buffer.write('&hash=$trackId');
+      }
+    }
     final search = await _getJson(
-      Uri.parse('https://krcs.kugou.com/search?ver=1&man=yes&client=mobi'
-          '&keyword=${_keyword(song, title)}'),
+      Uri.parse(buffer.toString()),
       headers: _kugouHeaders,
     );
     final raw = _dig(search, 'candidates');
@@ -177,10 +196,31 @@ class LumeLyricLookup {
     int Function(Map item, Song song, String title)? scorer,
   }) async {
     final scoreOf = scorer ?? _score;
+    final wantMs = song.duration > 0 ? song.duration * 1000 : null;
+    final eligible = <Map>[];
+    for (final item in ranked) {
+      if (scoreOf(item, song, title) < _minScore) continue; // 已按分数排过，后面只会更低
+      final ms = _candidateDurationMs(item);
+      if (wantMs != null &&
+          ms != null &&
+          (ms - wantMs).abs() > _durationToleranceMs) {
+        continue; // 同类歌名歌手但时长对不上（剪辑版/Live 歌词），丢掉
+      }
+      eligible.add(item);
+    }
+    if (eligible.isEmpty) return null;
+    if (wantMs != null) {
+      // 分数相同的候选里，时长明确对得上的优先于时长未知的。
+      eligible.sort((a, b) {
+        final byScore =
+            scoreOf(b, song, title).compareTo(scoreOf(a, song, title));
+        if (byScore != 0) return byScore;
+        return _durationRank(a, wantMs).compareTo(_durationRank(b, wantMs));
+      });
+    }
     String? best;
     var tries = 0;
-    for (final item in ranked) {
-      if (scoreOf(item, song, title) < _minScore) continue; // 已排序，后面只会更低
+    for (final item in eligible) {
       tries++;
       if (tries > 3) break; // 最多试 3 个候选，别把歌词请求拖成秒级
       final text = await fetch(item);
@@ -191,6 +231,34 @@ class LumeLyricLookup {
       if (best.length > 600) break; // 已经拿到完整歌词，收工
     }
     return best;
+  }
+
+  /// 候选歌词的时长（毫秒）；接口不给或格式不对时返回 null。
+  /// 有些接口给秒（如 119），有些给毫秒（如 119902），按数值量级区分。
+  static int? _candidateDurationMs(Map item) {
+    for (final key in const ['duration', 'dt', 'songDuration', 'interval']) {
+      final value = item[key];
+      if (value is num) {
+        final raw = value.toDouble();
+        if (raw <= 0) continue;
+        final ms = raw < 3600 ? (raw * 1000).round() : raw.round();
+        if (ms > 0) return ms;
+      } else if (value is String) {
+        final parsed = num.tryParse(value.trim());
+        if (parsed != null && parsed > 0) {
+          final raw = parsed.toDouble();
+          return raw < 3600 ? (raw * 1000).round() : raw.round();
+        }
+      }
+    }
+    return null;
+  }
+
+  /// 0 = 时长对得上；1 = 时长未知；2 = 已知但对不上。
+  static int _durationRank(Map item, int wantMs) {
+    final ms = _candidateDurationMs(item);
+    if (ms == null) return 1;
+    return (ms - wantMs).abs() <= _durationToleranceMs ? 0 : 2;
   }
 
   static String _keyword(Song song, String title) {
