@@ -332,6 +332,11 @@ class MusicSourceManager {
   }
 
   List<String> getSupportedQualitiesForSourceId(String sourceId) {
+    // Lume 规则源走聚合解析，统一返回标准音质 mp3（规则接口给的是 128k 直链）。
+    // 之前这里落到插件查询分支恒为空，下载音质弹窗因此是空白、点不了任何音质。
+    if (sourceId.startsWith(LumeSourceRule.idPrefix)) {
+      return const <String>['128k'];
+    }
     final v2Qualities = _getV2Qualities(sourceId);
     if (v2Qualities.isNotEmpty) return v2Qualities;
 

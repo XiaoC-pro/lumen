@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/constants/app_constants.dart';
 import '../data/update_service.dart';
 import '../domain/models/update_info.dart';
 import 'settings_providers.dart';
@@ -29,7 +28,8 @@ Future<UpdateInfo?> runStartupUpdateCheck(WidgetRef ref) async {
   final service = ref.read(updateServiceProvider);
   final info = await service.fetchLatestRelease();
   if (info == null) return null;
-  if (!UpdateService.isNewerVersion(info.version, AppConstants.appVersion)) {
+  final current = await ref.read(appVersionProvider.future);
+  if (!UpdateService.isNewerVersion(info.version, current)) {
     return null;
   }
   return info;

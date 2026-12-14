@@ -51,6 +51,11 @@ class LumeSourceEngine {
 
   final Dio _dio;
 
+  /// 搜索缓存：榜单/歌手页的元数据歌在解析时会反复用同一关键词搜所有源，
+  /// GD Studio 这类接口一并发就超时，缓存能让同一首歌的二次解析秒回。
+  final Map<String, _SearchCacheEntry> _searchCache = {};
+  static const Duration _searchCacheTtl = Duration(minutes: 3);
+
   static const String defaultUserAgent =
       'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/124.0 Mobile Safari/537.36';
@@ -83,6 +88,12 @@ class LumeSourceEngine {
       headers: rule.headers,
     );
 
+    // API 规则拿到 HTML（Cloudflare 拦截页、限流页、空响应）时直接当作无结果：
+    // 规则没有 CSS 选择器，硬走 _searchHtml 会抛 `'' is not a valid selector`。
+    if (rule.kind == RuleKind.api) {
+      if (!_looksLikeJson(response)) return const [];
+      return _searchJson(rule, response, vars, limit);
+    }
     final useHtml = rule.kind == RuleKind.html ||
         (rule.kind == RuleKind.hybrid && rule.search.items.contains(RegExp(r'[.#>\s]')));
     if (useHtml || !_looksLikeJson(response)) {
@@ -318,8 +329,19 @@ class LumeSourceEngine {
     int page = 1,
     int limit = 30,
   }) async {
+    final key = '${rule.id}|$page|$limit|${keyword.trim().toLowerCase()}';
+    final cached = _searchCache[key];
+    if (cached != null &&
+        DateTime.now().difference(cached.at) < _searchCacheTtl) {
+      return cached.songs;
+    }
     final tracks = await search(rule, keyword, page: page, limit: limit);
-    return tracks.map((track) => toSong(rule, track)).toList(growable: false);
+    final songs = tracks.map((track) => toSong(rule, track)).toList(growable: false);
+    if (songs.isNotEmpty) {
+      if (_searchCache.length > 300) _searchCache.clear();
+      _searchCache[key] = _SearchCacheEntry(songs, DateTime.now());
+    }
+    return songs;
   }
 
   Song toSong(LumeSourceRule rule, LumeTrack track) {
@@ -534,4 +556,11 @@ class LumeSourceEngine {
     if (uri == null || !uri.hasScheme) return '';
     return '${uri.scheme}://${uri.host}/';
   }
+}
+
+class _SearchCacheEntry {
+  const _SearchCacheEntry(this.songs, this.at);
+
+  final List<Song> songs;
+  final DateTime at;
 }

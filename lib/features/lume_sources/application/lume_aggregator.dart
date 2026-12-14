@@ -477,6 +477,7 @@ class LumeAggregator {
           .searchMatchesStream(
             song.title,
             artist,
+            matchArtist: song.artist,
             onMatches: (matches) {
               if (aborted) return;
               for (final item in matches.take(4)) {

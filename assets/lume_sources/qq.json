@@ -1,0 +1,29 @@
+{
+  "id": "qq",
+  "name": "QQ音乐",
+  "description": "QQ 音乐搜索联想接口找歌，xunhuisi 解析完整 m4a 直链（含多数 VIP 歌）。",
+  "version": 1,
+  "author": "lume",
+  "kind": "api",
+  "weight": 50,
+  "headers": {
+    "Referer": "https://y.qq.com/"
+  },
+  "cover": "https://y.qq.com/music/photo_new/T002R300x300M000{cover}.jpg",
+  "search": {
+    "url": "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key={keyword}&format=json&utf8=1",
+    "items": "data.song.itemlist",
+    "fields": {
+      "id": "mid",
+      "title": "name",
+      "artist": "singer"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://api.xunhuisi.store/API/QQMusic/Song.php?mid={id}&type=json",
+    "fields": {
+      "url": "music_url"
+    }
+  }
+}

@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -157,28 +157,33 @@ class UpdateService {
 
     final htmlUrl = data['html_url']?.toString() ?? releasesPageUrl;
 
-    final apkAssets = <Map<dynamic, dynamic>>[];
+    final isIos = Platform.isIOS;
+    final assetExt = isIos ? '.ipa' : '.apk';
+    final installAssets = <Map<dynamic, dynamic>>[];
     final assets = data['assets'];
     if (assets is List) {
       for (final asset in assets) {
         if (asset is Map &&
-            asset['name']?.toString().toLowerCase().endsWith('.apk') == true) {
-          apkAssets.add(asset);
+            asset['name']?.toString().toLowerCase().endsWith(assetExt) ==
+                true) {
+          installAssets.add(asset);
         }
       }
     }
 
-    final chosenApk = _pickApkAsset(apkAssets, abi);
-    final apkUrl = chosenApk?['browser_download_url']?.toString();
+    final chosenAsset = isIos
+        ? (installAssets.isEmpty ? null : installAssets.first)
+        : _pickApkAsset(installAssets, abi);
+    final installUrl = chosenAsset?['browser_download_url']?.toString();
 
     return UpdateInfo(
       version: tag,
       name: name ?? tag,
       notes: data['body']?.toString(),
       htmlUrl: htmlUrl,
-      apkUrl: apkUrl,
-      apkName: chosenApk?['name']?.toString(),
-      apkSize: _parseSize(chosenApk?['size']),
+      apkUrl: installUrl,
+      apkName: chosenAsset?['name']?.toString(),
+      apkSize: _parseSize(chosenAsset?['size']),
     );
   }
 

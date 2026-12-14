@@ -121,7 +121,9 @@ class LumeArtistCatalog {
           album: albumName,
           duration: durationMs > 0 ? (durationMs / 1000).round() : 0,
           coverUrl: (cover == null || cover.isEmpty) ? info.cover : cover,
-          source: 'netease',
+          // 元数据来自网易云歌手接口，但播放要走我们自己的聚合器（自动换源），
+          // 所以 source 必须是 lume 前缀；写成 'netease' 会被路由到未安装的网易云插件。
+          source: 'lume:agg',
           lx: {
             'lumeRuleId': ruleId,
             'lumeTrackId': item['id']?.toString() ?? title,

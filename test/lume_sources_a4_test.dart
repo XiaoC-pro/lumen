@@ -47,10 +47,10 @@ void main() {
     expect(fromAsset['version'], 1);
   });
 
-  test('索引：version 10，netease-discover/qq-discover 在前且文件都在', () {
+  test('索引：version 11，netease-discover/qq-discover 在前且文件都在', () {
     final index = File('docs/lume-sources/lume-sources.json');
     final decoded = jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
-    expect(decoded['version'], 10);
+    expect(decoded['version'], 11);
     final sources = (decoded['sources'] as List).cast<Map>();
     expect(sources.first['url'], 'netease-discover.json');
     expect(sources[1]['url'], 'qq-discover.json');
@@ -60,7 +60,7 @@ void main() {
       expect(File('assets/lume_sources/${source['url']}').existsSync(), isTrue,
           reason: 'assets 里缺 ${source['url']}');
     }
-    expect(sources.length, 8);
+    expect(sources.length, 9);
     // 官方直链源已经移出默认目录，听歌走非官方音源。
     expect(decoded.toString().contains('netease-open.json'), isFalse);
     expect(decoded.toString().contains('itunes-cn.json'), isFalse);

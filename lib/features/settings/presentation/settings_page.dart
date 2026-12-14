@@ -4029,7 +4029,9 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
       );
       return;
     }
-    if (!UpdateService.isNewerVersion(info.version, AppConstants.appVersion)) {
+    final currentVersion = await ref.read(appVersionProvider.future);
+    if (!context.mounted) return;
+    if (!UpdateService.isNewerVersion(info.version, currentVersion)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.tr('已是最新版本')),

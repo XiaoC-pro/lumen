@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../application/settings_providers.dart';
 import '../data/update_service.dart';
 import '../domain/models/update_info.dart';
 
@@ -78,6 +81,11 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog>
   }
 
   Future<void> _startInAppUpdate() async {
+    if (!Platform.isAndroid) {
+      // iOS 上的安装包是未签名 IPA，交给浏览器 / 自签工具处理。
+      _openInBrowser();
+      return;
+    }
     if (widget.info.apkUrl == null || widget.info.apkUrl!.isEmpty) {
       _openInBrowser();
       return;
@@ -218,7 +226,9 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.tr('当前版本：v${AppConstants.appVersion}'),
+              context.tr(
+                '当前版本：v${ref.watch(appVersionProvider).valueOrNull ?? AppConstants.appVersion}',
+              ),
               style: TextStyle(color: colors.textHint, fontSize: 12),
             ),
             const SizedBox(height: 10),
@@ -349,7 +359,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog>
           TextButton(
             onPressed: _startInAppUpdate,
             child: Text(
-              context.tr('应用内更新'),
+              context.tr(Platform.isIOS ? '下载 IPA' : '应用内更新'),
               style: TextStyle(
                 color: colors.primary,
                 fontWeight: FontWeight.w600,

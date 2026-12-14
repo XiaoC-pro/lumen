@@ -223,7 +223,7 @@ class LumeRuleRuntime {
         .where((rule) => !rule.metadataOnly)
         .toList(growable: false);
     if (rules.isEmpty) return const [];
-    final keyword = artist.isEmpty ? title : '$title $artist';
+    final keyword = _searchKeyword(title, artist);
     final futures = rules.map(
       (rule) => engine
           .searchSongs(rule, keyword, limit: limit)
@@ -257,20 +257,22 @@ class LumeRuleRuntime {
     String title,
     String artist, {
     int limit = 8,
+    String? matchArtist,
     void Function(List<({Song song, int score})> matches)? onMatches,
   }) async {
     final rules = store.enabledRules
         .where((rule) => !rule.metadataOnly)
         .toList(growable: false);
     if (rules.isEmpty) return;
-    final keyword = artist.isEmpty ? title : '$title $artist';
+    final keyword = _searchKeyword(title, artist);
+    final scoreArtist = matchArtist ?? artist;
     await Future.wait(
       rules.map((rule) async {
         try {
           final list = await engine.searchSongs(rule, keyword, limit: limit);
           final scored = <({Song song, int score})>[];
           for (final song in list) {
-            final score = _score(song, title, artist);
+            final score = _score(song, title, scoreArtist);
             if (score >= 3) scored.add((song: song, score: score));
           }
           if (scored.isEmpty) return;
@@ -281,10 +283,33 @@ class LumeRuleRuntime {
     );
   }
 
+  /// 搜索关键词：多歌手之间的 `/`、`、`、`,` 等分隔符换成空格，避免把整串带进搜索导致搜不到。
+  static String _searchKeyword(String title, String artist) {
+    final cleaned = artist
+        .replaceAll(RegExp(r'[/、,，;；&×|]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return cleaned.isEmpty ? title : '$title $cleaned';
+  }
+
+  static String _norm(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+
+  static final RegExp _artistSplit = RegExp(
+    r'\s*(?:/|、|,|，|;|；|&|×|\+|\|)\s*|\s+(?:feat\.?|ft\.?|with|vs\.?)\s+',
+    caseSensitive: false,
+  );
+
+  static List<String> _artistTokens(String value) => value
+      .split(_artistSplit)
+      .map(_norm)
+      .where((item) => item.isNotEmpty)
+      .toList(growable: false);
+
   int _score(Song song, String title, String artist) {
+    final songTitle = _norm(song.title);
+    final want = _norm(title);
     var score = 0;
-    final songTitle = song.title.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    final want = title.toLowerCase().replaceAll(RegExp(r'\s+'), '');
     if (songTitle == want) {
       score += 3;
     } else if (want.isNotEmpty &&
@@ -294,17 +319,26 @@ class LumeRuleRuntime {
       // 歌名对不上就不是同一首歌（同歌手的其他歌不能当候选）。
       return 0;
     }
-    final songArtist = song.artist.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    final wantArtist = artist.toLowerCase().replaceAll(RegExp(r'\s+'), '');
-    if (wantArtist.isNotEmpty) {
-      if (songArtist == wantArtist || song.artist.contains(artist)) {
-        score += 3;
-      } else if (songArtist.contains(wantArtist) ||
-          wantArtist.contains(songArtist)) {
-        score += 2;
-      }
+    final wantArtist = _norm(artist);
+    if (wantArtist.isEmpty) return score;
+    final songArtist = _norm(song.artist);
+    final songTokens = _artistTokens(song.artist);
+    final wantTokens = _artistTokens(artist);
+    var artistScore = 0;
+    if (songArtist == wantArtist) {
+      artistScore = 3;
+    } else if (wantTokens.any(songTokens.contains)) {
+      // 至少有一位共同歌手（合作曲拆开逐个比），不能只看大串包含。
+      artistScore = 3;
+    } else if (wantTokens.any(
+          (w) => songTokens.any((s) => w.contains(s) || s.contains(w)),
+        ) ||
+        songArtist.contains(wantArtist) ||
+        wantArtist.contains(songArtist)) {
+      artistScore = 2;
     }
-    return score;
+    if (artistScore == 0) return 0;
+    return score + artistScore;
   }
 
   LumeSourceRule? _ruleOf(String sourceId) {
