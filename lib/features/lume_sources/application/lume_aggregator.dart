@@ -60,6 +60,8 @@ class LumeAggregator {
   static const String _aggSourceId = 'lume:agg';
 
   final Map<String, int> _latency = <String, int>{};
+  /// 每首歌上次实测最快的源（歌名|歌手 → ruleId），下次直接走它。
+  final Map<String, String> _fastRule = <String, String>{};
   Future<void>? _latencyLoading;
   SharedPreferences? _prefs;
 
@@ -386,26 +388,71 @@ class LumeAggregator {
   // ---------------------------------------------------------------------------
 
   Future<String?> resolve(Song song) async {
-    _PlayResult? partial;
-    final candidates = _candidatesOf(song);
-    for (final candidate in candidates) {
-      final result = await _play(candidate);
-      if (result == null) continue;
-      if (!result.partial) return result.url;
-      partial ??= result;
+    final key = _dedupeKey(song.title, song.artist);
+    // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
+    final knownFast = _fastRule[key];
+    if (knownFast != null) {
+      final candidates = _candidatesOf(song);
+      final preferred = candidates.where((c) => c.ruleId == knownFast);
+      if (preferred.isNotEmpty) {
+        final hit = await _play(preferred.first);
+        if (hit != null && !hit.partial) return hit.url;
+      }
     }
+    final candidates = _candidatesOf(song);
+    var result = await _racePlay(candidates);
+    if (result != null && !result.partial) {
+      _fastRule[key] = result.ruleId;
+      return result.url;
+    }
+    _PlayResult? partial = result?.partial == true ? result : null;
     // 榜单歌 / 元数据歌：按歌名+歌手重新聚合搜一次，命中再解析。
     final match = await _runtime.findBestMatch(song.title, song.artist);
     if (match != null) {
-      for (final candidate in _candidatesOf(match)) {
-        final result = await _play(candidate);
-        if (result == null) continue;
-        if (!result.partial) return result.url;
+      result = await _racePlay(_candidatesOf(match));
+      if (result != null) {
+        if (!result.partial) {
+          _fastRule[key] = result.ruleId;
+          return result.url;
+        }
         partial ??= result;
       }
     }
     // 实在只有 30 秒试听，也好过什么都没有 —— 交给上层提示「这是试听」。
     return partial?.url;
+  }
+
+  /// 并发体检多个候选源：谁先给出「完整可播放」的直链就用谁，
+  /// 先出的直接返回，不等慢源，用户点下去就能听到声音。
+  Future<_PlayResult?> _racePlay(List<_LumeCandidate> candidates) {
+    if (candidates.isEmpty) return Future.value(null);
+    // 同一次只并发体检前 5 个候选，避免一首歌把全站源都打一遍；
+    // 这一批全挂再换下一批，保证排在后面的源也有机会。
+    final probe = candidates.length > 5 ? candidates.sublist(0, 5) : candidates;
+    final rest =
+        candidates.length > 5 ? candidates.sublist(5) : const <_LumeCandidate>[];
+    final completer = Completer<_PlayResult?>();
+    var pending = probe.length;
+    _PlayResult? partial;
+    for (final candidate in probe) {
+      _play(candidate).then((result) {
+        if (result == null) return;
+        if (!result.partial) {
+          if (!completer.isCompleted) completer.complete(result);
+          return;
+        }
+        partial ??= result;
+      }).whenComplete(() {
+        pending--;
+        if (pending == 0 && !completer.isCompleted) {
+          completer.complete(partial);
+        }
+      });
+    }
+    return completer.future.then((result) async {
+      if (result != null || rest.isEmpty) return result;
+      return _racePlay(rest);
+    });
   }
 
   Future<_PlayResult?> _play(_LumeCandidate candidate) async {
@@ -428,11 +475,11 @@ class LumeAggregator {
         },
       );
       if (audit.verdict == LumeStreamVerdict.snippet) {
-        return _PlayResult(url, partial: true);
+        return _PlayResult(url, partial: true, ruleId: rule.id);
       }
       if (!audit.isPlayable) return null;
       await _recordLatency(rule.id, watch.elapsedMilliseconds);
-      return _PlayResult(url, partial: false);
+      return _PlayResult(url, partial: false, ruleId: rule.id);
     } catch (_) {}
     return null;
   }
@@ -603,8 +650,9 @@ class _LumeCandidate {
 
 /// 一次播放解析的结果。[partial] 为 true 表示体检判定「只有试听片段」。
 class _PlayResult {
-  const _PlayResult(this.url, {required this.partial});
+  const _PlayResult(this.url, {required this.partial, required this.ruleId});
 
   final String url;
   final bool partial;
+  final String ruleId;
 }
