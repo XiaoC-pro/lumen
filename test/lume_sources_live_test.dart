@@ -5,7 +5,7 @@ import 'package:mintmusic/features/lume_sources/data/lume_source_engine.dart';
 import 'package:mintmusic/features/lume_sources/domain/lume_source_rule.dart';
 
 /// 内置两条「真·免费公开 API」规则的联网验收：
-/// 规则文件在 `assets/lume_sources/`，镜像版在 `docs/lume-sources/rules/`。
+/// 规则文件在 `assets/lume_sources/`，镜像版在 `docs/lume-sources/`。
 /// 跑法：flutter test test/lume_sources_live_test.dart
 void main() {
   LumeSourceRule load(String name) {
@@ -29,7 +29,7 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('iTunes 试听：搜索出 30 秒试听直链', () async {
-    final rule = load('itunes-preview.json');
+    final rule = load('itunes-cn.json');
     final engine = LumeSourceEngine();
     final tracks = await engine.search(rule, 'jay chou', limit: 5);
     expect(tracks, isNotEmpty);
@@ -43,14 +43,14 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('规则目录索引格式合法且条目可解析', () {
-    final index = File('docs/lume-sources/lume-sources.json');
+    final index = File('../docs/lume-sources/lume-sources.json');
     if (!index.existsSync()) {
       // ignore: avoid_print
       print('跳过：没有 docs/lume-sources/lume-sources.json');
       return;
     }
     final rule = LumeSourceRule.tryParse(
-      File('docs/lume-sources/rules/radio-browser.json').readAsStringSync(),
+      File('../docs/lume-sources/radio-browser.json').readAsStringSync(),
     );
     expect(rule, isNotNull);
     expect(rule!.id, 'radio-browser');
