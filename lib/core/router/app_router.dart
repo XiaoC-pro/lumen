@@ -9,14 +9,17 @@ import '../../features/library/presentation/local_playlist_detail_page.dart';
 import '../../features/library/presentation/recently_played_page.dart';
 import '../../features/discover/presentation/recognize_page.dart';
 import '../../features/local/presentation/tag_editor_page.dart';
-import '../../features/settings/presentation/plugin_management_page.dart';
+import '../../features/lume_sources/presentation/lume_home_page.dart';
+import '../../features/lume_sources/presentation/lume_sources_page.dart';
+import '../../features/lume_sources/presentation/lume_search_page.dart';
+import '../../features/lume_sources/presentation/lume_artist_page.dart';
+import '../../features/lume_sources/presentation/lume_chart_page.dart';
 import '../../features/local/presentation/local_page.dart';
 import '../../features/download/presentation/download_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/player/presentation/full_player_page.dart';
 import '../../features/player/presentation/lyric_page.dart';
 import '../../features/together/presentation/together_page.dart';
-import '../../features/lume_sources/presentation/lume_sources_page.dart';
 import '../constants/app_routes.dart';
 
 final appRouter = GoRouter(
@@ -31,7 +34,7 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: AppRoutes.discover,
-              builder: (context, state) => const DiscoverPage(),
+              builder: (context, state) => const LumeHomePage(),
             ),
           ],
         ),
@@ -262,9 +265,17 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.pluginManagement,
+      redirect: (context, state) => AppRoutes.settings,
+    ),
+    GoRoute(
+      path: AppRoutes.lumeSources,
+      builder: (context, state) => const LumeSourcesPage(),
+    ),
+    GoRoute(
+      path: AppRoutes.lumeSearch,
       pageBuilder: (context, state) => CustomTransitionPage(
         key: state.pageKey,
-        child: const PluginManagementPage(),
+        child: const LumeSearchPage(),
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -282,10 +293,37 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(
-      path: AppRoutes.lumeSources,
+      path: '${AppRoutes.lumeArtist}/:name',
       pageBuilder: (context, state) => CustomTransitionPage(
         key: state.pageKey,
-        child: const LumeSourcesPage(),
+        child: LumeArtistPage(
+          artist: Uri.decodeComponent(state.pathParameters['name'] ?? ''),
+        ),
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return SlideTransition(
+            position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
+                .animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
+            child: child,
+          );
+        },
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.lumeChart,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        child: LumeChartPage(
+          ruleId: state.uri.queryParameters['rule'] ?? '',
+          chartId: state.uri.queryParameters['chart'] ?? '',
+          title: state.uri.queryParameters['title'] ?? '榜单',
+        ),
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {

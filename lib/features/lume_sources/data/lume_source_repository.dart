@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../player/domain/models/song.dart';
+import '../application/lume_aggregator.dart';
 import '../domain/lume_source_rule.dart';
 import 'lume_source_engine.dart';
 
@@ -136,6 +137,9 @@ class LumeRuleRuntime {
   final LumeSourceStore store;
   final LumeSourceEngine engine;
 
+  /// 多源聚合：去重、选源、自动换源、榜单。
+  late final LumeAggregator aggregator = LumeAggregator(this);
+
   static LumeRuleRuntime? get instanceOrNull => _instance;
 
   static Future<LumeRuleRuntime> ensure() {
@@ -160,30 +164,9 @@ class LumeRuleRuntime {
     return engine.searchSongs(rule, keyword, page: page, limit: limit);
   }
 
-  /// 供 `MusicSourceManager.getMusicUrlResultCandidates` 调用。
+  /// 供 `MusicSourceManager` / `MusicSearchService` 调用。
   Future<String?> resolvePlayUrl(Song song) async {
-    final ruleId = song.lx?['lumeRuleId']?.toString();
-    if (ruleId == null) return null;
-    final rule = store.byId(ruleId);
-    if (rule == null) return null;
-    final vars = <String, String>{};
-    final rawVars = song.lx?['lumeVars'];
-    if (rawVars is Map) {
-      rawVars.forEach((key, value) {
-        if (value != null) vars[key.toString()] = value.toString();
-      });
-    }
-    final track = LumeTrack(
-      id: song.lx?['lumeTrackId']?.toString() ?? song.id,
-      title: song.title,
-      artist: song.artist,
-      album: song.album,
-      cover: song.coverUrl ?? '',
-      durationSeconds: song.duration,
-      detailUrl: song.lx?['lumeDetail']?.toString() ?? '',
-      vars: vars,
-    );
-    return engine.resolvePlayUrl(rule, track);
+    return aggregator.resolve(song);
   }
 
   /// 一起听解析房间曲目用：所有启用的规则并发搜一遍，取最像的那条。

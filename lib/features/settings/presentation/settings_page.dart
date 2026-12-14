@@ -23,7 +23,6 @@ import '../application/update_providers.dart';
 import '../data/settings_service.dart';
 import '../data/update_service.dart';
 import 'update_dialog.dart';
-import 'plugin_management_page.dart';
 import '../../player/application/desktop_lyric_controller.dart';
 import '../../player/application/desktop_lyric_sync.dart';
 import '../../player/domain/models/desktop_lyric_settings.dart';
@@ -94,7 +93,6 @@ Future<void> _doPersist(
 enum SettingsCategory {
   appearance,
   playback,
-  plugins,
   musicSource,
   storage,
   about,
@@ -120,7 +118,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   static const _categoryConfig = {
     SettingsCategory.appearance: (icon: Icons.palette, label: '外观设置'),
     SettingsCategory.playback: (icon: Icons.play_circle, label: '播放设置'),
-    SettingsCategory.plugins: (icon: Icons.extension, label: '插件管理'),
     SettingsCategory.musicSource: (icon: Icons.music_note, label: '音乐源'),
     SettingsCategory.storage: (icon: Icons.storage, label: '存储管理'),
     SettingsCategory.about: (icon: Icons.info, label: '关于'),
@@ -292,9 +289,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // (and their heavy providers like plugins, directory scanning, etc.) on
     // first render, which causes a noticeable delay when navigating here.
     final child = _buildContentForCategory(_activeCategory);
-    // 插件管理页自带可滚动列表与 TabBarView，需要固定高度，不能塞进
-    // SingleChildScrollView（否则 TabBarView 会拿到无界高度而报错）。
-    if (_activeCategory == SettingsCategory.plugins) return child;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         ResponsiveLayout.horizontalPadding(context),
@@ -312,9 +306,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         return const _AppearanceContent();
       case SettingsCategory.playback:
         return const _PlaybackContent();
-      case SettingsCategory.plugins:
-        // 直接嵌入插件管理页（插件管理 / 能力分配 双标签），不再经过中间卡片。
-        return const PluginManagementPage(embedded: true);
       case SettingsCategory.musicSource:
         return const _MusicSourceContent();
       case SettingsCategory.storage:

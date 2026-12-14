@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,9 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/lume_source_catalog.dart';
 import '../data/lume_source_repository.dart';
 import '../domain/lume_source_rule.dart';
+import '../../player/domain/models/song.dart';
 import '../../plugin/domain/plugin_types.dart';
+import 'lume_aggregator.dart';
 
 const String _mirrorPrefsKey = 'lume.sources.mirror.v1';
+const String _autoSyncKey = 'lume.sources.autosync.v1';
 
 /// 规则源列表 + 安装/删除/开关。
 class LumeSourcesNotifier extends StateNotifier<AsyncValue<List<LumeSourceRule>>> {
@@ -26,8 +30,43 @@ class LumeSourcesNotifier extends StateNotifier<AsyncValue<List<LumeSourceRule>>
       mirror = prefs.getString(_mirrorPrefsKey) ?? '';
       final runtime = await LumeRuleRuntime.ensure();
       state = AsyncValue.data(runtime.store.rules);
+      unawaited(_autoUpdate(prefs));
     } catch (error, stack) {
       state = AsyncValue.error(error, stack);
+    }
+  }
+
+  /// 源自动更新：每 6 小时静默拉一次默认镜像（或用户填的镜像），失败不打扰。
+  Future<void> _autoUpdate(SharedPreferences prefs) async {
+    try {
+      final last = prefs.getInt(_autoSyncKey) ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - last < const Duration(hours: 6).inMilliseconds) return;
+      final index = await _catalog.fetchIndex(preferredMirror: mirror);
+      final rules = await _catalog.fetchRules(index.entries);
+      if (rules.isEmpty) return;
+      final runtime = await LumeRuleRuntime.ensure();
+      final existing = <String, LumeSourceRule>{
+        for (final rule in runtime.store.rules) rule.id: rule,
+      };
+      var changed = false;
+      for (final rule in rules) {
+        final old = existing[rule.id];
+        if (old == null) {
+          existing[rule.id] = rule;
+          changed = true;
+        } else if (rule.version > old.version) {
+          existing[rule.id] = rule.copyWith(enabled: old.enabled);
+          changed = true;
+        }
+      }
+      if (changed) {
+        await runtime.store.replaceAll(existing.values.toList(growable: false));
+        state = AsyncValue.data(runtime.store.rules);
+      }
+      await prefs.setInt(_autoSyncKey, now);
+    } catch (_) {
+      // 静默失败：离线或镜像不可达时保持当前规则。
     }
   }
 
@@ -128,4 +167,35 @@ final lumeSourceInfosProvider = Provider<List<SourceInfo>>((ref) {
     for (final rule in rules)
       if (rule.enabled) SourceInfo(id: rule.sourceId, name: rule.name),
   ];
+});
+
+/// 聚合器：搜索去重、自动换源、榜单。
+final lumeAggregatorProvider = FutureProvider<LumeAggregator>((ref) async {
+  final runtime = await LumeRuleRuntime.ensure();
+  return runtime.aggregator;
+});
+
+/// 首页推荐货架。
+final lumeChartsProvider = FutureProvider<List<LumeChartShelf>>((ref) async {
+  // 规则增删/启停后会重建货架。
+  ref.watch(lumeSourcesProvider);
+  final aggregator = await ref.watch(lumeAggregatorProvider.future);
+  return aggregator.charts();
+});
+
+/// 歌手页曲目。
+final lumeArtistSongsProvider =
+    FutureProvider.family<List<Song>, String>((ref, artist) async {
+  final aggregator = await ref.watch(lumeAggregatorProvider.future);
+  return aggregator.artistSongs(artist);
+});
+
+/// 单条榜单货架详情。
+final lumeChartShelfProvider = FutureProvider.autoDispose
+    .family<LumeChartShelf?, ({String ruleId, String chartId})>((
+  ref,
+  key,
+) async {
+  final aggregator = await ref.watch(lumeAggregatorProvider.future);
+  return aggregator.chart(key.ruleId, key.chartId);
 });

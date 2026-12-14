@@ -74,9 +74,9 @@ class LumeSourceCatalog {
   /// `docs/lume-sources/` 里的索引和规则推上去，然后把这里改成你的地址；
   /// 也可以在 App 里填自定义镜像，不用改代码。
   static const List<String> defaultMirrors = <String>[
-    'https://cdn.jsdelivr.net/gh/LumeApp/lume-sources@main/lume-sources.json',
-    'https://raw.githubusercontent.com/LumeApp/lume-sources/main/lume-sources.json',
-    'https://gitee.com/LumeApp/lume-sources/raw/main/lume-sources.json',
+    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lume@main/docs/lume-sources/lume-sources.json',
+    'https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
+    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
   ];
 
   Future<String> _get(String url) async {

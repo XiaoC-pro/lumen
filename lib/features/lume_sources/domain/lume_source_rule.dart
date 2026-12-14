@@ -28,6 +28,8 @@ class LumeSourceRule {
     this.vars = const {},
     this.coverTemplate = '',
     this.enabled = true,
+    this.charts = const [],
+    this.artistSearch = '',
   });
 
   /// 所有 Lume 规则源的 sourceId 都以这个前缀开头，避免和 LX/Ceru 插件撞车。
@@ -49,6 +51,13 @@ class LumeSourceRule {
   final bool enabled;
   final RuleSearch search;
   final RulePlay play;
+
+  /// 榜单 / 推荐货架：首页「推荐」直接从这些地址拉列表（iTunes 榜单这类
+  /// 公开接口最典型）。空表示这个源不提供推荐。
+  final List<RuleChart> charts;
+
+  /// 歌手搜索地址模板（可选）。留空则用 [search] 的地址，把歌手名当关键词。
+  final String artistSearch;
 
   String get sourceId => '$idPrefix$id';
 
@@ -86,6 +95,12 @@ class LumeSourceRule {
       vars: _stringMap(json['vars']),
       coverTemplate: json['cover']?.toString() ?? '',
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      artistSearch: json['artist']?.toString() ?? '',
+      charts: [
+        if (json['charts'] is List)
+          for (final item in json['charts'] as List)
+            if (item is Map) RuleChart.fromJson(Map<String, dynamic>.from(item)),
+      ],
       search: RuleSearch.fromJson(Map<String, dynamic>.from(search)),
       play: RulePlay.fromJson(Map<String, dynamic>.from(play)),
     );
@@ -101,6 +116,9 @@ class LumeSourceRule {
         if (headers.isNotEmpty) 'headers': headers,
         if (vars.isNotEmpty) 'vars': vars,
         if (coverTemplate.isNotEmpty) 'cover': coverTemplate,
+        if (artistSearch.isNotEmpty) 'artist': artistSearch,
+        if (charts.isNotEmpty)
+          'charts': charts.map((chart) => chart.toJson()).toList(growable: false),
         'enabled': enabled,
         'search': search.toJson(),
         'play': play.toJson(),
@@ -117,6 +135,8 @@ class LumeSourceRule {
         vars: vars,
         coverTemplate: coverTemplate,
         enabled: enabled ?? this.enabled,
+        charts: charts,
+        artistSearch: artistSearch,
         search: search,
         play: play,
       );
@@ -125,6 +145,55 @@ class LumeSourceRule {
     if (raw is! Map) return const {};
     return raw.map((key, value) => MapEntry(key.toString(), value.toString()));
   }
+}
+
+/// 一条榜单货架（首页「推荐」用）。字段映射写法和 [RuleSearch.fields] 一样。
+class RuleChart {
+  const RuleChart({
+    required this.id,
+    required this.title,
+    required this.url,
+    this.items = '',
+    this.fields = const {},
+    this.cover = '',
+  });
+
+  /// 货架 id，页面之间靠它区分（同一规则里唯一）。
+  final String id;
+
+  /// 货架标题，比如「热歌榜」。
+  final String title;
+
+  /// 拉列表的地址，支持 `{limit}` 之类占位。
+  final String url;
+
+  /// 列表在 JSON 里的路径，留空表示响应本身就是数组。
+  final String items;
+
+  final Map<String, String> fields;
+
+  /// 货架封面（可选），留空则用第一首歌的封面。
+  final String cover;
+
+  factory RuleChart.fromJson(Map<String, dynamic> json) => RuleChart(
+        id: json['id']?.toString() ??
+            json['title']?.toString() ??
+            'chart',
+        title: json['title']?.toString() ?? '榜单',
+        url: json['url']?.toString() ?? '',
+        items: json['items']?.toString() ?? '',
+        fields: LumeSourceRule._stringMap(json['fields']),
+        cover: json['cover']?.toString() ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'url': url,
+        if (items.isNotEmpty) 'items': items,
+        if (fields.isNotEmpty) 'fields': fields,
+        if (cover.isNotEmpty) 'cover': cover,
+      };
 }
 
 enum RuleKind {

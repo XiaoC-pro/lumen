@@ -8,7 +8,7 @@ on:
 
 env:
   FLUTTER_VERSION: '3.50.3'
-  APP_VERSION_NAME: 'a1'
+  APP_VERSION_NAME: 'a2'
 
 jobs:
   android:
@@ -59,7 +59,12 @@ jobs:
       - name: 预热 Gradle wrapper（重试，防网络抖动）
         working-directory: android
         run: |
-          sh ./gradlew --version || true
+          for i in 1 2 3; do
+            if sh ./gradlew --version; then break; fi
+            echo "第 $i 次预热失败，清掉半截 dist 重试…"
+            rm -rf ~/.gradle/wrapper/dists/gradle-9.5.0-bin
+            sleep 10
+          done
 
       - name: 构建 release APK
         env:

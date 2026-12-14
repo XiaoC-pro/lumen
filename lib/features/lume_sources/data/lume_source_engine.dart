@@ -87,6 +87,65 @@ class LumeSourceEngine {
     return _searchJson(rule, response, vars, limit);
   }
 
+  /// 拉一条榜单货架（首页推荐用）。字段映射先看货架自己的 `fields`，
+  /// 没有再退回规则 `search.fields`，这样同一个源可以复用一套字段。
+  Future<List<LumeTrack>> fetchChart(
+    LumeSourceRule rule,
+    RuleChart chart, {
+    int limit = 20,
+  }) async {
+    if (chart.url.isEmpty) return const [];
+    final vars = <String, String>{
+      ...rule.vars,
+      'limit': '$limit',
+      'page': '1',
+    };
+    final url = _expand(chart.url, vars);
+    final response = await _request(
+      url,
+      method: 'GET',
+      body: '',
+      headers: rule.headers,
+    );
+    if (response.trim().isEmpty) return const [];
+    final dynamic decoded;
+    try {
+      decoded = jsonDecode(response);
+    } catch (_) {
+      return const [];
+    }
+    final container =
+        chart.items.isEmpty ? decoded : _readPath(decoded, chart.items);
+    if (container is! List) return const [];
+    final fields = <String, String>{...rule.search.fields, ...chart.fields};
+    final tracks = <LumeTrack>[];
+    for (final item in container.take(limit)) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final title = _field(map, fields['title'] ?? 'name');
+      if (title.isEmpty) continue;
+      final id = _field(map, fields['id'] ?? 'id');
+      final cover = _field(map, fields['cover'] ?? 'cover');
+      tracks.add(
+        LumeTrack(
+          id: id.isNotEmpty ? id : title,
+          title: title,
+          artist: _field(map, fields['artist'] ?? 'artist'),
+          album: _field(map, fields['album'] ?? 'album'),
+          cover: _coverUrl(rule, cover, id),
+          durationSeconds: _parseDuration(_field(map, fields['duration'] ?? '')),
+          vars: {
+            'id': id,
+            if (cover.isNotEmpty) 'cover': cover,
+            if (_field(map, fields['urlId'] ?? '').isNotEmpty)
+              'urlId': _field(map, fields['urlId']!),
+          },
+        ),
+      );
+    }
+    return tracks;
+  }
+
   List<LumeTrack> _searchJson(
     LumeSourceRule rule,
     String raw,
@@ -372,9 +431,13 @@ class LumeSourceEngine {
     if (rule.coverTemplate.isEmpty || cover.isEmpty && id.isEmpty) {
       return cover;
     }
-    return rule.coverTemplate
+    var result = rule.coverTemplate
         .replaceAll('{cover}', cover)
         .replaceAll('{id}', id);
+    for (final entry in rule.vars.entries) {
+      result = result.replaceAll('{${entry.key}}', entry.value);
+    }
+    return result;
   }
 
   int _parseDuration(String raw) {

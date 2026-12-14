@@ -15,6 +15,9 @@ abstract class AppRoutes {
   static const String tagEditor = '/tag-editor';
   static const String pluginManagement = '/plugin-management';
   static const String lumeSources = '/lume-sources';
+  static const String lumeSearch = '/lume-search';
+  static const String lumeArtist = '/lume-artist';
+  static const String lumeChart = '/lume-chart';
   static const String together = '/together';
   static const String fullPlayer = '/player/full';
   static const String lyric = '/player/lyric';
