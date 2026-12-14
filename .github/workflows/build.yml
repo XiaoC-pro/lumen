@@ -51,6 +51,20 @@ jobs:
             -storepass lume2024 -keypass lume2024 \
             -dname "CN=Lume CI, OU=Lume, O=Lume, L=CI, ST=CI, C=CN" > /dev/null
 
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: 预热 Gradle wrapper（重试，防网络抖动）
+        working-directory: android
+        run: |
+          for i in 1 2 3; do ./gradlew --version && break || sleep 10; done
+
       - name: 构建 release APK
         env:
           LUME_KEYSTORE: ${{ runner.temp }}/ks/ci.jks
@@ -58,8 +72,11 @@ jobs:
           LUME_KEY_ALIAS: lume
           LUME_KEY_PASSWORD: lume2024
         run: |
-          flutter build apk --release \
-            --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}"
+          for i in 1 2 3; do
+            flutter build apk --release \
+              --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}" && break
+            echo "第 $i 次失败，重试…"; sleep 15
+          done
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/Lume-${APP_VERSION_NAME}-Android.apk"
           ls -la dist
