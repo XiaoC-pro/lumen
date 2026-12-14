@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/player/domain/models/song.dart';
 import '../data/lume_artist_alias.dart';
+import '../data/lume_artist_catalog.dart';
 import '../data/lume_source_engine.dart';
 import '../data/lume_source_repository.dart';
 import '../data/lume_stream_auditor.dart';
@@ -64,6 +65,10 @@ class LumeAggregator {
   final Map<String, String> _fastRule = <String, String>{};
   Future<void>? _latencyLoading;
   SharedPreferences? _prefs;
+  LumeArtistCatalog? _coverCatalog;
+
+  LumeArtistCatalog get _catalog =>
+      _coverCatalog ??= LumeArtistCatalog();
 
   int latencyOf(String ruleId) => _latency[ruleId] ?? 600;
 
@@ -270,6 +275,70 @@ class LumeAggregator {
       for (final entry in sorted.take(max))
         LumeArtistHit(name: entry.key, cover: mergedCovers[entry.key]),
     ];
+  }
+
+  /// 给搜索结果补齐封面：搜索接口里不少源（酷狗/酷我）不带封面，
+  /// QQ 智能联想也没有 albummid，这里按「歌名 + 歌手」查网易云曲库元数据补上，
+  /// 只用于列表展示；拿不到就保持空，交给 UI 显示占位图。
+  Future<List<Song>> fillCovers(List<Song> songs, {int max = 30}) async {
+    if (songs.isEmpty) return songs;
+    final targets = <int>[];
+    for (var i = 0; i < songs.length && targets.length < max; i++) {
+      if (!isUsableCoverUrl(songs[i].coverUrl)) targets.add(i);
+    }
+    final out = List<Song>.from(songs);
+    if (targets.isEmpty) return out;
+    var cursor = 0;
+    Future<void> worker() async {
+      while (true) {
+        final slot = cursor++;
+        if (slot >= targets.length) return;
+        final index = targets[slot];
+        final song = songs[index];
+        String? cover;
+        try {
+          cover = await _catalog
+              .coverFor(song.title, artist: song.artist)
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {
+          cover = null;
+        }
+        if (isUsableCoverUrl(cover)) {
+          out[index] = song.copyWith(coverUrl: cover);
+        } else if ((song.coverUrl ?? '').isNotEmpty) {
+          // 清掉坏链（例如旧的 QQ 规则拼出的空 albummid 地址）。
+          out[index] = song.copyWith(coverUrl: '');
+        }
+      }
+    }
+
+    await Future.wait(List.generate(4, (_) => worker()));
+    return out;
+  }
+
+  /// 搜索页的歌手入口补真实头像（网易云歌手资料），失败保留原封面/占位。
+  Future<List<LumeArtistHit>> fillArtistCovers(List<LumeArtistHit> hits) async {
+    if (hits.isEmpty) return hits;
+    return Future.wait(hits.map((hit) async {
+      try {
+        final profile = await _catalog
+            .profile(hit.name)
+            .timeout(const Duration(seconds: 4));
+        final cover = profile?.cover ?? '';
+        if (isUsableCoverUrl(cover)) {
+          return LumeArtistHit(name: hit.name, cover: cover);
+        }
+      } catch (_) {}
+      return hit;
+    }));
+  }
+
+  static bool isUsableCoverUrl(String? url) {
+    if (url == null) return false;
+    final value = url.trim();
+    if (value.isEmpty || !value.startsWith('http')) return false;
+    if (RegExp(r'T002R\d+x\d+M000\.jpg$').hasMatch(value)) return false;
+    return true;
   }
 
   static String _normalizeTitle(String value) =>
@@ -664,7 +733,7 @@ class _SongGroup {
   Song toSong() {
     // 代表：优先带封面的那条（候选顺序即规则启用顺序，稳定）。
     final primary = candidates.firstWhere(
-      (song) => (song.coverUrl ?? '').isNotEmpty,
+      (song) => LumeAggregator.isUsableCoverUrl(song.coverUrl),
       orElse: () => candidates.first,
     );
     final alts = <Map<String, dynamic>>[];
@@ -685,7 +754,10 @@ class _SongGroup {
       if (alts.isNotEmpty) 'lumeAlt': alts,
       'lumeSources': candidates.length,
     };
-    return primary.copyWith(lx: lx);
+    final chosen = LumeAggregator.isUsableCoverUrl(primary.coverUrl)
+        ? primary
+        : primary.copyWith(coverUrl: '');
+    return chosen.copyWith(lx: lx);
   }
 }
 

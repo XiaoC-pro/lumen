@@ -20,6 +20,7 @@ import '../../../core/utils/responsive_layout.dart';
 import '../application/settings_providers.dart';
 import '../application/plugin_providers.dart';
 import '../application/update_providers.dart';
+import '../../download/data/download_directory.dart';
 import '../data/settings_service.dart';
 import '../data/update_service.dart';
 import 'update_dialog.dart';
@@ -1763,8 +1764,15 @@ class _PlaybackContent extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.primary,
                   side: BorderSide(color: colors.primary),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
-                child: Text(context.tr('保存预设')),
+                child: Text(
+                  context.tr('保存预设'),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -1774,8 +1782,15 @@ class _PlaybackContent extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
-                child: Text(context.tr('导出配置')),
+                child: Text(
+                  context.tr('导出配置'),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -1785,8 +1800,15 @@ class _PlaybackContent extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
-                child: Text(context.tr('导入配置')),
+                child: Text(
+                  context.tr('导入配置'),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
             ),
           ],
@@ -1802,8 +1824,15 @@ class _PlaybackContent extends ConsumerWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: colors.primary,
                     side: BorderSide(color: colors.primary),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
-                  child: Text(context.tr('保存到当前预设')),
+                  child: Text(
+                    context.tr('保存到当前预设'),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1814,8 +1843,15 @@ class _PlaybackContent extends ConsumerWidget {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.red,
                     side: const BorderSide(color: Colors.red),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
-                  child: Text(context.tr('删除预设')),
+                  child: Text(
+                    context.tr('删除预设'),
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
                 ),
               ),
             ],
@@ -3523,7 +3559,7 @@ class _StorageContent extends ConsumerWidget {
               Navigator.pop(ctx);
               final container = ProviderScope.containerOf(context);
               final svc = await container.read(settingsServiceProvider.future);
-              final defaultDownload = '/storage/emulated/0/Music/MintMusic';
+              final defaultDownload = await defaultDownloadDir();
               final tempDir = await getTemporaryDirectory();
               container.read(downloadDirProvider.notifier).state =
                   defaultDownload;

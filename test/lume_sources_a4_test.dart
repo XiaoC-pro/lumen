@@ -109,11 +109,12 @@ void main() {
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
-      if (path.contains('/api/artist/top/song')) {
+      if (path.contains('/api/v1/artist/songs')) {
         final byTime = request.url.queryParameters['order'] == 'time';
         return http.Response(
           jsonEncode({
             'code': 200,
+            'total': 1,
             'songs': [
               {
                 'id': byTime ? 9001 : 8001,

@@ -91,6 +91,27 @@ class _LumeSearchPageState extends ConsumerState<LumeSearchPage> {
         _artists = aggregator.artistsFrom(songs);
         _loading = false;
       });
+      // 搜索结果先出来，封面/歌手头像随后补齐（只用于展示，不阻塞播放）。
+      unawaited(() async {
+        var enriched = songs;
+        try {
+          enriched = await aggregator.fillCovers(songs);
+        } catch (_) {}
+        if (mounted && _query == query && !identical(enriched, songs)) {
+          setState(() {
+            _songs = enriched;
+            _artists = aggregator.artistsFrom(enriched);
+          });
+        }
+        final current = _artists;
+        if (current.isEmpty) return;
+        List<LumeArtistHit> withAvatars = current;
+        try {
+          withAvatars = await aggregator.fillArtistCovers(current);
+        } catch (_) {}
+        if (!mounted || _query != query) return;
+        setState(() => _artists = withAvatars);
+      }());
     } catch (error) {
       if (!mounted) return;
       setState(() {

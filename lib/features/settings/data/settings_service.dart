@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../download/data/download_directory.dart';
 
 class SettingsService {
   final SharedPreferences _prefs;
@@ -75,8 +76,15 @@ class SettingsService {
   // -- download dir --
   Future<String> getDownloadDir() async {
     final persisted = _prefs.getString('download_dir');
-    if (persisted != null && persisted.isNotEmpty) return persisted;
-    return '/storage/emulated/0/Music/MintMusic';
+    if (persisted != null &&
+        persisted.isNotEmpty &&
+        persisted != legacyDownloadDir) {
+      return persisted;
+    }
+    // 旧版本默认目录在 Android 11+ 不可写，升级后自动切到可写目录并落盘。
+    final fallback = await defaultDownloadDir();
+    await _prefs.setString('download_dir', fallback);
+    return fallback;
   }
 
   Future<void> setDownloadDir(String v) => _prefs.setString('download_dir', v);

@@ -5,10 +5,10 @@ import 'dart:ui' show Color;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/platform/media_scanner.dart';
 import '../../../core/platform/permission_helper.dart';
+import 'download_directory.dart';
 import '../domain/models/download_task.dart';
 import '../domain/services/tag_write_service.dart';
 import '../../player/domain/models/song.dart';
@@ -62,7 +62,7 @@ class DownloadRepository {
   final Set<String> _initializingTasks = {};
   final Map<String, bool> _fileLocks = {};
   bool _initialized = false;
-  String _downloadDir = '/storage/emulated/0/Music/MintMusic';
+  String _downloadDir = legacyDownloadDir;
   bool _wifiOnly = true;
   UrlFetcher? _urlFetcher;
   void Function(String dirPath)? onDirectoryChanged;
@@ -104,8 +104,12 @@ class DownloadRepository {
     if (_initialized) return;
     _initialized = true;
 
-    if (downloadDir != null && downloadDir.isNotEmpty) {
+    if (downloadDir != null &&
+        downloadDir.isNotEmpty &&
+        downloadDir != legacyDownloadDir) {
       _downloadDir = downloadDir;
+    } else {
+      _downloadDir = await defaultDownloadDir();
     }
     onDirectoryChanged?.call(_downloadDir);
     if (wifiOnly != null) _wifiOnly = wifiOnly;
@@ -154,7 +158,9 @@ class DownloadRepository {
     bool? wifiOnly,
     int? maxConcurrent,
   }) {
-    if (downloadDir != null) {
+    if (downloadDir != null &&
+        downloadDir.isNotEmpty &&
+        downloadDir != legacyDownloadDir) {
       _downloadDir = downloadDir;
       onDirectoryChanged?.call(_downloadDir);
     }
@@ -206,12 +212,26 @@ class DownloadRepository {
     }
 
     // 构建文件路径
-    final filePath = await DownloadTask.buildFilePath(
-      downloadDir: _downloadDir,
-      title: song.title,
-      artist: song.artist,
-      quality: quality,
-    );
+    String filePath;
+    try {
+      filePath = await DownloadTask.buildFilePath(
+        downloadDir: _downloadDir,
+        title: song.title,
+        artist: song.artist,
+        quality: quality,
+      );
+    } on PathAccessException catch (error) {
+      // 旧版本默认目录或用户选的不可写目录：退回应用专属目录再试一次。
+      debugPrint('[DownloadRepository] 下载目录不可写(${error.path})，切换默认目录');
+      _downloadDir = await defaultDownloadDir();
+      onDirectoryChanged?.call(_downloadDir);
+      filePath = await DownloadTask.buildFilePath(
+        downloadDir: _downloadDir,
+        title: song.title,
+        artist: song.artist,
+        quality: quality,
+      );
+    }
 
     // 重复检测（照搬 CeruMusic 逻辑）
     for (final existing in _tasks) {

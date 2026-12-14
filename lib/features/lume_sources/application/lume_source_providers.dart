@@ -303,8 +303,10 @@ final lumeArtistSongsProvider = FutureProvider.family<List<Song>,
     }
   }
   final aggregator = await ref.watch(lumeAggregatorProvider.future);
-  final fallback = await aggregator.artistSongs(
-    LumeArtistAliases.canonical(key.artist),
+  final fallback = await aggregator.fillCovers(
+    await aggregator.artistSongs(
+      LumeArtistAliases.canonical(key.artist),
+    ),
   );
   if (!key.byTime) return fallback;
   final list = [...fallback]

@@ -9,7 +9,6 @@
   "headers": {
     "Referer": "https://y.qq.com/"
   },
-  "cover": "https://y.qq.com/music/photo_new/T002R300x300M000{cover}.jpg",
   "search": {
     "url": "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key={keyword}&format=json&utf8=1",
     "items": "data.song.itemlist",

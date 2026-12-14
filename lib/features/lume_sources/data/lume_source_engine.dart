@@ -415,14 +415,14 @@ class LumeSourceEngine {
     if (value == null) return '';
     // 很多接口把 artist 给成数组（`["周杰伦","李玖哲"]`），拼起来更符合直觉。
     if (value is List) {
-      return _unescapeEntities(
+      return _cleanText(
         value
             .where((item) => item != null && item.toString().trim().isNotEmpty)
             .map((item) => item.toString().trim())
             .join(' / '),
       );
     }
-    return _unescapeEntities(value.toString());
+    return _cleanText(value.toString());
   }
 
   /// 极简 JSON 路径：`data.list`、`items[0].url`、`url`。
@@ -474,9 +474,11 @@ class LumeSourceEngine {
   }
 
   String _coverUrl(LumeSourceRule rule, String cover, String id) {
-    if (rule.coverTemplate.isEmpty || cover.isEmpty && id.isEmpty) {
-      return cover;
-    }
+    if (rule.coverTemplate.isEmpty) return cover;
+    // 模板里引用了字段但接口没给（例如 QQ 智能联想没有 albummid），
+    // 直接拼会得到 T002R300x300M000.jpg 这种坏封面，宁可留空让上层补。
+    if (rule.coverTemplate.contains('{cover}') && cover.isEmpty) return '';
+    if (rule.coverTemplate.contains('{id}') && id.isEmpty) return '';
     var result = rule.coverTemplate
         .replaceAll('{cover}', cover)
         .replaceAll('{id}', id);
@@ -536,6 +538,23 @@ class LumeSourceEngine {
         .replaceAll('&#39;', "'")
         .replaceAll('&apos;', "'")
         .trim();
+  }
+
+  String _cleanText(String raw) {
+    return _unescapeUnicode(_unescapeEntities(raw));
+  }
+
+  /// 有些接口把 `&` 编码成了字面量 `\u0026`（甚至双重转义），
+  /// jsonDecode 之后仍残留反斜杠序列，这里统一还原成正常字符。
+  String _unescapeUnicode(String raw) {
+    if (!raw.contains(r'\u')) return raw;
+    // 接口可能还多包了一层反斜杠（`\\u0026`），所以吃掉连续的反斜杠。
+    return raw.replaceAllMapped(
+      RegExp(r'\\+u([0-9a-fA-F]{4})'),
+      (match) => String.fromCharCode(
+        int.parse(match.group(1) ?? '0000', radix: 16),
+      ),
+    );
   }
 
   String _absoluteUrl(String base, String maybeRelative) {
