@@ -84,6 +84,7 @@ class TagWriteService {
       }
 
       final String? lrcToEmbed = lyrics ? lyricText : null;
+      final skipNativeEmbed = Platform.isIOS;
 
       // 对齐 CeruMusic: basic info 始终写入（title, artist, album, albumArtist）
       final useBasicInfo = basicInfo;
@@ -102,7 +103,14 @@ class TagWriteService {
           ? (songInfo.artist.isNotEmpty ? songInfo.artist : '未知艺术家')
           : null;
 
-      if (useArtwork) {
+      if (skipNativeEmbed) {
+        // iOS 原生 AVFoundation 重写音频容器（尤其带 USLT 歌词/APIC 封面时）
+        // 会令进程直接崩溃，下载完成后没有 Dart 异常可捕。iOS 上跳过内嵌
+        // 标签，保留同名封面图片与 .lrc 旁车文件，音频文件本身保持完整。
+        debugPrint(
+          '[TagWriteService] iOS: 跳过原生内嵌标签写入（保留封面/LRC 旁车文件）',
+        );
+      } else if (useArtwork) {
         debugPrint(
           '[TagWriteService] 写入标签+封面: title=$titleStr, artist=$artistStr, album=$albumStr, hasLyrics=${lrcToEmbed != null}, artworkSize=${coverBytes?.length}',
         );
@@ -136,8 +144,12 @@ class TagWriteService {
       if (coverPath != null) {
         final coverFile = File(coverPath);
         if (await coverFile.exists()) {
-          await coverFile.delete().catchError((_) {});
-          debugPrint('[TagWriteService] 临时封面文件已删除: $coverPath');
+          if (Platform.isIOS) {
+            debugPrint('[TagWriteService] iOS: 保留封面旁车文件: $coverPath');
+          } else {
+            await coverFile.delete().catchError((_) {});
+            debugPrint('[TagWriteService] 临时封面文件已删除: $coverPath');
+          }
         }
       }
     }
@@ -172,6 +184,12 @@ class TagWriteService {
     final file = File(filePath);
     if (!await file.exists()) {
       throw FileSystemException('音频文件不存在', filePath);
+    }
+    if (Platform.isIOS) {
+      throw PlatformException(
+        code: 'UNSUPPORTED_PLATFORM',
+        message: 'iOS 暂不支持在应用内改写音频内嵌标签',
+      );
     }
 
     Uint8List? artwork;

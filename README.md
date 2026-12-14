@@ -3,10 +3,15 @@
 一个干净、免费、能和朋友「一起听」的音乐播放器。Flutter 一套代码，安卓和 iOS 同源。
 没有广告、没有登录、没有会员墙：能放什么，取决于你挂了哪些**源规则**。
 
-**当前版本：`2.0.2`**
-- 安卓：`Lume-2.0.2-Android.apk`
-- iOS：`Lume-2.0.2-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
-- 版本号统一使用数字语义化版本（`2.0.2`），不再使用 `c1`/`b2` 这类字母命名。
+**当前版本：`2.0.3`**
+- 安卓：`Lume-2.0.3-Android.apk`
+- iOS：`Lume-2.0.3-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+- 版本号统一使用数字语义化版本（`2.0.3`），不再使用 `c1`/`b2` 这类字母命名。
+
+**2.0.3 更新**
+- 修复 iOS 下载音乐后闪退、且打开 App 就继续下载再闪退的循环：iOS 跳过有崩溃风险的 AVFoundation 原生内嵌标签写入（保留同名封面图片和 `.lrc` 旁车文件），下载任务启动时立即把「下载中」状态落盘，崩溃重启后转为暂停，不再自动重下。
+- 修复《罗生门》之后的歌词匹配补充：聚合歌曲缺少时长时，从同一首歌的其他源候选补齐时长/专辑/封面，网易云榜单规则补充 `duration` 字段，歌词候选时长过滤重新生效。
+- 删除临时探针测试，补充元数据补齐单元测试。
 
 **2.0.2 更新**
 - 修复《三人游》（单依纯）歌词与音乐节奏不一致：歌词兜底现在按音频时长筛选同版本候选，酷狗歌词搜索同时带上时长与文件 hash，不再拿剪辑版 / Live 版歌词。
@@ -149,18 +154,18 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
-# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.2-Android.apk
+# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.3-Android.apk
 ```
 
 **iOS 不需要 Mac**：推 tag 就会由 GitHub Actions 的 `macos-latest` 构建未签名 IPA 并发布 Release。
 
 ```bash
-git tag v2.0.2 && git push gh v2.0.2
+git tag v2.0.3 && git push gh v2.0.3
 ```
 
 流水线（[.github/workflows/build.yml](.github/workflows/build.yml)）跑两个 job：
-- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.2-Android.apk`
-- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.2-ios.ipa`
+- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.3-Android.apk`
+- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.3-ios.ipa`
 
 未签名 IPA 通过 AltStore / SideStore（自签 7 天）或 TrollStore（免签）安装；
 有开发者账号的话把证书塞进 CI 即可直接出可安装签名包。

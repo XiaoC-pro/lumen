@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mintmusic/features/lume_sources/application/lume_aggregator.dart';
 import 'package:mintmusic/features/lume_sources/data/lume_source_engine.dart';
 import 'package:mintmusic/features/lume_sources/domain/lume_source_rule.dart';
+import 'package:mintmusic/features/player/domain/models/song.dart';
 
 void main() {
   group('LumeAggregator.versionSignature', () {
@@ -53,6 +54,67 @@ void main() {
       await engine.resolvePlayUrl(rule, track, quality: '320k'),
       'https://example.com/42?br=320',
     );
+  });
+
+  group('LumeAggregator.fillMissingMetadata', () {
+    const primary = Song(
+      id: 'gd:28029112',
+      title: '三人游',
+      artist: '方大同',
+      album: '',
+      duration: 0,
+      coverUrl: 'https://pic.example/cover.jpg',
+    );
+    const alt1 = Song(
+      id: 'kugou:abc',
+      title: '三人游',
+      artist: '方大同',
+      album: '橙月',
+      duration: 0,
+    );
+    const alt2 = Song(
+      id: 'kugou:def',
+      title: '三人游',
+      artist: '方大同',
+      album: '',
+      duration: 237,
+    );
+
+    test('主候选缺时长/专辑时从同组其他源补齐', () {
+      final merged = LumeAggregator.fillMissingMetadata(primary, [
+        primary,
+        alt1,
+        alt2,
+      ]);
+      expect(merged.duration, 237);
+      expect(merged.album, '橙月');
+      expect(merged.coverUrl, 'https://pic.example/cover.jpg');
+    });
+
+    test('主候选已有有效值时不覆盖', () {
+      const full = Song(
+        id: 'x',
+        title: '三人游',
+        artist: '方大同',
+        album: '橙月',
+        duration: 237,
+        coverUrl: 'https://pic.example/good.jpg',
+      );
+      final merged = LumeAggregator.fillMissingMetadata(full, [
+        full,
+        const Song(
+          id: 'y',
+          title: '三人游',
+          artist: '方大同',
+          album: '其它',
+          duration: 300,
+          coverUrl: 'https://pic.example/other.jpg',
+        ),
+      ]);
+      expect(merged.duration, 237);
+      expect(merged.album, '橙月');
+      expect(merged.coverUrl, 'https://pic.example/good.jpg');
+    });
   });
 
   group('LumeAggregator.artistMatchScore', () {

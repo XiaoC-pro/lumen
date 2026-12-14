@@ -149,6 +149,9 @@ class DownloadRepository {
       }
     }
 
+    // 把恢复后的状态（downloading→paused）写回磁盘，避免下次启动再按旧的
+    // downloading 状态处理。
+    await _saveTasks();
     _emitUpdate();
     _processQueue();
   }
@@ -537,6 +540,9 @@ class DownloadRepository {
     _emitUpdate();
 
     try {
+      // 先把“下载中”状态落盘：若原生层崩溃导致进程被杀，下次启动会按
+      // downloading→paused 恢复，不会把同一任务当成 queued 自动重下再崩。
+      await _saveTasks();
       var task = _tasks[index];
       String url = task.url;
       if (url.isEmpty && _urlFetcher != null) {

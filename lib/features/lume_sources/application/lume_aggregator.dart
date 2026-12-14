@@ -347,6 +347,28 @@ class LumeAggregator {
     return true;
   }
 
+  /// 聚合去重后，用同组其他候选补齐主候选缺失的时长/封面/专辑。
+  /// GD Studio 的搜索接口不返回时长，若它被选为代表源，下游的歌词版本
+  /// 过滤就会失效，所以这里从别的源把时长借过来。
+  static Song fillMissingMetadata(Song primary, Iterable<Song> candidates) {
+    final duration = primary.duration > 0
+        ? primary.duration
+        : candidates
+              .map((song) => song.duration)
+              .firstWhere((value) => value > 0, orElse: () => 0);
+    final cover = isUsableCoverUrl(primary.coverUrl)
+        ? primary.coverUrl
+        : candidates
+              .map((song) => song.coverUrl)
+              .firstWhere(isUsableCoverUrl, orElse: () => '');
+    final album = primary.album.isNotEmpty
+        ? primary.album
+        : candidates
+              .map((song) => song.album)
+              .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    return primary.copyWith(duration: duration, coverUrl: cover, album: album);
+  }
+
   /// 歌手名匹配打分：
   ///  3 = 完全一致，或合作曲里有一位共同歌手；
   ///  2 = 别名写法互相包含（如「Wiz_H张子豪」与「张子豪」）；
@@ -881,6 +903,9 @@ class _SongGroup {
       (song) => LumeAggregator.isUsableCoverUrl(song.coverUrl),
       orElse: () => candidates.first,
     );
+    // 补齐主候选缺失的元数据：例如 GD 聚合源不返回时长，若代表源选了它，
+    // 歌词兜底就拿不到时长过滤（会选到 Live/缩短版的词）。从其他候选里借。
+    final chosen = LumeAggregator.fillMissingMetadata(primary, candidates);
     final alts = <Map<String, dynamic>>[];
     for (final song in candidates) {
       if (identical(song, primary)) continue;
@@ -899,9 +924,6 @@ class _SongGroup {
       if (alts.isNotEmpty) 'lumeAlt': alts,
       'lumeSources': candidates.length,
     };
-    final chosen = LumeAggregator.isUsableCoverUrl(primary.coverUrl)
-        ? primary
-        : primary.copyWith(coverUrl: '');
     return chosen.copyWith(lx: lx);
   }
 }
