@@ -8,7 +8,7 @@ on:
 
 env:
   FLUTTER_VERSION: '3.50.3'
-  APP_VERSION_NAME: 'a2'
+  APP_VERSION_NAME: 'a4'
 
 jobs:
   android:

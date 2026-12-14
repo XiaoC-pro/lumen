@@ -186,7 +186,10 @@ class LumeRuleRuntime {
     String artist, {
     int limit = 8,
   }) async {
-    final rules = store.enabledRules;
+    // 只拿能给直链的源来比对；metadataOnly 的元数据源不参与（它的歌还是要走这些源放）。
+    final rules = store.enabledRules
+        .where((rule) => !rule.metadataOnly)
+        .toList(growable: false);
     if (rules.isEmpty) return null;
     final keyword = artist.isEmpty ? title : '$title $artist';
     final futures = rules.map(
