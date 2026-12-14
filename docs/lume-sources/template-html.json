@@ -1,0 +1,32 @@
+{
+  "id": "template-html",
+  "name": "示例：网页抓取模板（默认关闭）",
+  "description": "照着填就能把一个免费听歌网站变成 Lume 音源：items 写列表项选择器，fields 用「选择器@text / 选择器@属性」取值，play 里的 regex 抓直链（或在 play.url 里填站点自己的接口）。填好后把 enabled 改成 true，或直接在 App 里开这个源。",
+  "author": "lume",
+  "version": 1,
+  "kind": "html",
+  "enabled": false,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+  },
+  "search": {
+    "url": "https://example-music-site.com/search?q={keyword}&page={page}",
+    "method": "GET",
+    "items": "div.song-list > div.song-item",
+    "fields": {
+      "id": "a[data-id]@data-id",
+      "title": "a.song-title@text",
+      "artist": "span.song-artist@text",
+      "album": "span.song-album@text",
+      "cover": "img@src",
+      "detail": "a.song-title@href"
+    }
+  },
+  "play": {
+    "kind": "regex",
+    "url": "{detail}",
+    "method": "GET",
+    "regex": "\"(?:playUrl|audio|url)\"\\s*:\\s*\"(https?://[^\"]+\\.(?:mp3|m4a|flac)[^\"]*)\"",
+    "referer": "https://example-music-site.com/"
+  }
+}

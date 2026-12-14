@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../features/player/domain/models/song.dart';
 import '../data/lume_source_engine.dart';
 import '../data/lume_source_repository.dart';
+import '../data/lume_stream_auditor.dart';
 import '../domain/lume_source_rule.dart';
 
 /// 聚合出来的一个「歌手」入口。
@@ -44,9 +45,15 @@ class LumeChartShelf {
 ///  3. 播放解析（[resolve]）先试代表源，失败按延迟顺序换下一个，全挂再
 ///     用「歌名 歌手」重新聚合搜索一次 —— 用户不用知道源是哪家。
 class LumeAggregator {
-  LumeAggregator(this._runtime);
+  LumeAggregator(this._runtime, {LumeStreamAuditor? auditor})
+      : _auditor = auditor ?? LumeStreamAuditor();
 
   final LumeRuleRuntime _runtime;
+
+  /// 直链体检器：挡掉「只有 30 秒试听」和「拿网页冒充音频」的直链。
+  final LumeStreamAuditor _auditor;
+
+  LumeStreamAuditor get auditor => _auditor;
 
   static const String _latencyKey = 'lume.latency.v1';
   static const String _aggSourceId = 'lume:agg';
@@ -114,12 +121,20 @@ class LumeAggregator {
     }
     final result = grouped.values.map((group) => group.toSong()).toList()
       ..sort((a, b) {
+        // 先看规则权重（全曲源 > 试听源），再看历史延迟。
+        final byWeight = _weightOf(b).compareTo(_weightOf(a));
+        if (byWeight != 0) return byWeight;
         final byLatency = latencyOf(_ruleIdOf(a))
             .compareTo(latencyOf(_ruleIdOf(b)));
         if (byLatency != 0) return byLatency;
         return 0;
       });
     return result.take(max).toList(growable: false);
+  }
+
+  int _weightOf(Song song) {
+    final rule = _runtime.store.byId(_ruleIdOf(song));
+    return rule?.weight ?? 0;
   }
 
   Future<List<Song>> _timedSearch(
@@ -281,34 +296,53 @@ class LumeAggregator {
   // ---------------------------------------------------------------------------
 
   Future<String?> resolve(Song song) async {
+    _PlayResult? partial;
     final candidates = _candidatesOf(song);
     for (final candidate in candidates) {
-      final url = await _play(candidate);
-      if (url != null && url.isNotEmpty) return url;
+      final result = await _play(candidate);
+      if (result == null) continue;
+      if (!result.partial) return result.url;
+      partial ??= result;
     }
     // 榜单歌 / 元数据歌：按歌名+歌手重新聚合搜一次，命中再解析。
     final match = await _runtime.findBestMatch(song.title, song.artist);
-    if (match == null) return null;
-    for (final candidate in _candidatesOf(match)) {
-      final url = await _play(candidate);
-      if (url != null && url.isNotEmpty) return url;
+    if (match != null) {
+      for (final candidate in _candidatesOf(match)) {
+        final result = await _play(candidate);
+        if (result == null) continue;
+        if (!result.partial) return result.url;
+        partial ??= result;
+      }
     }
-    return null;
+    // 实在只有 30 秒试听，也好过什么都没有 —— 交给上层提示「这是试听」。
+    return partial?.url;
   }
 
-  Future<String?> _play(_LumeCandidate candidate) async {
+  Future<_PlayResult?> _play(_LumeCandidate candidate) async {
     final rule = _runtime.store.byId(candidate.ruleId);
-    if (rule == null) return null;
+    if (rule == null || rule.metadataOnly) return null;
     final watch = Stopwatch()..start();
     try {
       final url = await _runtime.engine
           .resolvePlayUrl(rule, candidate.toTrack())
           .timeout(const Duration(seconds: 12));
       watch.stop();
-      if (url != null && url.isNotEmpty) {
-        await _recordLatency(rule.id, watch.elapsedMilliseconds);
-        return url;
+      if (url == null || url.isEmpty) return null;
+      // 解析出来只是第一步：vkeys 的 VIP 曲、网易云外链的 404 页都会走到这里，
+      // 体检不过就当这个源没货，继续换下一个。
+      final audit = await _auditor.audit(
+        url,
+        durationSeconds: candidate.duration,
+        headers: {
+          if (rule.headers['Referer'] != null) 'Referer': rule.headers['Referer']!,
+        },
+      );
+      if (audit.verdict == LumeStreamVerdict.snippet) {
+        return _PlayResult(url, partial: true);
       }
+      if (!audit.isPlayable) return null;
+      await _recordLatency(rule.id, watch.elapsedMilliseconds);
+      return _PlayResult(url, partial: false);
     } catch (_) {}
     return null;
   }
@@ -475,4 +509,12 @@ class _LumeCandidate {
         detailUrl: detail,
         vars: vars,
       );
+}
+
+/// 一次播放解析的结果。[partial] 为 true 表示体检判定「只有试听片段」。
+class _PlayResult {
+  const _PlayResult(this.url, {required this.partial});
+
+  final String url;
+  final bool partial;
 }

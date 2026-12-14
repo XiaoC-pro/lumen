@@ -1,22 +1,20 @@
 {
-  "version": 1,
-  "name": "Lume 源规则",
-  "description": "把这份索引 fork/托管到任意静态地址（GitHub raw、jsDelivr、Gitee raw、自己的服务器），在 App 的「源规则 → 镜像地址」里填进去即可一键同步。url 支持相对路径。",
+  "version": 6,
+  "name": "Lume 官方源规则",
+  "description": "内置源集合（按 weight 排优先级）：酷狗移动接口、酷我全曲、网易云官方接口 + outer 外链、QQ 音乐、GD Studio 网易云/JOOX、iTunes 试听与中港台榜单、Radio Browser 电台、MyFreeMP3 曲库索引、HTML 站点模板。同一首歌多源命中时只显示一条，播放时按 weight 和实测延迟挑源，放不了自动换下一个。url 支持相对路径，可整份 fork 到自己仓库后在 App 里改镜像地址。",
   "updatedAt": "2026-12-14",
+  "author": "XiaoC-pro",
   "sources": [
-    {
-      "name": "Radio Browser 电台",
-      "url": "rules/radio-browser.json",
-      "description": "全球公开网络电台，免费无 key，直链直播流。",
-      "version": 2,
-      "author": "lume"
-    },
-    {
-      "name": "iTunes 试听",
-      "url": "rules/itunes-preview.json",
-      "description": "苹果官方 30 秒试听片段，适合找歌与测试一起听同步。",
-      "version": 2,
-      "author": "lume"
-    }
+    { "name": "酷狗音乐", "url": "kugou.json", "description": "移动端免签名接口，全曲库 + 飙升榜；付费曲无直链会自动跳过", "version": 1, "author": "lume" },
+    { "name": "酷我音乐", "url": "kuwo.json", "description": "全曲主力：免费曲目给完整 128kbps mp3，带热歌榜/短视频热歌榜", "version": 2, "author": "lume" },
+    { "name": "网易云音乐（官方接口）", "url": "netease-open.json", "description": "网页版官方搜索 + outer 外链，免费曲给整首", "version": 1, "author": "lume" },
+    { "name": "网易云音乐（备用）", "url": "netease-outer.json", "description": "第三方聚合搜索 + 官方 outer 外链", "version": 1, "author": "lume" },
+    { "name": "QQ 音乐", "url": "vkeys-qq.json", "description": "VIP 试听由 rejectIf 当场拦掉，只留完整直链", "version": 1, "author": "lume" },
+    { "name": "网易云（GD镜像）", "url": "gd-netease.json", "description": "搜索 + 320k 直链，免费无 key", "version": 4, "author": "lume" },
+    { "name": "JOOX（GD镜像）", "url": "gd-joox.json", "description": "搜索 + 320k 直链，港台曲库偏多", "version": 4, "author": "lume" },
+    { "name": "iTunes 试听", "url": "itunes-cn.json", "description": "Apple 30 秒试听 + 中港台榜单，含歌手检索（只在别的源都放不了时兜底）", "version": 4, "author": "lume" },
+    { "name": "Radio Browser 电台", "url": "radio-browser.json", "description": "全球网络电台直播流", "version": 3, "author": "lume" },
+    { "name": "MyFreeMP3 曲库", "url": "myfreemp3.json", "description": "只补曲库元数据，本身没有直链（metadataOnly）", "version": 1, "author": "lume" },
+    { "name": "HTML 站点模板", "url": "template-html.json", "description": "停用状态：复制一份改成任意网页站点的抓取规则", "version": 4, "author": "lume" }
   ]
 }

@@ -402,7 +402,8 @@ class LumeRoomServer {
           'roomName': roomName,
           'host': hostDisplayName,
           'port': httpPort,
-          'members': memberCount,
+          'members': [for (final member in members) member.toJson()],
+          'memberCount': memberCount,
         });
         return;
       }

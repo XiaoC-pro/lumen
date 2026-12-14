@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/theme.dart';
 import '../application/lume_aggregator.dart';
 import '../application/lume_source_providers.dart';
+import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
 
 /// 榜单详情：一条货架的全部歌。
@@ -27,6 +28,7 @@ class LumeChartPage extends ConsumerWidget {
     );
     return Scaffold(
       backgroundColor: colors.background,
+      bottomNavigationBar: const LumeMiniPlayerBar(),
       appBar: AppBar(
         backgroundColor: colors.background,
         surfaceTintColor: Colors.transparent,

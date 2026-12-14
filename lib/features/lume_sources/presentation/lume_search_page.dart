@@ -9,6 +9,7 @@ import '../../../core/theme/theme.dart';
 import '../../../features/player/domain/models/song.dart';
 import '../application/lume_aggregator.dart';
 import '../application/lume_source_providers.dart';
+import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
 
 /// 搜索页：顶部输入框，下面是「歌手」入口 + 单曲列表。
@@ -104,6 +105,7 @@ class _LumeSearchPageState extends ConsumerState<LumeSearchPage> {
     final colors = ref.watch(themeColorsProvider);
     return Scaffold(
       backgroundColor: colors.background,
+      bottomNavigationBar: const LumeMiniPlayerBar(),
       appBar: AppBar(
         backgroundColor: colors.background,
         surfaceTintColor: Colors.transparent,

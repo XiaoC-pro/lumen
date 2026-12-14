@@ -43,14 +43,14 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('规则目录索引格式合法且条目可解析', () {
-    final index = File('../docs/lume-sources/lume-sources.json');
+    final index = File('docs/lume-sources/lume-sources.json');
     if (!index.existsSync()) {
       // ignore: avoid_print
       print('跳过：没有 docs/lume-sources/lume-sources.json');
       return;
     }
     final rule = LumeSourceRule.tryParse(
-      File('../docs/lume-sources/radio-browser.json').readAsStringSync(),
+      File('docs/lume-sources/radio-browser.json').readAsStringSync(),
     );
     expect(rule, isNotNull);
     expect(rule!.id, 'radio-browser');

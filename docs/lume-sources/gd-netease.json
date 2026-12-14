@@ -1,0 +1,30 @@
+{
+  "id": "gd-netease",
+  "name": "网易云",
+  "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k 直链，免费无 key。",
+  "version": 4,
+  "author": "lume",
+  "kind": "api",
+  "weight": 25,
+  "vars": {
+    "source": "netease"
+  },
+  "cover": "https://music-api.gdstudio.xyz/api.php?types=pic&source={source}&id={cover}&size=500",
+  "search": {
+    "url": "https://music-api.gdstudio.xyz/api.php?types=search&source={source}&name={keyword}&count={limit}&pages={page}",
+    "fields": {
+      "id": "url_id",
+      "title": "name",
+      "artist": "artist",
+      "album": "album",
+      "cover": "pic_id"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://music-api.gdstudio.xyz/api.php?types=url&source={source}&id={id}&br=320",
+    "fields": {
+      "url": "url"
+    }
+  }
+}

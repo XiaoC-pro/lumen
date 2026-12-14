@@ -45,13 +45,24 @@ class LumeSourceStore {
         }
       } catch (_) {}
     }
-    final seeded = prefs.getBool(_seededKey) ?? false;
+    final seeded = prefs.getBool(_seededKey) ?? false;    // 第一次启动：全部播种；之后每次启动：只补「新版才加进来的内置源」，
+    // 用户改过的启用状态和自建源都不动。
+    var added = false;
+    final builtins = await _loadBuiltinRules();
     if (!seeded) {
-      rules.addAll(await _loadBuiltinRules());
+      rules.addAll(builtins);
       await prefs.setBool(_seededKey, true);
+      added = true;
+    } else {
+      final existing = rules.map((rule) => rule.id).toSet();
+      for (final rule in builtins) {
+        if (existing.contains(rule.id)) continue;
+        rules.add(rule);
+        added = true;
+      }
     }
     final store = LumeSourceStore(prefs, _dedupe(rules));
-    if (!seeded) await store.persist();
+    if (added) await store.persist();
     return store;
   }
 

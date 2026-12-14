@@ -7,6 +7,7 @@ import '../../../core/theme/theme.dart';
 import '../../player/domain/models/song.dart';
 import '../application/lume_aggregator.dart';
 import '../application/lume_source_providers.dart';
+import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
 
 /// 首页「推荐」：顶部搜索、榜单货架、下面接一份热歌列表。
@@ -22,6 +23,7 @@ class LumeHomePage extends ConsumerWidget {
     final charts = ref.watch(lumeChartsProvider);
     return Scaffold(
       backgroundColor: colors.background,
+      bottomNavigationBar: const LumeMiniPlayerBar(),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(

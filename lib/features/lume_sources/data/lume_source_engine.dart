@@ -68,6 +68,10 @@ class LumeSourceEngine {
       ...rule.vars,
       'keyword': trimmed,
       'page': '$page',
+      // 酷我这类接口页码从 0 开始，规则里写 {page0} 就行。
+      'page0': '${page > 0 ? page - 1 : 0}',
+      // 网易云这类接口按条数偏移，规则里写 {offset} 就行。
+      'offset': '${(page > 0 ? page - 1 : 0) * limit}',
       'limit': '$limit',
     };
     final url = _expand(rule.search.url, vars);
@@ -110,7 +114,7 @@ class LumeSourceEngine {
     if (response.trim().isEmpty) return const [];
     final dynamic decoded;
     try {
-      decoded = jsonDecode(response);
+      decoded = _decodeJson(response, loose: rule.jsonLoose);
     } catch (_) {
       return const [];
     }
@@ -152,7 +156,12 @@ class LumeSourceEngine {
     Map<String, String> vars,
     int limit,
   ) {
-    final dynamic decoded = jsonDecode(raw);
+    final dynamic decoded;
+    try {
+      decoded = _decodeJson(raw, loose: rule.jsonLoose);
+    } catch (_) {
+      return const [];
+    }
     final dynamic container =
         rule.search.items.isEmpty ? decoded : _readPath(decoded, rule.search.items);
     final List<dynamic> items;
@@ -240,6 +249,7 @@ class LumeSourceEngine {
     LumeTrack track,
   ) async {
     final vars = <String, String>{...rule.vars, ...track.vars};
+    if (rule.metadataOnly) return null;
     if (track.detailUrl.isNotEmpty && !vars.containsKey('detail')) {
       vars['detail'] = track.detailUrl;
     }
@@ -273,18 +283,30 @@ class LumeSourceEngine {
     }
 
     // api 形态：JSON，直链可能被包一层（有的站点返回 {code:200,url:"..."}）。
+    final dynamic decoded;
     try {
-      final dynamic decoded = jsonDecode(raw);
-      for (final entry in play.fields.entries) {
-        final value = _readPath(decoded, entry.value);
-        if (value is String && value.startsWith('http')) {
-          return _absoluteUrl(url, value);
+      decoded = _decodeJson(raw, loose: rule.jsonLoose);
+    } catch (_) {
+      // 有的「api」其实返回纯文本直链（酷我 anti.s 就是）。
+      final text = raw.trim();
+      return text.startsWith('http') ? text : null;
+    }
+    // 前端拦截：接口只给试听/VIP 时直接算失败，让聚合层换下一个源。
+    if (play.rejectIf.isNotEmpty) {
+      for (final entry in play.rejectIf.entries) {
+        final value = _readPath(decoded, entry.key);
+        if (value == null) continue;
+        final text = _unescapeEntities(value.toString());
+        for (final keyword in entry.value) {
+          if (keyword.isNotEmpty && text.contains(keyword)) return null;
         }
       }
-    } catch (_) {
-      // 有的「api」其实返回纯文本直链。
-      final text = raw.trim();
-      if (text.startsWith('http')) return text;
+    }
+    for (final entry in play.fields.entries) {
+      final value = _readPath(decoded, entry.value);
+      if (value is String && value.startsWith('http')) {
+        return _absoluteUrl(url, value);
+      }
     }
     return null;
   }
@@ -371,12 +393,14 @@ class LumeSourceEngine {
     if (value == null) return '';
     // 很多接口把 artist 给成数组（`["周杰伦","李玖哲"]`），拼起来更符合直觉。
     if (value is List) {
-      return value
-          .where((item) => item != null && item.toString().trim().isNotEmpty)
-          .map((item) => item.toString().trim())
-          .join(' / ');
+      return _unescapeEntities(
+        value
+            .where((item) => item != null && item.toString().trim().isNotEmpty)
+            .map((item) => item.toString().trim())
+            .join(' / '),
+      );
     }
-    return value.toString();
+    return _unescapeEntities(value.toString());
   }
 
   /// 极简 JSON 路径：`data.list`、`items[0].url`、`url`。
@@ -451,9 +475,45 @@ class LumeSourceEngine {
       }
       return seconds;
     }
+    // vkeys 这类接口给的是「4分59秒」。
+    final cn = RegExp(r'(\d+)\s*分\s*(\d+)').firstMatch(text);
+    if (cn != null) {
+      final minutes = int.tryParse(cn.group(1) ?? '') ?? 0;
+      final seconds = int.tryParse(cn.group(2) ?? '') ?? 0;
+      return minutes * 60 + seconds;
+    }
+    final minuteOnly = RegExp(r'^(\d+)\s*分').firstMatch(text);
+    if (minuteOnly != null) return (int.tryParse(minuteOnly.group(1) ?? '') ?? 0) * 60;
     final value = int.tryParse(text) ?? 0;
     // 超过 4 位数基本就是毫秒（`214000`），除以 1000。
     return value > 10000 ? value ~/ 1000 : value;
+  }
+
+  /// 宽松解码：酷我 `r.s` 返回单引号伪 JSON，直接 `jsonDecode` 会炸。
+  dynamic _decodeJson(String raw, {bool loose = false}) {
+    try {
+      return jsonDecode(raw);
+    } catch (error) {
+      if (!loose) rethrow;
+      final fixed = raw.replaceAllMapped(
+        RegExp(r"'([^']*)'"),
+        (match) => '"${(match.group(1) ?? '').replaceAll('"', r'\"')}"',
+      );
+      return jsonDecode(fixed);
+    }
+  }
+
+  String _unescapeEntities(String raw) {
+    if (!raw.contains('&')) return raw;
+    return raw
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&apos;', "'")
+        .trim();
   }
 
   String _absoluteUrl(String base, String maybeRelative) {

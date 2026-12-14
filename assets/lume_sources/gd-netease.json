@@ -2,9 +2,10 @@
   "id": "gd-netease",
   "name": "网易云",
   "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k 直链，免费无 key。",
-  "version": 3,
+  "version": 4,
   "author": "lume",
   "kind": "api",
+  "weight": 25,
   "vars": {
     "source": "netease"
   },

@@ -30,6 +30,9 @@ class LumeSourceRule {
     this.enabled = true,
     this.charts = const [],
     this.artistSearch = '',
+    this.metadataOnly = false,
+    this.weight = 0,
+    this.jsonLoose = false,
   });
 
   /// 所有 Lume 规则源的 sourceId 都以这个前缀开头，避免和 LX/Ceru 插件撞车。
@@ -58,6 +61,16 @@ class LumeSourceRule {
 
   /// 歌手搜索地址模板（可选）。留空则用 [search] 的地址，把歌手名当关键词。
   final String artistSearch;
+
+  /// 只当元数据源：能搜、能进曲库，但不负责解析直链（网盘索引站这种）。
+  /// 聚合层会把它排在可播放源后面，只有别的源搜不到时才露出来。
+  final bool metadataOnly;
+
+  /// 排序权重，越大越靠前（默认 0）。用来把「真·全曲」源摆在试听源之前。
+  final int weight;
+
+  /// 接口返回的是单引号伪 JSON（酷我 `r.s` 这种），解析前先做一次宽松转换。
+  final bool jsonLoose;
 
   String get sourceId => '$idPrefix$id';
 
@@ -103,6 +116,13 @@ class LumeSourceRule {
       ],
       search: RuleSearch.fromJson(Map<String, dynamic>.from(search)),
       play: RulePlay.fromJson(Map<String, dynamic>.from(play)),
+      metadataOnly: json['metadataOnly'] is bool
+          ? json['metadataOnly'] as bool
+          : false,
+      weight: json['weight'] is int
+          ? json['weight'] as int
+          : int.tryParse(json['weight']?.toString() ?? '') ?? 0,
+      jsonLoose: json['jsonLoose'] is bool ? json['jsonLoose'] as bool : false,
     );
   }
 
@@ -117,6 +137,9 @@ class LumeSourceRule {
         if (vars.isNotEmpty) 'vars': vars,
         if (coverTemplate.isNotEmpty) 'cover': coverTemplate,
         if (artistSearch.isNotEmpty) 'artist': artistSearch,
+        if (metadataOnly) 'metadataOnly': true,
+        if (weight != 0) 'weight': weight,
+        if (jsonLoose) 'jsonLoose': true,
         if (charts.isNotEmpty)
           'charts': charts.map((chart) => chart.toJson()).toList(growable: false),
         'enabled': enabled,
@@ -139,11 +162,34 @@ class LumeSourceRule {
         artistSearch: artistSearch,
         search: search,
         play: play,
+        metadataOnly: metadataOnly,
+        weight: weight,
+        jsonLoose: jsonLoose,
       );
 
   static Map<String, String> _stringMap(Object? raw) {
     if (raw is! Map) return const {};
     return raw.map((key, value) => MapEntry(key.toString(), value.toString()));
+  }
+
+  static Map<String, List<String>> _listMap(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        entry.key.toString(): _stringList(entry.value),
+    };
+  }
+
+  static List<String> _stringList(Object? raw) {
+    if (raw is List) {
+      return [
+        for (final item in raw)
+          if (item != null && item.toString().isNotEmpty) item.toString(),
+      ];
+    }
+    if (raw == null) return const [];
+    final single = raw.toString();
+    return single.isEmpty ? const [] : [single];
   }
 }
 
@@ -267,6 +313,7 @@ class RulePlay {
     this.regex = '',
     this.referer = '',
     this.headers = const {},
+    this.rejectIf = const {},
   });
 
   final PlayKind kind;
@@ -283,6 +330,12 @@ class RulePlay {
   /// 有些站点要求 Referer，留空则用规则里的 `url` 的 origin。
   final String referer;
   final Map<String, String> headers;
+
+  /// 前端拦截条件：解析出来的 JSON 里某个字段命中关键词就当作「拿不到直链」。
+  ///
+  /// 写法和 [fields] 一样用 JSON 路径，值是关键词数组，例如
+  /// `{"quality": ["试听", "付费"]}` —— 用来挡掉「VIP 只能试听」这类接口。
+  final Map<String, List<String>> rejectIf;
 
   factory RulePlay.fromJson(Map<String, dynamic> json) {
     final kindText = json['kind']?.toString();
@@ -305,6 +358,7 @@ class RulePlay {
       regex: regex,
       referer: json['referer']?.toString() ?? '',
       headers: LumeSourceRule._stringMap(json['headers']),
+      rejectIf: LumeSourceRule._listMap(json['rejectIf']),
     );
   }
 
@@ -317,5 +371,9 @@ class RulePlay {
         if (regex.isNotEmpty) 'regex': regex,
         if (referer.isNotEmpty) 'referer': referer,
         if (headers.isNotEmpty) 'headers': headers,
+        if (rejectIf.isNotEmpty)
+          'rejectIf': {
+            for (final entry in rejectIf.entries) entry.key: entry.value,
+          },
       };
 }

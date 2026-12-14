@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/theme.dart';
 import '../../../features/player/domain/models/song.dart';
 import '../application/lume_source_providers.dart';
+import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
 
 enum _SortMode { hot, time }
@@ -46,6 +47,7 @@ class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
     final songsAsync = ref.watch(lumeArtistSongsProvider(widget.artist));
     return Scaffold(
       backgroundColor: colors.background,
+      bottomNavigationBar: const LumeMiniPlayerBar(),
       appBar: AppBar(
         backgroundColor: colors.background,
         surfaceTintColor: Colors.transparent,
