@@ -117,6 +117,7 @@ class PlaybackAnchor {
   const PlaybackAnchor({
     required this.epoch,
     required this.seq,
+    this.syncSeq = 0,
     required this.track,
     required this.positionMs,
     required this.playing,
@@ -136,6 +137,11 @@ class PlaybackAnchor {
 
   /// 单调序号：同一 epoch 内严格递增，用来丢弃乱序到达的旧包。
   final int seq;
+
+  /// 同步事件序号：只在选歌/起播、暂停、播放、拖动、倍速变化等需要
+  /// 两端真正对齐一次的事件上递增。周期性心跳锚点不递增它，房客看到
+  /// 相同 [syncSeq] 时只更新最新位置用于手动同步/漂移显示，不自动seek。
+  final int syncSeq;
 
   final RoomTrack track;
   final int positionMs;
@@ -158,6 +164,7 @@ class PlaybackAnchor {
   Map<String, dynamic> toJson() => {
     'epoch': epoch,
     'seq': seq,
+    'syncSeq': syncSeq,
     'track': track.toJson(),
     'positionMs': positionMs,
     'playing': playing,
@@ -186,6 +193,7 @@ class PlaybackAnchor {
     return PlaybackAnchor(
       epoch: _asInt(json['epoch']),
       seq: _asInt(json['seq']),
+      syncSeq: _asInt(json['syncSeq']),
       track: rawTrack is Map
           ? RoomTrack.fromJson(Map<String, dynamic>.from(rawTrack))
           : RoomTrack.empty,

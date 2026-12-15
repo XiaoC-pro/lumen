@@ -137,6 +137,7 @@ class RoomCommand {
   static const String addTrack = 'add_track';
   static const String selectTrack = 'select_track';
   static const String setSpeed = 'set_speed';
+  static const String resync = 'resync';
 }
 
 class RoomEnvelope {

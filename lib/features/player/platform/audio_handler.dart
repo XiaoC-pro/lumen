@@ -103,6 +103,9 @@ class MusicAudioHandler extends BaseAudioHandler
   /// 通知栏控制回调（由 PlaybackController 设置）
   VoidCallback? onSkipNext;
   VoidCallback? onSkipPrevious;
+  VoidCallback? onPlayRequested;
+  VoidCallback? onPauseRequested;
+  ValueChanged<Duration>? onSeekRequested;
 
   MusicAudioHandler() {
     _init();
@@ -725,6 +728,15 @@ class MusicAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> play() async {
+    final requested = onPlayRequested;
+    if (requested != null) {
+      requested();
+      return;
+    }
+    await playDirect();
+  }
+
+  Future<void> playDirect() async {
     if (!_multiAppPlayback || Platform.isIOS) {
       try {
         final session = _audioSession ??= await AudioSession.instance;
@@ -750,6 +762,15 @@ class MusicAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> pause() async {
+    final requested = onPauseRequested;
+    if (requested != null) {
+      requested();
+      return;
+    }
+    await pauseDirect();
+  }
+
+  Future<void> pauseDirect() async {
     _resumeAfterInterruption = false;
     await _pausePlayer();
   }
@@ -840,6 +861,15 @@ class MusicAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> seek(Duration position) async {
+    final requested = onSeekRequested;
+    if (requested != null) {
+      requested(position);
+      return;
+    }
+    await seekDirect(position);
+  }
+
+  Future<void> seekDirect(Duration position) async {
     debugPrint('MusicAudioHandler: 跳转到 ${position.inSeconds}秒');
     await _player.seek(position);
   }

@@ -785,7 +785,7 @@ class _TogetherPageState extends ConsumerState<TogetherPage> {
           TextButton.icon(
             onPressed: () => controller.resync(),
             icon: const Icon(Icons.sync, size: 18),
-            label: const Text('立即对齐'),
+            label: const Text('立即同步'),
           ),
       ],
     );

@@ -495,6 +495,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
     this._musicSourceManager,
     this._audioEffectService,
   ) : super(const PlaybackState()) {
+    _audioHandler.onPlayRequested = () => unawaited(play());
+    _audioHandler.onPauseRequested = () => unawaited(pause());
+    _audioHandler.onSeekRequested = (position) => unawaited(seek(position));
     _autoSwitchService = AutoSwitchSourceService(
       musicSourceManager: _musicSourceManager,
       showMessage: (message, {backgroundColor}) {
@@ -770,7 +773,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
           ? _pendingRestorePosition
           : null;
       if (savedPos != null && savedPos > 0) {
-        await _audioHandler.seek(Duration(milliseconds: savedPos));
+        await _audioHandler.seekDirect(Duration(milliseconds: savedPos));
         // 同步 state.position：紧接着的强制落盘会以它为准，否则会把刚恢复
         // 的进度以 0 秒写回去，下次启动就从头开始了。
         if (mounted) {
@@ -782,7 +785,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
       _clearPendingRestore();
     }
     if (autoPlay) {
-      await _audioHandler.play();
+      await _audioHandler.playDirect();
     }
     if (autoPlay && _rememberProgress) {
       // 播放真正开始 → 立即写一条快照并启动节拍。
@@ -828,7 +831,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     bool autoPlay = true,
   }) async {
     if (!autoPlay) {
-      await _audioHandler.pause();
+      await _audioHandler.pauseDirect();
       if (mounted) {
         state = state.copyWith(isPlaying: false);
       }
@@ -962,7 +965,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     if (resumePosition <= Duration.zero) return;
     final duration = _audioHandler.currentDuration;
     if (duration != null && resumePosition >= duration) return;
-    await _audioHandler.seek(resumePosition);
+    await _audioHandler.seekDirect(resumePosition);
   }
 
   int get _autoNextLimit {
@@ -1724,8 +1727,8 @@ class PlaybackController extends StateNotifier<PlaybackState>
       // 直接调用 pause() 在 STATE_ENDED 下可能被忽略。
       // 必须先 seek(0) 让播放器离开 ENDED(→READY)，
       // 再 pause() 才能真正停止播放。
-      await _audioHandler.seek(Duration.zero);
-      await _audioHandler.pause();
+      await _audioHandler.seekDirect(Duration.zero);
+      await _audioHandler.pauseDirect();
       // 排空 seek/pause 触发的 playerStateStream 微任务事件
       await Future.microtask(() {});
       // 清除 completed 标记 & 强制同步 UI 状态
@@ -1738,8 +1741,8 @@ class PlaybackController extends StateNotifier<PlaybackState>
       // singleLoop 模式：重新播放当前歌曲
       if (state.playMode == PlayMode.singleLoop && state.currentSong != null) {
         debugPrint('[PlaybackController] singleLoop: 重新播放当前歌曲');
-        await _audioHandler.seek(Duration.zero);
-        await _audioHandler.play();
+        await _audioHandler.seekDirect(Duration.zero);
+        await _audioHandler.playDirect();
         return;
       }
 
@@ -1828,7 +1831,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
         return;
       }
     }
-    await _audioHandler.play();
+    await _audioHandler.playDirect();
     // 遵循 CeruMusic：不乐观设 isPlaying=true。
     // 由 _playerStateSub 的 ready(playing=true) 或微任务兜底同步。
     if (_rememberProgress) {
@@ -1849,7 +1852,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     // 这样即使 audio.pause() 异步延迟或失败，UI 状态也已正确更新。
     _justCompleted = false;
     state = state.copyWith(isPlaying: false);
-    await _audioHandler.pause();
+    await _audioHandler.pauseDirect();
     _savePlaybackState();
     _stopSaveTimer();
   }
@@ -1885,7 +1888,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     _cancelPendingAutoNext();
     // 用户主动拖拽进度条，清除 completed 标记
     _justCompleted = false;
-    await _audioHandler.seek(position);
+    await _audioHandler.seekDirect(position);
     // 拖完进度就退出是很常见的操作，这里立刻持久化新位置。
     _savePlaybackState(force: true);
   }
@@ -2144,9 +2147,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
       )) {
         return;
       }
-      await _audioHandler.seek(currentPosition);
+      await _audioHandler.seekDirect(currentPosition);
       if (_currentPlayRequestId != requestId) return;
-      await _audioHandler.play();
+      await _audioHandler.playDirect();
       if (_currentPlayRequestId != requestId) return;
       final actualQuality = updatedSong.sourceQuality ?? quality;
       state = state.copyWith(
@@ -2180,9 +2183,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
           )) {
             return;
           }
-          await _audioHandler.seek(currentPosition);
+          await _audioHandler.seekDirect(currentPosition);
           if (_currentPlayRequestId != requestId) return;
-          await _audioHandler.play();
+          await _audioHandler.playDirect();
           if (_currentPlayRequestId != requestId) return;
         }
       } catch (_) {}
@@ -2767,7 +2770,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
         // 3) 全部失败
         if (_currentPlayRequestId != requestId) return;
         if (state.queue.length <= 1) {
-          await _audioHandler.pause();
+          await _audioHandler.pauseDirect();
           state = state.copyWith(isPlaying: false, isLoading: false);
           onMessage?.call(tr('播放中断，请手动重试'), backgroundColor: Colors.orange);
         } else {
@@ -2777,7 +2780,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
         debugPrint('[PlaybackController] 处理播放错误时出错: $e');
         if (_currentPlayRequestId != requestId) return;
         if (state.queue.length <= 1) {
-          await _audioHandler.pause();
+          await _audioHandler.pauseDirect();
           state = state.copyWith(isPlaying: false, isLoading: false);
         } else {
           _tryAutoNext('播放出错且自动换源失败');

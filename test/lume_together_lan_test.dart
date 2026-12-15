@@ -32,6 +32,12 @@ void main() {
         .firstWhere((e) => e.type == RoomMessageType.roomUpdate)
         .timeout(const Duration(seconds: 10));
     expect(update.data['roomId'], server.roomId);
+    // 首条 room_update 是连上 socket 时发的房间简介，可能早于 join_room
+    // 完成；等服务器真正把房客写进成员表后再继续后续断言。
+    final memberDeadline = DateTime.now().add(const Duration(seconds: 5));
+    while (server.memberCount < 2 && DateTime.now().isBefore(memberDeadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(server.memberCount, 2);
 
     // 2) 房主广播播放锚点 → 房客收到同一首歌、同一进度
@@ -206,6 +212,7 @@ void main() {
     final anchor = PlaybackAnchor(
       epoch: 2,
       seq: 3,
+      syncSeq: 7,
       track: track,
       positionMs: 0,
       playing: false,
@@ -222,6 +229,7 @@ void main() {
     expect(received.anchor!.preparing, isTrue);
     expect(received.anchor!.allowGuestControl, isFalse);
     expect(received.anchor!.rate, 1.25);
+    expect(received.anchor!.syncSeq, 7);
 
     final lateGuest = await WebSocketRoomEndpoint.connect(
       uri: Uri.parse('ws://127.0.0.1:47897/ws'),

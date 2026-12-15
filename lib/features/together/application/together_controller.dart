@@ -27,9 +27,10 @@ typedef RoomTrackResolver = Future<Song?> Function(RoomTrack track);
 ///
 /// 对齐模型：
 ///   目标位置 = anchor.positionMs + (serverNow - anchor.anchorAtServerMs) * rate
-/// 两端时钟偏差（[TogetherState.clockOffsetMs]）用 time_sync 往返估计，房客
-/// 每 400ms 比对一次，只有偏差超过 [RoomProtocol.driftThresholdMs] 才 seek，
-/// 既不会每帧抖动，也不会肉眼可见地不同步。
+/// 两端时钟偏差（[TogetherState.clockOffsetMs]）用 time_sync 往返估计。
+/// 3.0.5 起同步改为「事件驱动」：只在选歌起播、暂停/播放、拖动进度、
+/// 切歌/倍速变化以及手动「立即同步」时对齐一次；2.5 秒心跳只更新最新
+/// 锚点用于漂移显示和手动同步，不再周期性 seek 或重载音频。
 class TogetherController extends StateNotifier<TogetherState> {
   TogetherController({
     required PlaybackController playback,
@@ -72,8 +73,9 @@ class TogetherController extends StateNotifier<TogetherState> {
 
   int _epoch = 0;
   int _seq = 0;
+  int _syncSeq = 0;
   int _appliedEpoch = -1;
-  int _appliedSeq = -1;
+  int _appliedSyncSeq = -1;
   String _localTrackKey = '';
   DateTime? _applyGuardUntil;
   bool _resolving = false;
@@ -88,6 +90,8 @@ class TogetherController extends StateNotifier<TogetherState> {
 
   // 用于判断房主本地暂停/拖动（对比上一次广播锚点的预期位置）。
   bool _lastPublishedPlaying = false;
+  double _lastPublishedRate = 1.0;
+  bool _suppressHostLocalEvents = false;
 
   String get selfId => _selfId;
 
@@ -126,7 +130,7 @@ class TogetherController extends StateNotifier<TogetherState> {
         clearError: true,
       );
       // 立刻推一次，后进来的房客一进门就对齐。
-      _publishAnchor(force: true, newEpoch: true);
+      _publishAnchor(force: true, newEpoch: true, syncEvent: true);
       _anchorTimer = Timer.periodic(
         const Duration(milliseconds: 2500),
         (_) => _publishAnchor(),
@@ -194,7 +198,7 @@ class TogetherController extends StateNotifier<TogetherState> {
     );
     if (state.mode != TogetherMode.relayHost) return;
     // 房主循环：立刻推一次，让先进来的房客一进门就对齐；之后每 2.5 秒一推。
-    _publishAnchor(force: true, newEpoch: true);
+    _publishAnchor(force: true, newEpoch: true, syncEvent: true);
     _anchorTimer?.cancel();
     _anchorTimer = Timer.periodic(
       const Duration(milliseconds: 2500),
@@ -299,8 +303,12 @@ class TogetherController extends StateNotifier<TogetherState> {
     _clockOffsetMs = 0;
     _epoch = 0;
     _seq = 0;
+    _syncSeq = 0;
     _appliedEpoch = -1;
-    _appliedSeq = -1;
+    _appliedSyncSeq = -1;
+    _lastPublishedPlaying = false;
+    _lastPublishedRate = 1.0;
+    _suppressHostLocalEvents = false;
     _localTrackKey = '';
     if (mounted) {
       state = TogetherState(
@@ -331,11 +339,13 @@ class TogetherController extends StateNotifier<TogetherState> {
         _localTrackKey = key;
         return;
       }
+      if (_suppressHostLocalEvents) return;
       if (key != _localTrackKey) {
         _localTrackKey = key;
         _publishAnchor(
           force: true,
           newEpoch: true,
+          syncEvent: true,
           positionOverride: playback.position.inMilliseconds,
           playingOverride: playback.isPlaying,
         );
@@ -345,9 +355,14 @@ class TogetherController extends StateNotifier<TogetherState> {
       if (anchor != null && anchor.hasTrack) {
         final expected = _expectedPositionMs(anchor);
         final drift = (playback.position.inMilliseconds - expected).abs();
-        if (playback.isPlaying != _lastPublishedPlaying || drift > 1500) {
+        final rate = _playbackRate();
+        final rateChanged = (rate - _lastPublishedRate).abs() > 0.001;
+        if (playback.isPlaying != _lastPublishedPlaying ||
+            drift > 800 ||
+            rateChanged) {
           _publishAnchor(
             force: true,
+            syncEvent: true,
             positionOverride: playback.position.inMilliseconds,
             playingOverride: playback.isPlaying,
           );
@@ -369,6 +384,7 @@ class TogetherController extends StateNotifier<TogetherState> {
   void _publishAnchor({
     bool force = false,
     bool newEpoch = false,
+    bool syncEvent = false,
     int? positionOverride,
     bool? playingOverride,
   }) {
@@ -380,11 +396,13 @@ class TogetherController extends StateNotifier<TogetherState> {
         _epoch += 1;
         _seq = 0;
       }
+      if (syncEvent) _syncSeq += 1;
       _seq += 1;
       _localTrackKey = _hostPreparingTrack!.key;
       final anchor = PlaybackAnchor(
         epoch: _epoch,
         seq: _seq,
+        syncSeq: _syncSeq,
         track: _hostPreparingTrack!,
         positionMs: 0,
         playing: false,
@@ -405,6 +423,7 @@ class TogetherController extends StateNotifier<TogetherState> {
       );
       state = state.copyWith(anchor: anchor);
       _lastPublishedPlaying = false;
+      _lastPublishedRate = _playbackRate();
       return;
     }
     final song = playback.currentSong;
@@ -419,6 +438,7 @@ class TogetherController extends StateNotifier<TogetherState> {
       _epoch += 1;
       _seq = 0;
     }
+    if (syncEvent) _syncSeq += 1;
     _seq += 1;
     _localTrackKey = _trackKeyOf(song);
     final playing = playingOverride ?? _playback.isPlaying;
@@ -427,6 +447,7 @@ class TogetherController extends StateNotifier<TogetherState> {
     final anchor = PlaybackAnchor(
       epoch: _epoch,
       seq: _seq,
+      syncSeq: _syncSeq,
       track: _roomTrackOf(song),
       positionMs: positionMs,
       playing: playing,
@@ -445,6 +466,7 @@ class TogetherController extends StateNotifier<TogetherState> {
     );
     state = state.copyWith(anchor: anchor);
     _lastPublishedPlaying = playing;
+    _lastPublishedRate = _playbackRate();
   }
 
   // ---------------------------------------------------------------------------
@@ -464,45 +486,8 @@ class TogetherController extends StateNotifier<TogetherState> {
     if (drift != state.driftMs) {
       state = state.copyWith(driftMs: drift);
     }
-    if (!anchor.hasTrack) return;
-    if (anchor.preparing) {
-      if (anchor.track.key != state.localTrackKey &&
-          !_resolving &&
-          state.localState != MemberPlaybackState.unavailable) {
-        unawaited(_applyAnchor(anchor));
-      }
-      return;
-    }
-    if (anchor.track.key != state.localTrackKey ||
-        playback.currentSong == null) {
-      if (!_resolving && state.localState != MemberPlaybackState.unavailable) {
-        unawaited(_applyAnchor(anchor));
-      }
-      return;
-    }
-    if (_isApplyingRemote() || _resolving) return;
-    if (state.localState != MemberPlaybackState.ready) return;
-
-    final rate = _safeRate(anchor.rate);
-    if ((_playback.currentSpeed - rate).abs() > 0.001) {
-      _guard(() => _playback.setSpeed(rate));
-    }
-    if (anchor.playing != playback.isPlaying) {
-      _guard(() async {
-        if (anchor.playing) {
-          await _playback.play();
-        } else {
-          await _playback.pause();
-        }
-      });
-      return;
-    }
-    if (drift.abs() > RoomProtocol.driftThresholdMs) {
-      _guard(() async {
-        final target = math.max(0, expected);
-        await _playback.seek(Duration(milliseconds: target));
-      });
-    }
+    // 周期心跳只刷新 driftMs 供界面显示和手动同步使用。
+    // 3.0.5 不再在这里自动 play/pause/seek/换曲，否则每次心跳都会打断听感。
   }
 
   int _expectedPositionMs(PlaybackAnchor anchor) {
@@ -512,46 +497,44 @@ class TogetherController extends StateNotifier<TogetherState> {
     return (anchor.positionMs + elapsed * anchor.rate).round();
   }
 
+  bool _isNewSync(PlaybackAnchor anchor) =>
+      anchor.epoch > _appliedEpoch ||
+      (anchor.epoch == _appliedEpoch && anchor.syncSeq > _appliedSyncSeq);
+
   Future<void> _applyAnchor(PlaybackAnchor anchor, {bool force = false}) async {
     if (state.mode.isHost || state.mode == TogetherMode.idle) return;
-    final stale =
-        anchor.epoch < _appliedEpoch ||
-        (anchor.epoch == _appliedEpoch && anchor.seq <= _appliedSeq);
-    if (stale && !force) return;
+    if (!force && !_isNewSync(anchor)) return;
     if (_resolving) {
-      _queuedAnchor = anchor;
+      if (force || _isNewSync(anchor)) _queuedAnchor = anchor;
       return;
     }
     _appliedEpoch = anchor.epoch;
-    _appliedSeq = anchor.seq;
+    _appliedSyncSeq = anchor.syncSeq;
     if (!anchor.hasTrack) return;
 
     _resolving = true;
     final key = anchor.track.key;
     final sameTrack =
         state.localTrackKey == key && _playback.state.currentSong != null;
-    if (sameTrack &&
-        state.localState == MemberPlaybackState.unavailable &&
-        !force) {
-      _resolving = false;
-      return;
-    }
     try {
       if (sameTrack && state.localState == MemberPlaybackState.ready) {
         if (!anchor.preparing) {
           await _guardAsync(() async {
-            await _playback.setSpeed(_safeRate(anchor.rate));
+            final speed = _safeRate(anchor.rate);
+            if ((_playback.currentSpeed - speed).abs() > 0.001) {
+              await _playback.setSpeed(speed);
+            }
             final expected = math.max(0, _expectedPositionMs(anchor));
+            if ((expected - _playback.currentPosition.inMilliseconds).abs() >
+                120) {
+              await _playback.seek(Duration(milliseconds: expected));
+            }
             if (anchor.playing != _playback.isPlaying) {
               if (anchor.playing) {
                 await _playback.play();
               } else {
                 await _playback.pause();
               }
-            }
-            if ((expected - _playback.currentPosition.inMilliseconds).abs() >
-                RoomProtocol.driftThresholdMs) {
-              await _playback.seek(Duration(milliseconds: expected));
             }
           });
         }
@@ -586,7 +569,10 @@ class TogetherController extends StateNotifier<TogetherState> {
       }
       final latest = state.anchor ?? anchor;
       await _guardAsync(() async {
-        await _playback.setSpeed(_safeRate(latest.rate));
+        final speed = _safeRate(latest.rate);
+        if ((_playback.currentSpeed - speed).abs() > 0.001) {
+          await _playback.setSpeed(speed);
+        }
         final target = math.max(0, _expectedPositionMs(latest));
         await _playback.seek(Duration(milliseconds: target));
         if (!latest.preparing) {
@@ -600,6 +586,11 @@ class TogetherController extends StateNotifier<TogetherState> {
       if (state.anchor != null && state.anchor!.track.key != key) {
         _queuedAnchor = state.anchor;
         return;
+      }
+      if (latest.epoch > _appliedEpoch ||
+          (latest.epoch == _appliedEpoch && latest.syncSeq > _appliedSyncSeq)) {
+        _appliedEpoch = latest.epoch;
+        _appliedSyncSeq = latest.syncSeq;
       }
       state = state.copyWith(
         localState: MemberPlaybackState.ready,
@@ -625,10 +616,6 @@ class TogetherController extends StateNotifier<TogetherState> {
   bool _isApplyingRemote() {
     final until = _applyGuardUntil;
     return until != null && DateTime.now().isBefore(until);
-  }
-
-  void _guard(Future<void> Function() action) {
-    unawaited(_guardAsync(action));
   }
 
   Future<void> _guardAsync(Future<void> Function() action) async {
@@ -693,10 +680,18 @@ class TogetherController extends StateNotifier<TogetherState> {
     final anchor = envelope.anchor;
     if (anchor == null) return;
     if (state.mode.isHost || state.mode == TogetherMode.idle) return;
+    final current = state.anchor;
+    if (current != null) {
+      final older =
+          anchor.epoch < current.epoch ||
+          (anchor.epoch == current.epoch && anchor.seq < current.seq);
+      if (older) return;
+    }
     state = state.copyWith(
       anchor: anchor,
       allowGuestControl: anchor.allowGuestControl,
     );
+    if (!_isNewSync(anchor)) return;
     unawaited(_applyAnchor(anchor));
   }
 
@@ -720,10 +715,10 @@ class TogetherController extends StateNotifier<TogetherState> {
   /// 旧实现没有这个分支，房客点暂停/切歌/拖动进度条全部石沉大海。
   void _onRemoteCommand(RoomEnvelope envelope) {
     if (!state.mode.isHost) return;
-    if (!state.allowGuestControl) return;
     if (envelope.from.isNotEmpty && envelope.from == _selfId) return;
     final command = envelope.data['command']?.toString() ?? '';
     if (command.isEmpty) return;
+    if (!state.allowGuestControl && command != RoomCommand.resync) return;
     final rawPos = envelope.data['positionMs'];
     final positionMs = rawPos is int
         ? rawPos
@@ -898,44 +893,22 @@ class TogetherController extends StateNotifier<TogetherState> {
   }) async {
     if (!state.mode.isHost) return;
     switch (command) {
+      case RoomCommand.resync:
+        _publishAnchor(force: true, syncEvent: true);
       case RoomCommand.play:
-        if (_hostPreparing) return;
-        await _playback.runAsInternal(() => _playback.play());
-        _publishAnchor(
-          force: true,
-          playingOverride: true,
-          positionOverride: _playback.currentPosition.inMilliseconds,
-        );
+        await _hostApplyPlayPause(true);
       case RoomCommand.pause:
-        if (_hostPreparing) return;
-        await _playback.runAsInternal(() => _playback.pause());
-        _publishAnchor(
-          force: true,
-          playingOverride: false,
-          positionOverride: _playback.currentPosition.inMilliseconds,
-        );
+        await _hostApplyPlayPause(false);
       case RoomCommand.next:
         await _hostStep(forward: true);
       case RoomCommand.previous:
         await _hostStep(forward: false);
       case RoomCommand.seek:
         if (positionMs == null || positionMs < 0) return;
-        await _playback.runAsInternal(
-          () => _playback.seek(Duration(milliseconds: positionMs)),
-        );
-        _publishAnchor(
-          force: true,
-          positionOverride: positionMs,
-          playingOverride: _playback.isPlaying,
-        );
+        await _hostApplySeek(positionMs);
       case RoomCommand.setSpeed:
         if (speed == null || !speed.isFinite || speed <= 0) return;
-        await _playback.runAsInternal(() => _playback.setSpeed(speed));
-        _publishAnchor(
-          force: true,
-          positionOverride: _playback.currentPosition.inMilliseconds,
-          playingOverride: _playback.isPlaying,
-        );
+        await _hostApplySpeed(speed);
       case RoomCommand.selectTrack:
         var target = track;
         if (target == null &&
@@ -951,10 +924,65 @@ class TogetherController extends StateNotifier<TogetherState> {
     }
   }
 
+  Future<void> _hostApplyPlayPause(bool playing) async {
+    if (_hostPreparing) return;
+    _suppressHostLocalEvents = true;
+    try {
+      await _playback.runAsInternal(() async {
+        if (playing) {
+          await _playback.play();
+        } else {
+          await _playback.pause();
+        }
+      });
+      _publishAnchor(
+        force: true,
+        syncEvent: true,
+        playingOverride: playing,
+        positionOverride: _playback.currentPosition.inMilliseconds,
+      );
+    } finally {
+      _suppressHostLocalEvents = false;
+    }
+  }
+
+  Future<void> _hostApplySeek(int positionMs) async {
+    if (_hostPreparing) return;
+    _suppressHostLocalEvents = true;
+    try {
+      await _playback.runAsInternal(
+        () => _playback.seek(Duration(milliseconds: positionMs)),
+      );
+      _publishAnchor(
+        force: true,
+        syncEvent: true,
+        positionOverride: positionMs,
+        playingOverride: _playback.isPlaying,
+      );
+    } finally {
+      _suppressHostLocalEvents = false;
+    }
+  }
+
+  Future<void> _hostApplySpeed(double speed) async {
+    _suppressHostLocalEvents = true;
+    try {
+      await _playback.runAsInternal(() => _playback.setSpeed(speed));
+      _publishAnchor(
+        force: true,
+        syncEvent: true,
+        positionOverride: _playback.currentPosition.inMilliseconds,
+        playingOverride: _playback.isPlaying,
+      );
+    } finally {
+      _suppressHostLocalEvents = false;
+    }
+  }
+
   Future<bool> _onUserAction(PlaybackUserAction action) async {
     if (state.mode == TogetherMode.idle) return false;
     if (state.mode.isHost) {
-      unawaited(_onHostUserAction(action));
+      await _onHostUserAction(action);
       return true;
     }
     return _onGuestUserAction(action);
@@ -963,21 +991,9 @@ class TogetherController extends StateNotifier<TogetherState> {
   Future<void> _onHostUserAction(PlaybackUserAction action) async {
     switch (action.kind) {
       case PlaybackUserActionKind.play:
-        if (_hostPreparing) return;
-        await _playback.runAsInternal(() => _playback.play());
-        _publishAnchor(
-          force: true,
-          playingOverride: true,
-          positionOverride: _playback.currentPosition.inMilliseconds,
-        );
+        await _hostApplyPlayPause(true);
       case PlaybackUserActionKind.pause:
-        if (_hostPreparing) return;
-        await _playback.runAsInternal(() => _playback.pause());
-        _publishAnchor(
-          force: true,
-          playingOverride: false,
-          positionOverride: _playback.currentPosition.inMilliseconds,
-        );
+        await _hostApplyPlayPause(false);
       case PlaybackUserActionKind.next:
         await _hostStep(forward: true);
       case PlaybackUserActionKind.previous:
@@ -985,13 +1001,7 @@ class TogetherController extends StateNotifier<TogetherState> {
       case PlaybackUserActionKind.seek:
         final pos = action.position;
         if (pos == null) return;
-        if (_hostPreparing) return;
-        await _playback.runAsInternal(() => _playback.seek(pos));
-        _publishAnchor(
-          force: true,
-          positionOverride: pos.inMilliseconds,
-          playingOverride: _playback.isPlaying,
-        );
+        await _hostApplySeek(pos.inMilliseconds);
       case PlaybackUserActionKind.playQueue:
         final songs = action.queue;
         if (songs == null || songs.isEmpty) return;
@@ -1004,12 +1014,7 @@ class TogetherController extends StateNotifier<TogetherState> {
       case PlaybackUserActionKind.setSpeed:
         final sp = action.speed;
         if (sp == null || !sp.isFinite || sp <= 0) return;
-        await _playback.runAsInternal(() => _playback.setSpeed(sp));
-        _publishAnchor(
-          force: true,
-          positionOverride: _playback.currentPosition.inMilliseconds,
-          playingOverride: _playback.isPlaying,
-        );
+        await _hostApplySpeed(sp);
     }
   }
 
@@ -1084,16 +1089,22 @@ class TogetherController extends StateNotifier<TogetherState> {
       if (st.playMode == PlayMode.singleLoop) {
         await _hostPrepareSongs(songs, startIndex: 0);
       } else {
-        await _playback.runAsInternal(() async {
-          await _playback.seek(Duration.zero);
-          await _playback.pause();
-        });
-        _publishAnchor(
-          force: true,
-          newEpoch: true,
-          positionOverride: 0,
-          playingOverride: false,
-        );
+        _suppressHostLocalEvents = true;
+        try {
+          await _playback.runAsInternal(() async {
+            await _playback.seek(Duration.zero);
+            await _playback.pause();
+          });
+          _publishAnchor(
+            force: true,
+            newEpoch: true,
+            syncEvent: true,
+            positionOverride: 0,
+            playingOverride: false,
+          );
+        } finally {
+          _suppressHostLocalEvents = false;
+        }
       }
       return;
     }
@@ -1140,7 +1151,7 @@ class TogetherController extends StateNotifier<TogetherState> {
       localState: MemberPlaybackState.buffering,
     );
     _sendMemberState();
-    _publishAnchor(force: true, newEpoch: true);
+    _publishAnchor(force: true, newEpoch: true, syncEvent: true);
     try {
       await _playback.runAsInternal(
         () => _playback.setQueue(songs, startIndex: index, autoPlay: false),
@@ -1161,13 +1172,19 @@ class TogetherController extends StateNotifier<TogetherState> {
       _hostPreparing = false;
       _hostPreparingTrack = null;
       _hostPreparingQueue = null;
-      await _playback.runAsInternal(() => _playback.play());
-      if (token != _hostBarrierToken) return;
-      _publishAnchor(
-        force: true,
-        positionOverride: _playback.currentPosition.inMilliseconds,
-        playingOverride: true,
-      );
+      _suppressHostLocalEvents = true;
+      try {
+        await _playback.runAsInternal(() => _playback.play());
+        if (token != _hostBarrierToken) return;
+        _publishAnchor(
+          force: true,
+          syncEvent: true,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+          playingOverride: true,
+        );
+      } finally {
+        _suppressHostLocalEvents = false;
+      }
     } catch (_) {
       if (token == _hostBarrierToken) {
         _hostPreparing = false;
@@ -1176,7 +1193,7 @@ class TogetherController extends StateNotifier<TogetherState> {
         state = state.copyWith(localState: MemberPlaybackState.unavailable);
         _sendMemberState();
         _playback.onMessage?.call('歌曲加载失败，无法同步起播');
-        _publishAnchor(force: true, playingOverride: false);
+        _publishAnchor(force: true, syncEvent: true, playingOverride: false);
       }
     }
   }
@@ -1198,19 +1215,26 @@ class TogetherController extends StateNotifier<TogetherState> {
     }
   }
 
-  /// 房客手动「立即对齐」。
+  /// 房客手动「立即同步」：按当前最新锚点强制对齐一次。
   void resync() {
+    if (state.mode.isHost || state.mode == TogetherMode.idle) return;
+    final endpoint = _endpoint;
+    if (endpoint != null) {
+      // 请求房主立刻回发一份当前进度；即使房主关闭了房客控制也允许。
+      endpoint.send(
+        RoomMessageType.command,
+        data: {'command': RoomCommand.resync},
+      );
+      return;
+    }
     final anchor = state.anchor;
     if (anchor == null) return;
-    if (state.mode.isHost) return;
+    _appliedEpoch = -1;
+    _appliedSyncSeq = -1;
     if (_resolving) {
       _queuedAnchor = anchor;
       return;
     }
-    _appliedEpoch = -1;
-    _appliedSeq = -1;
-    state = state.copyWith(localState: MemberPlaybackState.buffering);
-    _sendMemberState();
     unawaited(_applyAnchor(anchor, force: true));
   }
 
