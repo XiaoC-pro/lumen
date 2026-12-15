@@ -65,20 +65,6 @@ bool _hasPlayableUrl(String? url) => url != null && url.isNotEmpty;
 bool _isLumeSourceId(String? sourceId) =>
     sourceId != null && sourceId.toLowerCase().startsWith('lume:');
 
-/// 重新解析聚合源时清掉上次的候选提示，按歌名/歌手/时长重新搜索匹配；
-/// 保留榜单来源标记等非解析信息。
-Song _withoutLumeResolutionHints(Song song) {
-  final lx = song.lx;
-  if (lx == null) return song;
-  final fresh = Map<String, dynamic>.from(lx)
-    ..remove('lumeRuleId')
-    ..remove('lumeTrackId')
-    ..remove('lumeAlt')
-    ..remove('lumeVars')
-    ..remove('lumeDetail');
-  return song.copyWith(lx: fresh);
-}
-
 final playbackControllerProvider =
     StateNotifierProvider<PlaybackController, PlaybackState>((ref) {
       final audioHandler = ref.watch(audioHandlerProvider);
@@ -1219,11 +1205,8 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
       if (!_hasPlayableUrl(urlToPlay)) {
         debugPrint('[PlaybackController] URL 为空，正在解析: ${song.title}');
-        final resolveSong = isLume
-            ? _withoutLumeResolutionHints(currentSongToPlay)
-            : currentSongToPlay;
         resolvedUrlCandidates = await _resolveCurrentSourceUrlCandidates(
-          resolveSong,
+          currentSongToPlay,
           quality: state.currentQuality,
           requestId: requestId,
           timeout: _musicSourceManager.hasResolvePlugin(sourceId)

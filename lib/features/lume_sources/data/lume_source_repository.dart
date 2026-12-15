@@ -248,7 +248,7 @@ class LumeRuleRuntime {
         .where((rule) => !rule.metadataOnly)
         .toList(growable: false);
     if (rules.isEmpty) return const [];
-    final keyword = _searchKeyword(title, artist);
+    final keyword = searchKeyword(title, artist);
     final futures = rules.map(
       (rule) => engine
           .searchSongs(rule, keyword, limit: limit)
@@ -289,7 +289,7 @@ class LumeRuleRuntime {
         .where((rule) => !rule.metadataOnly)
         .toList(growable: false);
     if (rules.isEmpty) return;
-    final keyword = _searchKeyword(title, artist);
+    final keyword = searchKeyword(title, artist);
     final scoreArtist = matchArtist ?? artist;
     await Future.wait(
       rules.map((rule) async {
@@ -308,13 +308,39 @@ class LumeRuleRuntime {
     );
   }
 
-  /// 搜索关键词：多歌手之间的 `/`、`、`、`,` 等分隔符换成空格，避免把整串带进搜索导致搜不到。
-  static String _searchKeyword(String title, String artist) {
-    final cleaned = artist
+  /// 搜索关键词：去掉歌名/歌手里的纯别名括号（如「レプリカント (复制人)」的
+  /// 「复制人」、「ヨルシカ (Yorushika)」的「Yorushika」），否则 QQ 音乐
+  /// 智能联想这类把整串当关键词的接口会直接返回空；Live / Remix 等版本标签
+  /// 以及 feat. 合作信息保留，避免搜错版本。多歌手之间的 `/`、`、`、`,` 等
+  /// 分隔符换成空格。
+  static String searchKeyword(String title, String artist) {
+    final cleanTitle = _stripAliasBrackets(title);
+    final cleaned = _stripAliasBrackets(artist)
         .replaceAll(RegExp(r'[/、,，;；&×|]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    return cleaned.isEmpty ? title : '$title $cleaned';
+    return cleaned.isEmpty ? cleanTitle : '$cleanTitle $cleaned';
+  }
+
+  static final RegExp _bracketPattern = RegExp(r'[\(\[（【][^\)\]）】]*[\)\]）】]');
+  static final RegExp _collabPattern = RegExp(
+    r'\b(?:feat\.?|ft\.?|with|vs\.?)\b',
+    caseSensitive: false,
+  );
+
+  static String _stripAliasBrackets(String value) {
+    final stripped = value
+        .replaceAllMapped(_bracketPattern, (match) {
+          final raw = match.group(0) ?? '';
+          final inner = raw.length > 2 ? raw.substring(1, raw.length - 1) : '';
+          final keep =
+              LumeAggregator.versionSignature('x ($inner)').isNotEmpty ||
+              _collabPattern.hasMatch(inner);
+          return keep ? ' $raw ' : ' ';
+        })
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return stripped.isEmpty ? value.trim() : stripped;
   }
 
   static String _norm(String value) =>
