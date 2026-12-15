@@ -109,5 +109,58 @@ void main() {
       expect(lines[0].plainText, '我感觉');
       expect(lines[1].plainText, '别一个人看喜剧');
     });
+
+    test('credit lines do not steal the first lyric translation', () {
+      final base = parseLrc(
+        '[00:00.000] 作词 : Ayase\n'
+        '[00:00.254] 作曲 : Ayase\n'
+        '[00:00.508] 编曲 : Ayase\n'
+        '[00:01.463]素晴らしき世界に今日も乾杯\n'
+        '[00:04.763]街に飛び交う笑い声も\n',
+      );
+      final merged = mergeTranslation(
+        base,
+        '[by:thismessweare1n]\n'
+        '[00:01.463]今天也为美好的世界干杯\n'
+        '[00:04.763]街道上飞舞的笑声\n',
+      );
+
+      expect(merged[0].plainText, contains('作词'));
+      expect(merged[0].translatedLyric, isNull);
+      expect(merged[1].translatedLyric, isNull);
+      expect(merged[2].translatedLyric, isNull);
+      expect(merged[3].plainText, '素晴らしき世界に今日も乾杯');
+      expect(merged[3].translatedLyric, '今天也为美好的世界干杯');
+      expect(merged[4].translatedLyric, '街道上飞舞的笑声');
+    });
+
+    test('translation matching pairs nearest timestamps one-to-one', () {
+      final base = parseLrc(
+        '[00:00.000] 作词 : Someone\n'
+        '[00:01.000]First lyric line\n'
+        '[00:05.000]Second lyric line\n',
+      );
+      final merged = mergeTranslation(
+        base,
+        '[00:01.100]第一句翻译\n'
+        '[00:05.200]第二句翻译\n',
+      );
+
+      expect(merged[0].translatedLyric, isNull);
+      expect(merged[1].translatedLyric, '第一句翻译');
+      expect(merged[2].translatedLyric, '第二句翻译');
+    });
+
+    test('parseLrc with tlyric also skips credit lines', () {
+      final lines = parseLrc(
+        '[00:00.000] 作词 : Someone\n'
+        '[00:00.200]First lyric line\n',
+        tlyric: '[00:00.200]第一句翻译\n',
+      );
+
+      expect(lines[0].plainText, contains('作词'));
+      expect(lines[0].translatedLyric, isNull);
+      expect(lines[1].translatedLyric, '第一句翻译');
+    });
   });
 }

@@ -170,8 +170,12 @@ List<LyricLine> parseLrc(String lrcText, {String? tlyric, String? rlyric}) {
         ? lines[i + 1].timestampMs - 1
         : line.timestampMs + 3000;
 
-    final translation = _findTranslation(tlyricMap, line.timestampMs);
-    final roman = _findTranslation(rlyricMap, line.timestampMs);
+    final translation = _isCreditLine(line.text)
+        ? null
+        : _findTranslation(tlyricMap, line.timestampMs);
+    final roman = _isCreditLine(line.text)
+        ? null
+        : _findTranslation(rlyricMap, line.timestampMs);
 
     if (line.words != null) {
       result.add(
@@ -249,12 +253,34 @@ Map<int, String> _parseTranslationLrc(String? lrcText) {
 
 String? _findTranslation(Map<int, String> map, int timestampMs) {
   const tolerance = 300;
+  String? best;
+  var bestDiff = tolerance + 1;
   for (final entry in map.entries) {
-    if ((entry.key - timestampMs).abs() <= tolerance) {
-      return entry.value;
+    final diff = (entry.key - timestampMs).abs();
+    if (diff <= tolerance && diff < bestDiff) {
+      bestDiff = diff;
+      best = entry.value;
     }
   }
-  return map[timestampMs];
+  return best;
+}
+
+/// 开头（或歌词中间）的制作信息行不应参与翻译对齐。网易云等来源的
+/// tlyric 只翻译正式歌词，不会给 00:00 的「作词 / 作曲 / 编曲」出翻译；
+/// 若按宽松时间窗贪心匹配，这些行会把第一句正式歌词的翻译抢走。
+final _creditLineRegExp = RegExp(
+  r'^(?:(?:作词|作詞|作曲|编曲|編曲|制作人|製作人|监制|監製|出品|发行|發行|'
+  r'录音|錄音|混音|母带|母帶|和声|和聲|配唱|统筹|統籌|企划|企劃|策划|策劃|'
+  r'封面|词曲|詞曲|作词人|作詞人|作曲人|编曲人|編曲人|制作|製作|词|詞|曲|OP|SP)'
+  r'\s*[:：])|(?:(?:lyrics?|composed?|arranged?|produced?|written|mixed|'
+  r'mastered|recorded|engineered?)\s+by\s*[:：])',
+  caseSensitive: false,
+);
+
+bool _isCreditLine(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return false;
+  return _creditLineRegExp.hasMatch(trimmed);
 }
 
 List<LyricLine> parseYrc(String yrcText) {
@@ -487,31 +513,45 @@ List<LyricLine> mergeTranslation(List<LyricLine> base, String? tlyric) {
 
   const matchWindow = 1500;
 
-  int? usedJ;
+  // 先收集所有候选配对，再按时间差从小到大一对一分配。
+  // 旧实现按基础歌词顺序贪心（usedJ 只向后走）：开头 00:00 的作词/作曲行
+  // 与 1 秒多后的第一句翻译在 1500ms 窗口内，会先把第一句翻译抢走，
+  // 导致正式歌词第一句没有翻译、后续全部正常（外语歌普遍遇到）。
+  final pairs = <({int baseIndex, int transIndex, int diff})>[];
   for (int i = 0; i < base.length; i++) {
-    if (base[i].plainText.isEmpty) continue;
-    if (base[i].translatedLyric != null) continue;
-
-    final startJ = usedJ != null ? usedJ + 1 : 0;
-    var bestJ = -1;
-    var bestDiff = double.infinity;
-    for (int j = startJ; j < translated.length; j++) {
-      final diff = (translated[j].startTimeMs - base[i].startTimeMs)
-          .abs()
-          .toDouble();
-      if (diff < bestDiff && diff <= matchWindow) {
-        bestDiff = diff;
-        bestJ = j;
+    final line = base[i];
+    if (line.plainText.isEmpty) continue;
+    if (line.translatedLyric != null) continue;
+    if (_isCreditLine(line.plainText)) continue;
+    for (int j = 0; j < translated.length; j++) {
+      final text = translated[j].plainText;
+      if (text.isEmpty || text == '//') continue;
+      final diff = (translated[j].startTimeMs - line.startTimeMs).abs();
+      if (diff <= matchWindow) {
+        pairs.add((baseIndex: i, transIndex: j, diff: diff));
       }
     }
+  }
+  pairs.sort((a, b) {
+    final byDiff = a.diff.compareTo(b.diff);
+    if (byDiff != 0) return byDiff;
+    final byBase = a.baseIndex.compareTo(b.baseIndex);
+    if (byBase != 0) return byBase;
+    return a.transIndex.compareTo(b.transIndex);
+  });
 
-    if (bestJ >= 0) {
-      final text = translated[bestJ].plainText;
-      if (text.isNotEmpty && text != '//') {
-        base[i] = base[i].copyWith(translatedLyric: text);
-        usedJ = bestJ;
-      }
+  final usedBase = <int>{};
+  final usedTrans = <int>{};
+  for (final pair in pairs) {
+    if (usedBase.contains(pair.baseIndex) ||
+        usedTrans.contains(pair.transIndex)) {
+      continue;
     }
+    base[pair.baseIndex] = base[pair.baseIndex].copyWith(
+      translatedLyric: translated[pair.transIndex].plainText,
+    );
+    usedBase.add(pair.baseIndex);
+    usedTrans.add(pair.transIndex);
   }
 
   return base;

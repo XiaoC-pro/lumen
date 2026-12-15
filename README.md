@@ -3,10 +3,14 @@
 一个干净、免费、能和朋友「一起听」的音乐播放器。Flutter 一套代码，安卓和 iOS 同源。
 没有广告、没有登录、没有会员墙：能放什么，取决于你挂了哪些**源规则**。
 
-**当前版本：`2.0.5`**
-- 安卓：`Lume-2.0.5-Android.apk`
-- iOS：`Lume-2.0.5-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
-- 版本号统一使用数字语义化版本（`2.0.5`），不再使用 `c1`/`b2` 这类字母命名。
+**当前版本：`2.0.6`**
+- 安卓：`Lume-2.0.6-Android.apk`
+- iOS：`Lume-2.0.6-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+- 版本号统一使用数字语义化版本（`2.0.6`），不再使用 `c1`/`b2` 这类字母命名。
+
+**2.0.6 更新**
+- 修复翻译歌词的「第一句没有翻译、后面正常」问题：双语歌词合并不再按顺序贪心配对，而是按时间差最近一对一配对，并跳过「作词 / 作曲 / 编曲」等制作信息行。此前 00:00 的作词行会把 1 秒多后的第一句翻译抢走，导致正式歌词第一句没有翻译。
+- 同一修复适用于网易云、QQ 等所有带翻译的歌词路径。
 
 **2.0.5 更新**
 - 修复《怪物》(YOASOBI) 这类歌从歌手页进入会播到 Live 版的问题：版本识别新增「音乐节 / 巡演 / 演唱会 / 音乐会 / 盛典 / 晚会 / 演出 / festival / tour / concert」等现场演出关键词，版本不一致的同名候选不再混用。
@@ -169,18 +173,18 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
-# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.5-Android.apk
+# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.6-Android.apk
 ```
 
 **iOS 不需要 Mac**：推 tag 就会由 GitHub Actions 的 `macos-latest` 构建未签名 IPA 并发布 Release。
 
 ```bash
-git tag v2.0.5 && git push gh v2.0.5
+git tag v2.0.6 && git push gh v2.0.6
 ```
 
 流水线（[.github/workflows/build.yml](.github/workflows/build.yml)）跑两个 job：
-- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.5-Android.apk`
-- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.5-ios.ipa`
+- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.6-Android.apk`
+- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.6-ios.ipa`
 
 未签名 IPA 通过 AltStore / SideStore（自签 7 天）或 TrollStore（免签）安装；
 有开发者账号的话把证书塞进 CI 即可直接出可安装签名包。
