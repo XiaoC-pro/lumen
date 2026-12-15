@@ -16,8 +16,8 @@ import '../../player/application/playback_controller.dart';
 import '../../plugin/application/plugin_providers.dart';
 import '../../plugin/application/v2/v2_plugin_service.dart';
 import '../domain/models/playlist.dart' as local_playlist;
-import '../../discover/domain/models/playlist.dart' as discover_playlist;
 import '../utils/cerumusic_playlist_importer.dart';
+import '../utils/playlist_share_importer.dart';
 
 class LibraryPage extends ConsumerWidget {
   const LibraryPage({super.key});
@@ -647,6 +647,17 @@ class LibraryPage extends ConsumerWidget {
                   _importFromLocalFile(context, colors, ref);
                 },
               ),
+              const SizedBox(height: AppSpacing.sm),
+              _buildImportOption(
+                colors,
+                Icons.link,
+                context.tr('分享链接导入'),
+                context.tr('粘贴 QQ 音乐 / 网易云音乐歌单链接'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _importFromShareLink(context, colors, ref);
+                },
+              ),
               for (final menu in pluginMenus) ...[
                 const SizedBox(height: AppSpacing.sm),
                 _buildImportOption(
@@ -1002,6 +1013,150 @@ class LibraryPage extends ConsumerWidget {
           ),
         );
       }
+    }
+  }
+
+  Future<void> _importFromShareLink(
+    BuildContext context,
+    ThemeColors colors,
+    WidgetRef ref,
+  ) async {
+    final controller = TextEditingController();
+    final input = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('分享链接导入'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                context.tr('粘贴 QQ 音乐或网易云音乐的歌单分享链接'),
+                style: TextStyle(fontSize: 13, color: colors.textHint),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                minLines: 1,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: context.tr(
+                    'https://music.163.com/playlist?id=...\n'
+                    'https://y.qq.com/n/ryqq/playlist/...',
+                  ),
+                  hintStyle: TextStyle(color: colors.textHint),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: colors.divider),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: colors.divider),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderSide: BorderSide(color: colors.primary),
+                  ),
+                ),
+                style: TextStyle(color: colors.textPrimary),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(
+                      context.tr('取消'),
+                      style: TextStyle(color: colors.textHint),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  TextButton(
+                    onPressed: () {
+                      final text = controller.text.trim();
+                      if (text.isEmpty) return;
+                      Navigator.pop(ctx, text);
+                    },
+                    child: Text(
+                      context.tr('导入'),
+                      style: TextStyle(color: colors.primary),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (input == null || input.isEmpty || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(context.tr('正在导入歌单，请稍候…')),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    try {
+      final sharedPlaylist = await PlaylistShareImporter.importFromShareText(
+        input,
+      );
+      final songs = sharedPlaylist.toSongMaps();
+      if (songs.isEmpty) {
+        throw Exception('歌单中没有有效的歌曲');
+      }
+      final description =
+          '从${sharedPlaylist.platform.label}分享链接导入'
+          '${sharedPlaylist.description.trim().isNotEmpty ? '：${sharedPlaylist.description.trim()}' : ''}';
+      await ref
+          .read(playlistsProvider.notifier)
+          .createPlaylistWithSongs(
+            sharedPlaylist.name,
+            songs,
+            description: description,
+          );
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('导入成功：${sharedPlaylist.name}（${songs.length} 首）'),
+            style: TextStyle(color: colors.textOnPrimary),
+          ),
+          backgroundColor: colors.primary,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      final message = e is PlaylistShareImportException
+          ? e.message
+          : e.toString();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('导入失败：$message'),
+            style: TextStyle(color: colors.textOnPrimary),
+          ),
+          backgroundColor: colors.error,
+        ),
+      );
     }
   }
 

@@ -24,10 +24,12 @@ void main() {
     return rule!;
   }
 
-  test('netease-discover：metadataOnly + 四个榜单 + 和 assets 里那份一致', () {
+  test('netease-discover：可播放 + 四个榜单 + 和 assets 里那份一致', () {
     final rule = load('netease-discover.json');
     expect(rule.id, 'netease-discover');
-    expect(rule.metadataOnly, isTrue, reason: '只出元数据，不放音频');
+    expect(rule.metadataOnly, isFalse);
+    expect(rule.play.kind.name, 'template');
+    expect(rule.play.url, contains('music.163.com/song/media/outer/url'));
     expect(rule.charts.length, greaterThanOrEqualTo(4));
     final ids = rule.charts.map((chart) => chart.id).toList();
     expect(ids, contains('netease-hot'));
@@ -44,7 +46,7 @@ void main() {
     expect(asset.existsSync(), isTrue, reason: '内置种子规则缺失');
     final fromAsset = jsonDecode(asset.readAsStringSync()) as Map;
     expect(fromAsset['id'], 'netease-discover');
-    expect(fromAsset['version'], 1);
+    expect(fromAsset['version'], 2);
   });
 
   test('索引：version 11，netease-discover/qq-discover 在前且文件都在', () {

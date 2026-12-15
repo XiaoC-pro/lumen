@@ -2,7 +2,7 @@ abstract class AppConstants {
   AppConstants._();
 
   static const String appName = 'Lume';
-  static const String appVersion = '2.0.6';
+  static const String appVersion = '3.0.0';
 
   static const int defaultPageSize = 30;
   static const int maxRetryCount = 3;

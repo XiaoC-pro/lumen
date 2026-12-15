@@ -301,11 +301,15 @@ class _LyricPageState extends ConsumerState<LyricPage> {
                                                               state.isPlaying,
                                                         ),
                                                   );
+                                                  final playbackSpeed = ref.watch(
+                                                    playbackSpeedProvider,
+                                                  );
                                                   return AmllLyricPlayer(
                                                     key: _amllKey,
                                                     lines: lyricState.lines,
                                                     currentTimeMs: anchorMs,
                                                     isPlaying: isPlaying,
+                                                    playbackSpeed: playbackSpeed,
                                                     fontFamily: watchFontFamily,
                                                     fontSizeRate: watchFontRate,
                                                     fontWeight: watchFontWeight,

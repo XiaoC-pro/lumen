@@ -557,7 +557,11 @@ class LumeAggregator {
     return song.copyWith(
       id: 'chart_${rule.id}_${track.id}',
       source: _aggSourceId,
-      lx: {'lumeChart': true, 'lumeChartRule': rule.id},
+      lx: {
+        ...?song.lx,
+        'lumeChart': true,
+        'lumeChartRule': rule.id,
+      },
     );
   }
 

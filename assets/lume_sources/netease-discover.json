@@ -1,12 +1,12 @@
 {
   "id": "netease-discover",
   "name": "网易云音乐（榜单/歌手）",
-  "description": "镜像网易云网页版的榜单与歌手数据：首页推荐榜单、歌手页的热度/最新排序都走这里。metadataOnly 表示它只出「这歌叫什么、谁唱的、排第几」，不放音频——播放时聚合器会拿歌名+歌手去酷狗/酷我/QQ 这些自建源里找直链，找不到才换下一个源。",
-  "version": 1,
+  "description": "镜像网易云网页版的榜单、歌手与搜索数据：首页推荐榜单、歌手页的热度/最新排序都走这里。网易云免费歌曲（fee=0/8）通过官方外链直接播放全曲；VIP 歌曲外链只返回 404，聚合器体检拦截后自动换其他源。",
+  "version": 2,
   "author": "lume",
   "kind": "api",
-  "weight": 0,
-  "metadataOnly": true,
+  "weight": 40,
+  "metadataOnly": false,
   "headers": {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
     "Referer": "https://music.163.com/"
@@ -25,7 +25,7 @@
   },
   "play": {
     "kind": "template",
-    "url": "",
+    "url": "https://music.163.com/song/media/outer/url?id={id}.mp3",
     "referer": "https://music.163.com/"
   },
   "charts": [

@@ -55,11 +55,20 @@ class LumeSourceStore {
       await prefs.setBool(_seededKey, true);
       added = true;
     } else {
-      final existing = rules.map((rule) => rule.id).toSet();
+      final indexById = <String, int>{
+        for (var i = 0; i < rules.length; i++) rules[i].id: i,
+      };
       for (final rule in builtins) {
-        if (existing.contains(rule.id)) continue;
-        rules.add(rule);
-        added = true;
+        final index = indexById[rule.id];
+        if (index == null) {
+          indexById[rule.id] = rules.length;
+          rules.add(rule);
+          added = true;
+        } else if (rule.version > rules[index].version) {
+          // 内置规则升级：替换规则内容，保留用户手动设置的启用状态。
+          rules[index] = rule.copyWith(enabled: rules[index].enabled);
+          added = true;
+        }
       }
     }
     // 老版本内置过官方直链源（网易云官方 outer、iTunes 试听），听歌改用

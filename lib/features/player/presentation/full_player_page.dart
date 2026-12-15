@@ -686,6 +686,7 @@ class _PlayerLyricsPage extends ConsumerWidget {
     final isPlaying = ref.watch(
       playbackControllerProvider.select((s) => s.isPlaying),
     );
+    final playbackSpeed = ref.watch(playbackSpeedProvider);
     // 有正在播放的歌曲但歌词控制器还没针对它发起加载时的兜底判断，
     // 避免首帧闪现「暂无歌词」。
     final playingSongId = ref.watch(
@@ -758,6 +759,7 @@ class _PlayerLyricsPage extends ConsumerWidget {
                     lines: lyricState.lines,
                     currentTimeMs: position.inMilliseconds,
                     isPlaying: isPlaying,
+                    playbackSpeed: playbackSpeed,
                     fontSizeRate: watchFontRate * layoutScale,
                     fontFamily: watchFontFamily,
                     fontWeight: watchFontWeight,

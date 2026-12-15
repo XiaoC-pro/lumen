@@ -8,10 +8,27 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/models/lyric_line.dart';
 
+/// 按当前倍速推算锚点之后经过的歌词位置（毫秒）。
+///
+/// 歌词 WebView 的进度由锚点 + 本地时钟插值；如果音频倍速是 1.5x 而 JS 时钟
+/// 仍按 1x 走，歌词会越来越慢，每次 Dart 重新锚定又会跳一下，表现为
+/// 「歌曲和歌词速度不一致」。这里和 JS 侧都按 [playbackSpeed] 推进。
+int extrapolateLyricPositionMs({
+  required int anchorPositionMs,
+  required int anchorWallMs,
+  required int nowMs,
+  double playbackSpeed = 1.0,
+}) {
+  final elapsed = nowMs - anchorWallMs;
+  if (elapsed <= 0) return anchorPositionMs;
+  return anchorPositionMs + (elapsed * playbackSpeed).round();
+}
+
 class AmllLyricPlayer extends StatefulWidget {
   final List<LyricLine> lines;
   final int currentTimeMs;
   final bool isPlaying;
+  final double playbackSpeed;
   final String fontFamily;
   final double fontSizeRate;
   final int fontWeight;
@@ -30,6 +47,7 @@ class AmllLyricPlayer extends StatefulWidget {
     required this.lines,
     required this.currentTimeMs,
     this.isPlaying = false,
+    this.playbackSpeed = 1.0,
     this.fontFamily = '',
     this.fontSizeRate = 1.0,
     this.fontWeight = 600,
@@ -216,14 +234,20 @@ try{eval(atob("$jsB64"))}catch(e){}
   if(typeof bridge.setAnchor==='function')return;
   var rawSet=bridge.setCurrentTime.bind(bridge);
   var rawPlaying=bridge.setPlaying.bind(bridge);
-  var base=0, anchorTick=performance.now(), playing=false, raf=0;
-  bridge.setAnchor=function(ms,isPlaying){
+  var base=0, anchorTick=performance.now(), playing=false, raf=0, rate=1, lastTick=0;
+  function clampedRate(v){
+    var r=Number(v);
+    return isFinite(r)&&r>0.1&&r<=3?r:1;
+  }
+  bridge.setAnchor=function(ms,isPlaying,playbackRate){
     base=Number(ms)||0; anchorTick=performance.now();
+    if(playbackRate!==undefined)rate=clampedRate(playbackRate);
     if(isPlaying!==undefined){
       var p=!!isPlaying;
       if(p!==playing){playing=p;rawPlaying(p);}
     }
     rawSet(base,true);
+    lastTick=performance.now();
   };
   bridge.setPlaying=function(p){
     playing=!!p; anchorTick=performance.now(); rawPlaying(p);
@@ -231,11 +255,21 @@ try{eval(atob("$jsB64"))}catch(e){}
   function blocked(){
     return typeof bridge.isUserInteracting==='function'&&bridge.isUserInteracting();
   }
+  function tick(){
+    if(!playing||blocked())return;
+    rawSet(base+(performance.now()-anchorTick)*rate,true);
+    lastTick=performance.now();
+  }
   function loop(now){
-    if(playing&&!blocked())rawSet(base+(now-anchorTick),true);
+    tick();
     raf=requestAnimationFrame(loop);
   }
   raf=requestAnimationFrame(loop);
+  // WKWebView 的 rAF 可能被节流或暂停（切页面/低功耗），音频却还在播放。
+  // 定时器兜底让歌词时钟继续按倍速推进，避免恢复后突然跳一大段。
+  setInterval(function(){
+    if(performance.now()-lastTick>50)tick();
+  },100);
   document.addEventListener('visibilitychange',function(){
     if(document.hidden){if(raf){cancelAnimationFrame(raf);raf=0;}}
     else if(!raf){raf=requestAnimationFrame(loop);}
@@ -353,15 +387,10 @@ try{eval(atob("$jsB64"))}catch(e){}
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    final drift = (positionMs - _anchorPositionMs).abs();
-    if (isPlaying && _ticker.isActive && drift <= 300) {
-      final correction = ((positionMs - _anchorPositionMs) * 0.50).round();
-      _anchorPositionMs = _anchorPositionMs + correction;
-      _anchorWallMs = now;
-    } else {
-      _anchorPositionMs = positionMs;
-      _anchorWallMs = now;
-    }
+    // 直接采用播放器给出的真实位置，不做 50% 平滑：平滑会在每次锚定时留下
+    // 最多数百毫秒的滞后，且倍速变化时滞后会累积，表现为歌词慢半拍。
+    _anchorPositionMs = positionMs;
+    _anchorWallMs = now;
     if (isPlaying && !_ticker.isActive) {
       _ticker.start();
     } else if (!isPlaying && _ticker.isActive) {
@@ -391,13 +420,21 @@ try{eval(atob("$jsB64"))}catch(e){}
     final now = DateTime.now().millisecondsSinceEpoch;
     if (!force && now - _lastAnchorPushMs < _anchorPushIntervalMs) return;
     _lastAnchorPushMs = now;
-    final anchorMs = _anchorPositionMs + now - _anchorWallMs;
+    final anchorMs = extrapolateLyricPositionMs(
+      anchorPositionMs: _anchorPositionMs,
+      anchorWallMs: _anchorWallMs,
+      nowMs: now,
+      playbackSpeed: widget.playbackSpeed,
+    );
     _timeUpdateInFlight = true;
     final controller = _controller!;
+    final speed = widget.playbackSpeed.isFinite && widget.playbackSpeed > 0
+        ? widget.playbackSpeed
+        : 1.0;
     try {
       await controller.evaluateJavascript(
         source:
-            'AmllBridge.setAnchor($anchorMs,${widget.isPlaying ? 'true' : 'false'})',
+            'AmllBridge.setAnchor($anchorMs,${widget.isPlaying ? 'true' : 'false'},$speed)',
       );
     } catch (_) {
     } finally {
@@ -859,8 +896,11 @@ try{eval(atob("$jsB64"))}catch(e){}
     }
     if (!widget.isActive) return;
     final playChanged = oldWidget.isPlaying != widget.isPlaying;
+    final speedChanged = oldWidget.playbackSpeed != widget.playbackSpeed;
     final seeked = (widget.currentTimeMs - oldWidget.currentTimeMs).abs() > 500;
-    if (oldWidget.currentTimeMs != widget.currentTimeMs || playChanged) {
+    if (oldWidget.currentTimeMs != widget.currentTimeMs ||
+        playChanged ||
+        speedChanged) {
       _syncAnchor(widget.currentTimeMs, widget.isPlaying);
     }
     if (!_ready || _controller == null) return;
@@ -870,7 +910,7 @@ try{eval(atob("$jsB64"))}catch(e){}
     if (playChanged) {
       _sendPlaying(widget.isPlaying);
       unawaited(_sendAnchor(force: true));
-    } else if (seeked) {
+    } else if (seeked || speedChanged) {
       unawaited(_sendAnchor(force: true));
     }
     final displayChanged =
