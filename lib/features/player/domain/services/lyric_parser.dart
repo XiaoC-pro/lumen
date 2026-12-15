@@ -90,11 +90,34 @@ String _stripWordTags(String text) => text
     .replaceAll(_lrcInlineTagRegExp, '')
     .trim();
 
+final RegExp _leadingLrcTagRegExp = RegExp(
+  r'^\[(\d{1,2}):(\d{2})\.(\d{2,3})\]',
+);
+
+/// 消费行首连续的时间标签，支持一行多个时间戳的 LRC（如网易云的
+/// `[01:53.21][00:17.23]泪 有点咸…`）。只消费紧贴行首的标签，正文中的
+/// 逐字标签（`[00:12.00]我[00:12.30]感`）留给 [_parseInterleavedWords] 处理。
+_LeadingLrcTags _consumeLeadingLrcTags(String line, int globalOffset) {
+  final timestampsMs = <int>[];
+  var rest = line;
+  while (true) {
+    final match = _leadingLrcTagRegExp.firstMatch(rest);
+    if (match == null) break;
+    final minutes = int.parse(match.group(1)!);
+    final seconds = int.parse(match.group(2)!);
+    var msStr = match.group(3)!;
+    if (msStr.length == 2) msStr = '${msStr}0';
+    final ms = int.parse(msStr);
+    timestampsMs.add(minutes * 60000 + seconds * 1000 + ms + globalOffset);
+    rest = rest.substring(match.end).trimLeft();
+  }
+  return _LeadingLrcTags(timestampsMs, rest);
+}
+
 List<LyricLine> parseLrc(String lrcText, {String? tlyric, String? rlyric}) {
   if (lrcText.isEmpty) return [];
 
   final lines = <_RawLrcLine>[];
-  final lineRegExp = RegExp(r'^\[(\d{1,2}):(\d{2})\.(\d{2,3})\](.*)$');
   final wordTagRegExp = RegExp(r'<\d{1,2}:\d{2}\.\d{2,3}>');
   final offsetRegExp = RegExp(r'^\[offset:(-?\d+)\]$');
 
@@ -110,8 +133,8 @@ List<LyricLine> parseLrc(String lrcText, {String? tlyric, String? rlyric}) {
       continue;
     }
 
-    final match = lineRegExp.firstMatch(trimmed);
-    if (match == null) {
+    final leading = _consumeLeadingLrcTags(trimmed, globalOffset);
+    if (leading.timestampsMs.isEmpty) {
       // 无行首时间戳但含交错式标签的行（`我[02:13.20]感[02:13.64]`）：
       // 补偿解析为词级时间轴，避免整行丢弃或标签以文本显示。
       final interWords = _parseInterleavedWords(trimmed, -1);
@@ -127,13 +150,24 @@ List<LyricLine> parseLrc(String lrcText, {String? tlyric, String? rlyric}) {
       continue;
     }
 
-    final minutes = int.parse(match.group(1)!);
-    final seconds = int.parse(match.group(2)!);
-    var msStr = match.group(3)!;
-    if (msStr.length == 2) msStr = '${msStr}0';
-    final ms = int.parse(msStr);
-    var text = match.group(4)?.trim() ?? '';
-    final timestampMs = minutes * 60000 + seconds * 1000 + ms + globalOffset;
+    final timestampsMs = leading.timestampsMs;
+    var text = leading.rest.trim();
+    if (text.isEmpty) continue;
+
+    if (timestampsMs.length > 1) {
+      // 同一句歌词在歌曲里多次出现时，网易云等来源会把多个时间戳并排在
+      // 行首（`[01:53.21][00:17.23]泪 有点咸…`）。只取第一个时间戳会丢掉
+      // 前面那次出现，这里按每个时间戳展开成独立歌词行。
+      text = text.replaceAll(wordTagRegExp, '');
+      text = text.replaceAll(_lrcInlineTagRegExp, '').trim();
+      if (text.isEmpty) continue;
+      for (final timestampMs in timestampsMs) {
+        lines.add(_RawLrcLine(timestampMs: timestampMs, text: text));
+      }
+      continue;
+    }
+
+    final timestampMs = timestampsMs.first;
 
     // 交错式逐字标签（`[00:12.00]我[00:12.30]感[00:13.00]觉`）：
     // 解析为词级时间轴，标签不再作为文本显示。
@@ -217,6 +251,12 @@ class _RawLrcLine {
   const _RawLrcLine({required this.timestampMs, required this.text, this.words});
 }
 
+class _LeadingLrcTags {
+  final List<int> timestampsMs;
+  final String rest;
+  const _LeadingLrcTags(this.timestampsMs, this.rest);
+}
+
 /// Remove timed word tags like `(37196,207)` or `（37196，207）`
 /// from romanization text so only the readable text remains.
 String _stripTimedWordTags(String text) {
@@ -230,22 +270,20 @@ Map<int, String> _parseTranslationLrc(String? lrcText) {
   if (lrcText == null || lrcText.isEmpty) return {};
 
   final result = <int, String>{};
-  final lineRegExp = RegExp(r'^\[(\d{1,2}):(\d{2})\.(\d{2,3})\](.*)$');
 
   for (final rawLine in lrcText.split('\n')) {
-    final match = lineRegExp.firstMatch(rawLine.trim());
-    if (match == null) continue;
+    final trimmed = rawLine.trim();
+    if (trimmed.isEmpty) continue;
+    final leading = _consumeLeadingLrcTags(trimmed, 0);
+    if (leading.timestampsMs.isEmpty) continue;
 
-    final minutes = int.parse(match.group(1)!);
-    final seconds = int.parse(match.group(2)!);
-    var msStr = match.group(3)!;
-    if (msStr.length == 2) msStr = '${msStr}0';
-    final ms = int.parse(msStr);
-    final text = _stripTimedWordTags(match.group(4)?.trim() ?? '');
+    var text = _stripTimedWordTags(leading.rest.trim());
+    text = text.replaceAll(_lrcInlineTagRegExp, '').trim();
     if (text.isEmpty) continue;
 
-    final timestampMs = minutes * 60000 + seconds * 1000 + ms;
-    result[timestampMs] = text;
+    for (final timestampMs in leading.timestampsMs) {
+      result[timestampMs] = text;
+    }
   }
 
   return result;

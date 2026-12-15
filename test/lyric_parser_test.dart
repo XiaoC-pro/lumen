@@ -162,5 +162,52 @@ void main() {
       expect(lines[0].translatedLyric, isNull);
       expect(lines[1].translatedLyric, '第一句翻译');
     });
+
+    test('expands repeated leading timestamps into separate lines', () {
+      final lines = parseLrc(
+        '[00:00.000] 作词 : Yao Ruo Long\n'
+        '[01:53.21][00:17.23]泪 有点咸 有点甜\n'
+        '[03:12.34][02:40.27][01:04.51]深情一眼 挚爱万年\n',
+      );
+
+      expect(
+        lines.map((l) => l.startTimeMs).toList(),
+        [0, 17230, 64510, 113210, 160270, 192340],
+      );
+      expect(lines.map((l) => l.plainText).toList(), [
+        '作词 : Yao Ruo Long',
+        '泪 有点咸 有点甜',
+        '深情一眼 挚爱万年',
+        '泪 有点咸 有点甜',
+        '深情一眼 挚爱万年',
+        '深情一眼 挚爱万年',
+      ]);
+      expect(lines[2].endTimeMs, 113209);
+      expect(lines.last.endTimeMs, 195340);
+    });
+
+    test('multi-timestamp lines keep matching translations', () {
+      final lines = parseLrc(
+        '[00:00.00] 作词 : Someone\n'
+        '[01:53.21][00:17.23]泪 有点咸 有点甜\n'
+        '[03:12.34][02:40.27][01:04.51]深情一眼\n',
+        tlyric:
+            '[01:53.21][00:17.23]Tears taste a little salty\n'
+            '[03:12.34][02:40.27][01:04.51]One deep glance\n',
+      );
+
+      expect(
+        lines.where((l) => l.startTimeMs == 17230).single.translatedLyric,
+        'Tears taste a little salty',
+      );
+      expect(
+        lines.where((l) => l.startTimeMs == 64510).single.translatedLyric,
+        'One deep glance',
+      );
+      expect(
+        lines.where((l) => l.startTimeMs == 113210).single.translatedLyric,
+        'Tears taste a little salty',
+      );
+    });
   });
 }
