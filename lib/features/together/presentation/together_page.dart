@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../player/application/playback_controller.dart';
 import '../../player/domain/models/playback_state.dart';
 import '../application/together_providers.dart';
+import '../data/relay_server_store.dart';
 import '../domain/room_models.dart';
 import '../domain/room_protocol.dart';
+import '../domain/together_address.dart';
 
 /// 「一起听」页面：开房 / 进房 / 房间内同步状态与聊天。
 ///
@@ -36,6 +38,7 @@ class _TogetherPageState extends ConsumerState<TogetherPage> {
 
   bool _busy = false;
   String? _error;
+  List<RelayServerEntry> _relayServers = const [];
 
   @override
   void initState() {
@@ -43,11 +46,86 @@ class _TogetherPageState extends ConsumerState<TogetherPage> {
     // 扫描局域网房间（页面活着的时候才扫）。
     ref.read(lanRoomsProvider);
     unawaited(_loadNickname());
+    unawaited(_loadRelays());
+    _relayController.addListener(_onRelayTextChanged);
+  }
+
+  void _onRelayTextChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadNickname() async {
     final name = await ref.read(togetherSelfNameProvider.future);
     if (mounted) _nicknameController.text = name;
+  }
+
+  Future<void> _loadRelays() async {
+    final saved = await RelayServerStore.load();
+    final servers = RelayServerStore.withBuiltins(saved);
+    final selected = await RelayServerStore.loadSelected();
+    if (!mounted) return;
+    setState(() {
+      _relayServers = servers;
+      if (selected.isNotEmpty) {
+        _relayController.text = selected;
+      } else if (servers.isNotEmpty) {
+        _relayController.text = servers.first.url;
+      }
+    });
+  }
+
+  bool _isBuiltinRelay(String url) {
+    final canonical = url.trim();
+    for (final entry in RelayServerStore.builtinPublicServers) {
+      try {
+        if (TogetherAddress.displayRelay(entry.url) == canonical) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  Future<void> _saveCurrentRelay() async {
+    final raw = _relayController.text.trim();
+    if (raw.isEmpty) {
+      if (mounted) setState(() => _error = '先填写中继地址');
+      return;
+    }
+    String normalized;
+    try {
+      normalized = TogetherAddress.displayRelay(raw);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+      return;
+    }
+    final servers = await RelayServerStore.add(name: '', url: normalized);
+    await RelayServerStore.saveSelected(normalized);
+    if (!mounted) return;
+    setState(() {
+      _relayServers = RelayServerStore.withBuiltins(servers);
+      _relayController.text = normalized;
+      _error = null;
+    });
+  }
+
+  Future<void> _removeCurrentRelay() async {
+    final raw = _relayController.text.trim();
+    String normalized;
+    try {
+      normalized = TogetherAddress.displayRelay(raw);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+      return;
+    }
+    final saved = await RelayServerStore.removeByUrl(normalized);
+    final servers = RelayServerStore.withBuiltins(saved);
+    await RelayServerStore.saveSelected(
+      servers.isEmpty ? '' : servers.first.url,
+    );
+    if (!mounted) return;
+    setState(() {
+      _relayServers = servers;
+      _relayController.text = servers.isEmpty ? '' : servers.first.url;
+    });
   }
 
   @override
@@ -292,26 +370,79 @@ class _TogetherPageState extends ConsumerState<TogetherPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('跨网络（公网中继）', style: theme.textTheme.titleMedium),
+                Text('跨网络（公共服务器 / 中继）', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 4),
                 Text(
-                  '不同 WiFi / 不同城市时用中继：仓库里的 server/lume-relay 是一个零依赖'
-                  '单文件 Dart 服务（dart run lume_relay.dart --port 47830），扔到任意'
-                  '有公网的小机器就能用。房主点「用中继开房」拿房号，房客填同一个中继'
-                  '地址和房号加入。',
+                  '不同 WiFi / 不同城市时不用开端口：直接选下面的免费公共服务器'
+                  '（也可以填自建 lume-relay 或自己的 MQTT 服务器）。房主点「用中继开房」'
+                  '拿房号，房客选同一个服务器、填房号加入即可。',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 10),
+                if (_relayServers.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(
+                      'relay-${_relayServers.map((e) => e.url).join(',')}',
+                    ),
+                    initialValue: _relayServers.any(
+                      (e) => e.url == _relayController.text.trim(),
+                    )
+                        ? _relayController.text.trim()
+                        : null,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: '选择中继服务器',
+                      hintText: '从已保存的服务器中选择',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final server in _relayServers)
+                        DropdownMenuItem<String>(
+                          value: server.url,
+                          child: Text(
+                            server.name == server.url
+                                ? server.url
+                                : '${server.name} · ${server.url}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _relayController.text = value);
+                      unawaited(RelayServerStore.saveSelected(value));
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: _relayController,
-                  decoration: const InputDecoration(
-                    labelText: '中继地址',
-                    hintText: 'http://你的域名:47830',
+                  decoration: InputDecoration(
+                    labelText: '服务器地址',
+                    hintText: 'mqtts://broker.emqx.io:8084/mqtt 或 http://1.2.3.4:47830',
                     isDense: true,
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: '保存当前地址为服务器',
+                      onPressed: _busy ? null : () => _run(_saveCurrentRelay),
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                if (_relayServers.any(
+                      (e) => e.url == _relayController.text.trim(),
+                    ) &&
+                    !_isBuiltinRelay(_relayController.text))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _busy ? null : () => _run(_removeCurrentRelay),
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      label: const Text('删除当前服务器'),
+                    ),
+                  ),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(

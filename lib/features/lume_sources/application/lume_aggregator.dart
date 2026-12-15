@@ -940,7 +940,14 @@ class LumeAggregator {
 
     void scan(String segment) {
       final s = segment.toLowerCase();
-      if (RegExp(r'\blive\b|现场|演唱会|综艺|声生不息|音乐现场').hasMatch(s)) {
+      // 音乐节 / 艺术节 / 巡演 / 音乐会 / 晚会等现场演出也算 Live 版本，
+      // 否则「怪物 (2023云思妙想音乐艺术节洛杉矶站)」这类标题会被当成原版，
+      // 在歌手页点歌时被竞速抢先播放。
+      if (RegExp(
+        r'\blive\b|现场|演唱会|综艺|声生不息|音乐现场|'
+        r'音乐节|艺术节|音乐艺术节|巡回|巡演|音乐会|音乐盛典|盛典|'
+        r'晚会|歌会|演出|\bconcert\b|\bfestival\b|\btour\b|\bshowcase\b',
+      ).hasMatch(s)) {
         tags.add('live');
       }
       if (RegExp(

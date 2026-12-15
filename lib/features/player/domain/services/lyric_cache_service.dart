@@ -48,7 +48,7 @@ class LyricCacheService {
     // 歌词缓存必须按这个真实播放身份区分版本；同时让 v2 时代按错版本写入
     // 的缓存自然失效。
     final trackId = lx['lumeTrackId']?.toString() ?? '';
-    return 'lume-lyric-v3::$base::${song.duration}::$ruleId::$trackId';
+    return 'lume-lyric-v4::$base::${song.duration}::$ruleId::$trackId';
   }
 
   /// 同步读取内存缓存（命中即返回，无 await）。

@@ -3,10 +3,19 @@
 一个干净、免费、能和朋友「一起听」的音乐播放器。Flutter 一套代码，安卓和 iOS 同源。
 没有广告、没有登录、没有会员墙：能放什么，取决于你挂了哪些**源规则**。
 
-**当前版本：`2.0.4`**
-- 安卓：`Lume-2.0.4-Android.apk`
-- iOS：`Lume-2.0.4-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
-- 版本号统一使用数字语义化版本（`2.0.4`），不再使用 `c1`/`b2` 这类字母命名。
+**当前版本：`2.0.5`**
+- 安卓：`Lume-2.0.5-Android.apk`
+- iOS：`Lume-2.0.5-ios.ipa`（未签名，用 AltStore / SideStore / TrollStore 自签安装）
+- 版本号统一使用数字语义化版本（`2.0.5`），不再使用 `c1`/`b2` 这类字母命名。
+
+**2.0.5 更新**
+- 修复《怪物》(YOASOBI) 这类歌从歌手页进入会播到 Live 版的问题：版本识别新增「音乐节 / 巡演 / 演唱会 / 音乐会 / 盛典 / 晚会 / 演出 / festival / tour / concert」等现场演出关键词，版本不一致的同名候选不再混用。
+- 修复「一起听」在 UU 加速器联机房 / 局域网粘贴 `IP:端口`（或 `ws://IP:端口/ws`）时出现 `Invalid port` 错误：房主地址统一解析成干净的主机与端口。
+- 一起听跨网络连接支持选择公共服务器：内置 EMQX / Mosquitto 免费公共 MQTT 服务器，也支持保存、切换、删除自建中继或自己的服务器地址；房主与房客选同一服务器即可跨网络一起听。
+- 修复一起听的功能缺口：房主收到房客的播放 / 暂停 / 切歌 / 拖动进度命令后真正执行；房间设置变更（允许房客控制、房名）正确同步。
+- 音质切换如实显示：切到「无损」但当前音源只能给 320K/128K 时，沿音质链回退并用实际拿到的音质更新底部标签，同时提示「当前音源暂不支持无损，已使用 320K」。
+- 歌词兜底接入 QQ 音乐与 LRCLIB 歌词源（网易云 / 咪咕 / 酷狗 / QQ / LRCLIB），网易云与 QQ 命中时自动带出翻译歌词；歌词兜底按播放版本匹配，补充部分外语歌（如 SennaRin《IVORY TOWER》）的歌词。
+- 歌词缓存 key 升级到 v4，之前的旧缓存自动失效并重新拉取带翻译的歌词。
 
 **2.0.4 更新**
 - 修复《三人游》这类「歌词与音频版本对不上」的问题：多源聚合的同一首歌可能混着原版、剪辑版、Live 版等不同时长的音频；此前播放解析直接选出最快的候选，歌词却按搜索列表那一条的时长去查，于是对不上。现在解析结果会把**实际命中播放的那个候选**的规则 / 曲目 id / 时长写回歌曲，歌词兜底、歌词缓存与下载歌词都以真正在播的版本为准。
@@ -160,18 +169,18 @@ App 里「源规则 → 镜像地址」填一个 JSON 索引地址
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
-# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.4-Android.apk
+# 产物：build/app/outputs/flutter-apk/app-release.apk → Lume-2.0.5-Android.apk
 ```
 
 **iOS 不需要 Mac**：推 tag 就会由 GitHub Actions 的 `macos-latest` 构建未签名 IPA 并发布 Release。
 
 ```bash
-git tag v2.0.4 && git push gh v2.0.4
+git tag v2.0.5 && git push gh v2.0.5
 ```
 
 流水线（[.github/workflows/build.yml](.github/workflows/build.yml)）跑两个 job：
-- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.4-Android.apk`
-- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.4-ios.ipa`
+- `android`：ubuntu + JDK 17 + Flutter 3.50.3 → `Lume-2.0.5-Android.apk`
+- `ios`：macos + Xcode → `flutter build ios --no-codesign` → 打包 `Lume-2.0.5-ios.ipa`
 
 未签名 IPA 通过 AltStore / SideStore（自签 7 天）或 TrollStore（免签）安装；
 有开发者账号的话把证书塞进 CI 即可直接出可安装签名包。

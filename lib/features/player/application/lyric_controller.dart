@@ -353,12 +353,19 @@ class LyricController extends StateNotifier<LyricState> {
       }
 
       // 聚合源的歌 id 是各站点自己的编号，按 id 查歌词基本全落空。
-      // 这里按「歌名 + 歌手」补一次（网易云 → 酷狗），只在真的没歌词时才发请求。
+      // 这里按「歌名 + 歌手」补一次（网易云带着翻译，另并发查询咪咕/酷狗/QQ/LRCLIB），
+      // 只在真的没歌词时才发请求。
       if ((lrc == null || lrc.isEmpty) &&
           (crlyric == null || crlyric.isEmpty) &&
           LumeLyricLookup.appliesTo(song)) {
         try {
-          lrc = await _lumeLyricLookup.lrcFor(song).timeout(_lyricFetchTimeout);
+          final bundle = await _lumeLyricLookup
+              .lyricsFor(song)
+              .timeout(_lyricFetchTimeout);
+          lrc = bundle?.lrc;
+          if (tlyric == null || tlyric.isEmpty) {
+            tlyric = bundle?.tlyric;
+          }
         } catch (_) {
           lrc = null;
         }

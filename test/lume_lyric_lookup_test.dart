@@ -135,4 +135,114 @@ void main() {
     );
     expect(await lookup.lrcFor(song), contains('测试歌词'));
   });
+
+  test('网易云命中时同时带回 tlyric 翻译', () async {
+    final body = List.generate(8, (i) => '[00:0$i.00]Ivory line $i\n').join();
+    final transBody =
+        List.generate(8, (i) => '[00:0$i.00]象牙塔翻译 $i\n').join();
+    final client = MockClient((request) async {
+      final url = request.url.toString();
+      if (url.contains('music.163.com/api/search/get')) {
+        return _json({
+          'result': {
+            'songs': [
+              {
+                'id': 99,
+                'name': 'IVORY TOWER',
+                'artists': [
+                  {'name': 'SennaRin'},
+                  {'name': '澤野弘之'},
+                ],
+                'duration': 213000,
+              }
+            ]
+          }
+        });
+      }
+      if (url.contains('music.163.com/api/song/lyric')) {
+        return _json({
+          'lrc': {'lyric': body},
+          'tlyric': {'lyric': transBody},
+        });
+      }
+      return http.Response('', 404);
+    });
+    final lookup = LumeLyricLookup(
+      client: client,
+      timeout: const Duration(seconds: 2),
+    );
+    const song = Song(
+      id: 'z',
+      title: 'IVORY TOWER',
+      artist: 'SennaRin',
+      album: '',
+      duration: 213,
+    );
+    final bundle = await lookup.lyricsFor(song);
+    expect(bundle, isNotNull);
+    expect(bundle!.lrc, contains('Ivory line'));
+    expect(bundle.tlyric, contains('象牙塔翻译'));
+  });
+
+  test('网易云/咪咕/酷狗落空时 QQ 歌词兜底并带回翻译', () async {
+    final body = List.generate(8, (i) => '[00:0$i.00]QQ line $i\n').join();
+    final transBody =
+        List.generate(8, (i) => '[00:0$i.00]QQ 翻译 $i\n').join();
+    final client = MockClient((request) async {
+      final url = request.url.toString();
+      if (url.contains('music.163.com/api/search/get')) {
+        return _json({
+          'result': {'songs': []}
+        });
+      }
+      if (url.contains('app.c.nf.migu.cn')) {
+        return _json({
+          'songResultData': {'result': []}
+        });
+      }
+      if (url.contains('krcs.kugou.com/search')) {
+        return _json({'candidates': []});
+      }
+      if (url.contains('c.y.qq.com/soso/fcgi-bin/client_search_cp')) {
+        return _json({
+          'data': {
+            'song': {
+              'list': [
+                {
+                  'songmid': 'ABC123',
+                  'songname': 'IVORY TOWER',
+                  'singer': [
+                    {'name': 'SennaRin'}
+                  ],
+                  'interval': 213,
+                }
+              ]
+            }
+          }
+        });
+      }
+      if (url.contains('c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg')) {
+        return _json({'lyric': body, 'trans': transBody});
+      }
+      if (url.contains('lrclib.net/api/search')) {
+        return _json([]);
+      }
+      return http.Response('', 404);
+    });
+    final lookup = LumeLyricLookup(
+      client: client,
+      timeout: const Duration(seconds: 2),
+    );
+    const song = Song(
+      id: 'q',
+      title: 'IVORY TOWER',
+      artist: 'SennaRin',
+      album: '',
+      duration: 213,
+    );
+    final bundle = await lookup.lyricsFor(song);
+    expect(bundle, isNotNull);
+    expect(bundle!.lrc, contains('QQ line'));
+    expect(bundle.tlyric, contains('QQ 翻译'));
+  });
 }

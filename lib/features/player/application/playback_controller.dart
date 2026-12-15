@@ -1962,16 +1962,26 @@ class PlaybackController extends StateNotifier<PlaybackState>
       if (_currentPlayRequestId != requestId) return;
       await _audioHandler.play();
       if (_currentPlayRequestId != requestId) return;
+      final actualQuality = updatedSong.sourceQuality ?? quality;
       state = state.copyWith(
         isLoading: false,
         isPlaying: true,
         // 用插件实际解析到的音质回填，避免 UI 显示与真实流不一致
         // （例如插件把 flac 降级成 320k 时仍显示「无损」）。
-        currentQuality: updatedSong.sourceQuality ?? quality,
+        currentQuality: actualQuality,
         currentSong: updatedSong,
       );
       _finishQualitySwitch(requestId);
-      onMessage?.call(tr('已切换到 ${_getQualityDisplayName(quality)}'));
+      if (actualQuality == quality) {
+        onMessage?.call(tr('已切换到 ${_getQualityDisplayName(actualQuality)}'));
+      } else {
+        onMessage?.call(
+          tr(
+            '当前音源暂不支持${_getQualityDisplayName(quality)}，'
+            '已使用 ${_getQualityDisplayName(actualQuality)}',
+          ),
+        );
+      }
     } catch (e) {
       if (_currentPlayRequestId != requestId) return;
       // 恢复原音源

@@ -93,8 +93,8 @@ void main() {
     final b = _song(duration: 169, ruleId: 'kuwo', trackId: '475478481');
 
     expect(LyricCacheService.keyFor(a), isNot(LyricCacheService.keyFor(b)));
-    expect(LyricCacheService.keyFor(a), startsWith('lume-lyric-v3::'));
-    expect(LyricCacheService.keyFor(b), startsWith('lume-lyric-v3::'));
+    expect(LyricCacheService.keyFor(a), startsWith('lume-lyric-v4::'));
+    expect(LyricCacheService.keyFor(b), startsWith('lume-lyric-v4::'));
     expect(LyricCacheService.keyFor(a), isNot(startsWith('lume-lyric-v2::')));
   });
 

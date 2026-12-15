@@ -3,12 +3,20 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mintmusic/features/player/domain/models/song.dart';
 
+/// 一次歌词兜底查询的结果：原文 + 网易云翻译（有则带）。
+class LumeLyricBundle {
+  const LumeLyricBundle({this.lrc, this.tlyric});
+
+  final String? lrc;
+  final String? tlyric;
+}
+
 /// 给「我们自己的源」补歌词。
 ///
 /// 聚合出来的歌（`lx['lumeRuleId']` 有值）id 是各站点自己的编号，
 /// 原版歌词链路按 id 去查会全部落空，表现就是「大部分歌没歌词」。
-/// 这里改成**按歌名 + 歌手**去三家歌词库找：
-/// 网易云（带翻译/逐字）→ 咪咕（华语曲库全、给现成 LRC 直链）→ 酷狗。
+/// 这里改成**按歌名 + 歌手**去几家歌词库并发查找，按优先级取结果：
+/// 网易云（带翻译）→ 咪咕 → 酷狗 → QQ 音乐 → LRCLIB。
 ///
 /// 匹配规则故意收紧：歌名要对得上、歌手也要对得上（≥3 分）才算命中，
 /// 否则「告白气球」会被别人翻唱的歌词顶掉。
@@ -49,6 +57,17 @@ class LumeLyricLookup {
     'Referer': 'https://kugou.com/',
   };
 
+  static const Map<String, String> _qqHeaders = {
+    'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+            '(KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+    'Referer': 'https://y.qq.com/',
+  };
+
+  static const Map<String, String> _lrclibHeaders = {
+    'User-Agent': 'Lume/2.0.5 (https://github.com/XiaoC-pro/lume)',
+  };
+
   /// 是否该由本类兜底：只有聚合源的歌才需要。
   static bool appliesTo(Song song) {
     final lx = song.lx;
@@ -60,24 +79,64 @@ class LumeLyricLookup {
 
   /// 返回 LRC 文本，拿不到就 null。
   Future<String?> lrcFor(Song song) async {
+    final bundle = await lyricsFor(song);
+    return bundle?.lrc;
+  }
+
+  /// 返回歌词（含网易云翻译），拿不到就 null。
+  Future<LumeLyricBundle?> lyricsFor(Song song) async {
     final title = song.title.trim();
     if (title.isEmpty) return null;
-    for (final provider in <Future<String?> Function(Song, String)>[
-      _fromNetease,
-      _fromMigu,
-      _fromKugou,
-    ]) {
-      final text = await provider(song, title);
-      if (text != null) return text;
+
+    // 所有源并发发出请求，按优先级取第一个命中的：网易云优先，但不会被
+    // 慢源拖到超时（外面 lyric_controller 总超时 12s）。
+    final neteaseFuture = _guard(() => _fromNetease(song, title));
+    final others = <Future<LumeLyricBundle?>>[
+      _guard(() => _fromMigu(song, title)),
+      _guard(() => _fromKugou(song, title)),
+      _guard(() => _fromQq(song, title)),
+      _guard(() => _fromLrclib(song, title)),
+    ];
+
+    final netease = await neteaseFuture;
+    final translation = _nonEmpty(netease?.tlyric);
+    final neteaseLrc = _nonEmpty(netease?.lrc);
+    if (neteaseLrc != null) {
+      return LumeLyricBundle(lrc: neteaseLrc, tlyric: translation);
+    }
+    for (final future in others) {
+      final bundle = await future;
+      final lrc = _nonEmpty(bundle?.lrc);
+      if (lrc == null) continue;
+      return LumeLyricBundle(
+        lrc: lrc,
+        tlyric: translation ?? _nonEmpty(bundle?.tlyric),
+      );
     }
     return null;
   }
 
+  Future<LumeLyricBundle?> _guard(
+    Future<LumeLyricBundle?> Function() run,
+  ) async {
+    try {
+      return await run();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
+
   // ---------------------------------------------------------------------------
-  // 网易云
+  // 网易云（带翻译 tlyric）
   // ---------------------------------------------------------------------------
 
-  Future<String?> _fromNetease(Song song, String title) async {
+  Future<LumeLyricBundle?> _fromNetease(Song song, String title) async {
     final search = await _getJson(
       Uri.parse('https://music.163.com/api/search/get'
           '?s=${_keyword(song, title)}&type=1&limit=8'),
@@ -95,7 +154,10 @@ class LumeLyricLookup {
             '?id=$id&lv=-1&kv=-1&tv=-1'),
         headers: _neteaseHeaders,
       );
-      return _dig(lyric, 'lrc.lyric')?.toString();
+      final lrc = _nonEmpty(_dig(lyric, 'lrc.lyric')?.toString());
+      final tlyric = _nonEmpty(_dig(lyric, 'tlyric.lyric')?.toString());
+      if (lrc == null && tlyric == null) return null;
+      return LumeLyricBundle(lrc: lrc, tlyric: tlyric);
     });
   }
 
@@ -103,7 +165,7 @@ class LumeLyricLookup {
   // 咪咕（搜索接口直接给 lyricUrl，一步到位）
   // ---------------------------------------------------------------------------
 
-  Future<String?> _fromMigu(Song song, String title) async {
+  Future<LumeLyricBundle?> _fromMigu(Song song, String title) async {
     final search = await _getJson(
       Uri.parse('https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/search_all.do'
           '?text=${_keyword(song, title)}&pageNo=1&pageSize=10'
@@ -122,7 +184,9 @@ class LumeLyricLookup {
       (item) async {
         final url = item['lyricUrl']?.toString() ?? '';
         if (url.isEmpty) return null;
-        return _getText(Uri.parse(url));
+        final text = await _getText(Uri.parse(url));
+        final lrc = _nonEmpty(text);
+        return lrc == null ? null : LumeLyricBundle(lrc: lrc);
       },
       scorer: _miguScore,
     );
@@ -132,7 +196,7 @@ class LumeLyricLookup {
   // 酷狗（两跳：search → download，content 是 base64）
   // ---------------------------------------------------------------------------
 
-  Future<String?> _fromKugou(Song song, String title) async {
+  Future<LumeLyricBundle?> _fromKugou(Song song, String title) async {
     final buffer = StringBuffer(
       'https://krcs.kugou.com/search?ver=1&man=yes&client=mobi'
       '&keyword=${_keyword(song, title)}',
@@ -174,7 +238,9 @@ class LumeLyricLookup {
         final content = _dig(download, 'content')?.toString();
         if (content == null || content.isEmpty) return null;
         try {
-          return utf8.decode(base64.decode(content), allowMalformed: true);
+          final text = utf8.decode(base64.decode(content), allowMalformed: true);
+          final lrc = _nonEmpty(text);
+          return lrc == null ? null : LumeLyricBundle(lrc: lrc);
         } catch (_) {
           return null;
         }
@@ -184,15 +250,82 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
+  // QQ 音乐（搜索 songmid → 歌词 fcg，有 trans 字段时顺带带上）
+  // ---------------------------------------------------------------------------
+
+  Future<LumeLyricBundle?> _fromQq(Song song, String title) async {
+    final search = await _getJson(
+      Uri.parse('https://c.y.qq.com/soso/fcgi-bin/client_search_cp'
+          '?p=1&n=8&w=${_keyword(song, title)}&format=json&cr=1&new_json=0'),
+      headers: _qqHeaders,
+    );
+    final raw = _dig(search, 'data.song.list');
+    if (raw is! List) return null;
+    final ranked = raw.whereType<Map>().toList()
+      ..sort((a, b) => _qqScore(b, song, title)
+          .compareTo(_qqScore(a, song, title)));
+    return _pick(
+      ranked,
+      song,
+      title,
+      (item) async {
+        final mid = item['songmid']?.toString() ?? '';
+        if (mid.isEmpty) return null;
+        final lyric = await _getJson(
+          Uri.parse('https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg'
+              '?songmid=$mid&format=json&nobase64=1&g_tk=5381'),
+          headers: _qqHeaders,
+        );
+        if (lyric is! Map) return null;
+        final lrc = _nonEmpty(_dig(lyric, 'lyric')?.toString());
+        final trans = _nonEmpty(_dig(lyric, 'trans')?.toString());
+        if (lrc == null && trans == null) return null;
+        return LumeLyricBundle(lrc: lrc, tlyric: trans);
+      },
+      scorer: _qqScore,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // LRCLIB（免费开放歌词库，海外曲库比国内接口全）
+  // ---------------------------------------------------------------------------
+
+  Future<LumeLyricBundle?> _fromLrclib(Song song, String title) async {
+    final artist = song.artist.trim();
+    final search = await _getJson(
+      Uri.https('lrclib.net', '/api/search', {
+        'track_name': _coreTitle(title),
+        if (artist.isNotEmpty && artist != '未知歌手') 'artist_name': artist,
+      }),
+      headers: _lrclibHeaders,
+    );
+    if (search is! List) return null;
+    final ranked = search.whereType<Map>().toList()
+      ..sort((a, b) => _lrclibScore(b, song, title)
+          .compareTo(_lrclibScore(a, song, title)));
+    return _pick(
+      ranked,
+      song,
+      title,
+      (item) async {
+        final synced = _nonEmpty(item['syncedLyrics']?.toString());
+        if (synced == null) return null;
+        return LumeLyricBundle(lrc: synced);
+      },
+      scorer: _lrclibScore,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // 公共：候选打分 + 取最像的那份
   // ---------------------------------------------------------------------------
 
   /// 在按分数排好的候选里挑一份歌词：先要够分，再看长度（越完整越好）。
-  Future<String?> _pick(
+  Future<LumeLyricBundle?> _pick(
     List<Map> ranked,
     Song song,
     String title,
-    Future<String?> Function(Map item) fetch, {
+    Future<LumeLyricBundle?> Function(Map item) fetch, {
     int Function(Map item, Song song, String title)? scorer,
   }) async {
     final scoreOf = scorer ?? _score;
@@ -218,19 +351,30 @@ class LumeLyricLookup {
         return _durationRank(a, wantMs).compareTo(_durationRank(b, wantMs));
       });
     }
-    String? best;
+    String? bestLrc;
+    String? bestTlyric;
     var tries = 0;
     for (final item in eligible) {
       tries++;
       if (tries > 3) break; // 最多试 3 个候选，别把歌词请求拖成秒级
-      final text = await fetch(item);
-      if (text == null) continue;
-      final trimmed = text.trim();
-      if (trimmed.length < _minChars) continue;
-      if (best == null || trimmed.length > best.length) best = trimmed;
-      if (best.length > 600) break; // 已经拿到完整歌词，收工
+      final got = await fetch(item);
+      if (got == null) continue;
+      final lrc = got.lrc?.trim() ?? '';
+      final tlyric = got.tlyric?.trim() ?? '';
+      final hasLrc = lrc.length >= _minChars;
+      final hasTranslation = tlyric.length >= _minChars;
+      if (!hasLrc && !hasTranslation) continue;
+      if (hasLrc && (bestLrc == null || lrc.length > bestLrc.length)) {
+        bestLrc = lrc;
+      }
+      if (hasTranslation &&
+          (bestTlyric == null || tlyric.length > bestTlyric.length)) {
+        bestTlyric = tlyric;
+      }
+      if (bestLrc != null && bestLrc.length > 600) break; // 已经拿到完整歌词，收工
     }
-    return best;
+    if (bestLrc == null && bestTlyric == null) return null;
+    return LumeLyricBundle(lrc: bestLrc, tlyric: bestTlyric);
   }
 
   /// 候选歌词的时长（毫秒）；接口不给或格式不对时返回 null。
@@ -302,21 +446,74 @@ class LumeLyricLookup {
     return score;
   }
 
+  static int _qqScore(Map item, Song song, String title) {
+    var score = _titleScore(
+      item['songname']?.toString() ?? '',
+      title,
+    );
+    final singers = item['singer'];
+    final names = <String>[];
+    if (singers is List) {
+      for (final entry in singers) {
+        if (entry is Map) names.add(entry['name']?.toString() ?? '');
+      }
+    } else if (singers != null) {
+      names.add(singers.toString());
+    }
+    score += _artistScore(names, song.artist);
+    return score;
+  }
+
+  static int _lrclibScore(Map item, Song song, String title) {
+    var score = _titleScore(item['trackName']?.toString() ?? '', title);
+    score += _artistScore(
+      [item['artistName']?.toString() ?? ''],
+      song.artist,
+    );
+    return score;
+  }
+
+  /// 去掉括号里的版本/feat 标注与「 - xxx」后缀，用于歌名比较：
+  /// `IVORY TOWER (feat. SennaRin)` → `IVORY TOWER`。
+  static String _coreTitle(String raw) {
+    var text = raw;
+    text = text.replaceAll(RegExp(r'[\(\[（【][^\)\]）】]*[\)\]）】]'), ' ');
+    text = text.replaceAll(RegExp(r'\s*[-–—]\s*.*$'), ' ');
+    return text.trim();
+  }
+
   static int _titleScore(String candidate, String title) {
-    final name = _norm(candidate);
-    final want = _norm(title);
+    final name = _norm(_coreTitle(candidate));
+    final want = _norm(_coreTitle(title));
     if (name.isEmpty || want.isEmpty) return 0;
     if (name == want) return 2;
     if (name.startsWith(want) || want.startsWith(name)) return 1;
     return 0;
   }
 
+  static const String _artistSplit = r'[/、,&;]|\s+(?:feat\.?|ft\.?|x|vs\.?)\s+';
+
+  static List<String> _artistNames(String raw) {
+    if (raw.trim() == '未知歌手') return const [];
+    return raw
+        .split(RegExp(_artistSplit, caseSensitive: false))
+        .map(_norm)
+        .where((n) => n.isNotEmpty && n != '未知歌手')
+        .toList();
+  }
+
   static int _artistScore(List<String> candidates, String artist) {
-    final want = _norm(artist);
-    if (want.isEmpty || want == '未知歌手') return 0;
-    final names = candidates.map(_norm).where((n) => n.isNotEmpty).toList();
-    if (names.any((n) => n == want)) return 2;
-    if (names.any((n) => n.contains(want) || want.contains(n))) return 1;
+    final wants = _artistNames(artist);
+    if (wants.isEmpty) return 0;
+    final names = <String>[];
+    for (final candidate in candidates) {
+      names.addAll(_artistNames(candidate));
+    }
+    if (names.isEmpty) return 0;
+    if (names.any((n) => wants.contains(n))) return 2;
+    if (names.any((n) => wants.any((w) => n.contains(w) || w.contains(n)))) {
+      return 1;
+    }
     return 0;
   }
 

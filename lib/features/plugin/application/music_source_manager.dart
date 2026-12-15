@@ -1573,14 +1573,25 @@ class MusicSourceManager {
           song,
           quality: quality,
         );
-        if ((resolution == null || resolution.url.trim().isEmpty) &&
-            quality == 'flac') {
-          // 无损解析不到时自动退到 320k，结果如实标成 320k。
-          effectiveQuality = '320k';
-          resolution = await runtime.resolvePlayWithCandidate(
-            song,
-            quality: '320k',
+        if (resolution == null || resolution.url.trim().isEmpty) {
+          // 请求的音质解析不到时沿音质链逐级回退（flac → 320k → 128k），
+          // 并把结果如实标成实际拿到的音质，避免界面显示“切换成功/无损”
+          // 而底层仍是低一档音质。
+          final fallbackChain = _qualityFallbackChain(
+            quality,
+            supported: const <String>['128k', '320k', 'flac'],
           );
+          for (final fallback in fallbackChain) {
+            if (fallback == quality) continue;
+            resolution = await runtime.resolvePlayWithCandidate(
+              song,
+              quality: fallback,
+            );
+            if (resolution != null && resolution.url.trim().isNotEmpty) {
+              effectiveQuality = fallback;
+              break;
+            }
+          }
         }
         if (resolution == null || resolution.url.trim().isEmpty) {
           return const <PluginMusicUrlResult>[];

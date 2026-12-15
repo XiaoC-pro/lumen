@@ -8,9 +8,11 @@ import '../../player/domain/models/playback_state.dart';
 import '../../player/domain/models/song.dart';
 import '../domain/room_models.dart';
 import '../domain/room_protocol.dart';
+import '../domain/together_address.dart';
 import '../domain/track_key.dart';
 import '../data/lan_discovery.dart';
 import '../data/lume_room_server.dart';
+import '../data/mqtt_room_endpoint.dart';
 
 /// 把房间里的曲目描述解析成本地可播放的 [Song]，解析不出来返回 null。
 typedef RoomTrackResolver = Future<Song?> Function(RoomTrack track);
@@ -133,11 +135,19 @@ class TogetherController extends StateNotifier<TogetherState> {
     required int port,
     required String roomId,
   }) {
+    // 用户常直接把 UU 联机房显示的「172.19.163.2:47821」整段粘进来，
+    // 也可能粘贴 ws://.../ws；统一解析出干净的 host 与端口。
+    final parsed = TogetherAddress.parseLanHost(host, defaultPort: port);
     return _connectGuest(
       mode: TogetherMode.lanGuest,
-      uri: Uri.parse('ws://$host:$port/ws'),
+      uri: Uri(
+        scheme: 'ws',
+        host: parsed.host,
+        port: parsed.port,
+        path: '/ws',
+      ),
       roomId: roomId,
-      serverHint: '$host:$port',
+      serverHint: '${parsed.host}:${parsed.port}',
     );
   }
 
@@ -146,14 +156,12 @@ class TogetherController extends StateNotifier<TogetherState> {
     required String relayUrl,
     required String roomId,
   }) {
-    final base = relayUrl.replaceAll(RegExp(r'/+$'), '');
-    final secure = base.startsWith('https://');
-    final hostPart = base.replaceFirst(RegExp('^https?://'), '');
+    final uri = TogetherAddress.relayRoomUri(relayUrl, roomId);
     return _connectGuest(
       mode: TogetherMode.relay,
-      uri: Uri.parse('${secure ? 'wss' : 'ws'}://$hostPart/room/$roomId'),
+      uri: uri,
       roomId: roomId,
-      serverHint: base,
+      serverHint: TogetherAddress.displayRelay(relayUrl),
     );
   }
 
@@ -165,17 +173,16 @@ class TogetherController extends StateNotifier<TogetherState> {
     required String relayUrl,
     String roomName = '我的房间',
   }) async {
-    final base = relayUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    if (base.isEmpty) {
+    if (relayUrl.trim().isEmpty) {
       _setStatus(TogetherStatus.error, error: '先填中继地址，例如 http://1.2.3.4:47830');
       return;
     }
     final code = LumeRoomServer.newRoomCode();
-    final secure = base.startsWith('https://');
-    final hostPart = base.replaceFirst(RegExp('^https?://'), '');
+    final uri = TogetherAddress.relayRoomUri(relayUrl, code);
+    final base = TogetherAddress.displayRelay(relayUrl);
     await _connectGuest(
       mode: TogetherMode.relayHost,
-      uri: Uri.parse('${secure ? 'wss' : 'ws'}://$hostPart/room/$code'),
+      uri: uri,
       roomId: code,
       serverHint: '$base · 房号 $code',
       roomName: roomName,
@@ -208,12 +215,24 @@ class TogetherController extends StateNotifier<TogetherState> {
     await leave();
     _setStatus(TogetherStatus.connecting);
     try {
-      final endpoint = await WebSocketRoomEndpoint.connect(
-        uri: uri,
-        clientId: _selfId,
-        clientName: _selfName,
-        joinData: joinData,
-      );
+      final isMqtt = uri.scheme == 'mqtt' || uri.scheme == 'mqtts';
+      final RoomEndpoint endpoint;
+      if (isMqtt) {
+        endpoint = await MqttRoomEndpoint.connect(
+          uri: uri,
+          roomId: roomId,
+          clientId: _selfId,
+          clientName: _selfName,
+          joinData: joinData,
+        );
+      } else {
+        endpoint = await WebSocketRoomEndpoint.connect(
+          uri: uri,
+          clientId: _selfId,
+          clientName: _selfName,
+          joinData: joinData,
+        );
+      }
       _endpoint = endpoint;
       _bind(endpoint);
       state = state.copyWith(
@@ -465,6 +484,10 @@ class TogetherController extends StateNotifier<TogetherState> {
 
   void _onEvent(RoomEnvelope envelope) {
     switch (envelope.type) {
+      case RoomMessageType.hello:
+        // MQTT 公共服务器没有房间服务端；房主收到新人 hello 就立刻推一次锚点，
+        // 免得房客等 2.5 秒的定时广播才能对齐。
+        if (state.mode.isHost) _publishAnchor(force: true);
       case RoomMessageType.timeSync:
         _sendTimeSync(t0: envelope.ts);
       case RoomMessageType.timeSyncReply:
@@ -479,6 +502,10 @@ class TogetherController extends StateNotifier<TogetherState> {
         _onChat(envelope, system: false);
       case RoomMessageType.system:
         _onChat(envelope, system: true);
+      case RoomMessageType.command:
+        _onRemoteCommand(envelope);
+      case RoomMessageType.roomUpdate:
+        _onRoomUpdate(envelope);
       case RoomMessageType.kicked:
         final reason = envelope.text;
         unawaited(leave());
@@ -496,6 +523,37 @@ class TogetherController extends StateNotifier<TogetherState> {
     if (anchor == null) return;
     state = state.copyWith(anchor: anchor);
     if (!state.mode.isHost) unawaited(_applyAnchor(anchor));
+  }
+
+  /// 中继/服务器广播的房间设置变更（允许房客控制、房名）。
+  void _onRoomUpdate(RoomEnvelope envelope) {
+    final allow = envelope.data['allowGuestControl'];
+    final roomName = envelope.data['roomName']?.toString();
+    final text = envelope.data['roomId']?.toString();
+    state = state.copyWith(
+      allowGuestControl: allow is bool ? allow : state.allowGuestControl,
+      roomName: (roomName != null && roomName.isNotEmpty)
+          ? roomName
+          : state.roomName,
+      roomId: (state.roomId.isEmpty && text != null && text.isNotEmpty)
+          ? text
+          : state.roomId,
+    );
+  }
+
+  /// 房主侧收到房客的播放控制命令（服务器把房客的 room_command 转发给房主）。
+  /// 旧实现没有这个分支，房客点暂停/切歌/拖动进度条全部石沉大海。
+  void _onRemoteCommand(RoomEnvelope envelope) {
+    if (!state.mode.isHost) return;
+    if (!state.allowGuestControl) return;
+    if (envelope.from.isNotEmpty && envelope.from == _selfId) return;
+    final command = envelope.data['command']?.toString() ?? '';
+    if (command.isEmpty) return;
+    final rawPos = envelope.data['positionMs'];
+    final positionMs = rawPos is int
+        ? rawPos
+        : int.tryParse(rawPos?.toString() ?? '');
+    _handleCommand(command, positionMs: positionMs);
   }
 
   void _onPresence(RoomEnvelope envelope) {

@@ -28,6 +28,21 @@ void main() {
       expect(LumeAggregator.versionSignature('Melody'), '');
     });
 
+    test('音乐节/巡演/演唱会等现场演出标题识别为 live 版本', () {
+      expect(
+        LumeAggregator.versionSignature('怪物 (2023云思妙想音乐艺术节洛杉矶站)'),
+        'live',
+      );
+      expect(
+        LumeAggregator.versionSignature(
+          '怪物 (YOASOBI 5th ANNIVERSARY DOME LIVE 2024 “超現実”)',
+        ),
+        'live',
+      );
+      expect(LumeAggregator.versionSignature('怪物'), '');
+      expect(LumeAggregator.versionSignature('Monster'), '');
+    });
+
     test('baseTitle 去掉版本后缀与括号', () {
       expect(LumeAggregator.baseTitle('三人游 (Live)'), '三人游');
       expect(LumeAggregator.baseTitle('三人游（现场版）'), '三人游');
