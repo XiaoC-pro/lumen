@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../player/application/playback_controller.dart';
+import '../../player/domain/models/play_mode.dart';
 import '../../player/domain/models/playback_state.dart';
 import '../../player/domain/models/song.dart';
 import '../domain/room_models.dart';
@@ -35,19 +36,17 @@ class TogetherController extends StateNotifier<TogetherState> {
     required RoomTrackResolver resolveTrack,
     required String selfId,
     required String selfName,
-  })  : _playback = playback,
-        _resolveTrack = resolveTrack,
-        _selfId = selfId,
-        _selfName = selfName,
-        super(
-          TogetherState(
-            selfId: selfId,
-            selfName: selfName,
-            members: [
-              RoomMember(id: selfId, name: selfName, isHost: false),
-            ],
-          ),
-        ) {
+  }) : _playback = playback,
+       _resolveTrack = resolveTrack,
+       _selfId = selfId,
+       _selfName = selfName,
+       super(
+         TogetherState(
+           selfId: selfId,
+           selfName: selfName,
+           members: [RoomMember(id: selfId, name: selfName, isHost: false)],
+         ),
+       ) {
     _playbackSub = _playback.stream.listen(_onLocalPlaybackChanged);
   }
 
@@ -78,6 +77,17 @@ class TogetherController extends StateNotifier<TogetherState> {
   String _localTrackKey = '';
   DateTime? _applyGuardUntil;
   bool _resolving = false;
+  PlaybackAnchor? _queuedAnchor;
+
+  // 房主加载屏障：选曲后先暂停加载，等双方都 ready 再一起起播。
+  int _hostBarrierToken = 0;
+  bool _hostPreparing = false;
+  RoomTrack? _hostPreparingTrack;
+  List<RoomTrack>? _hostPreparingQueue;
+  int _hostPreparingIndex = 0;
+
+  // 用于判断房主本地暂停/拖动（对比上一次广播锚点的预期位置）。
+  bool _lastPublishedPlaying = false;
 
   String get selfId => _selfId;
 
@@ -103,6 +113,8 @@ class TogetherController extends StateNotifier<TogetherState> {
       _server = server;
       _endpoint = server.connectHost(clientId: _selfId);
       _bind(_endpoint!);
+      _playback.setUserActionInterceptor(_onUserAction);
+      _playback.setAutoNextEnabled(true);
       state = state.copyWith(
         mode: TogetherMode.lanHost,
         status: TogetherStatus.connected,
@@ -140,22 +152,14 @@ class TogetherController extends StateNotifier<TogetherState> {
     final parsed = TogetherAddress.parseLanHost(host, defaultPort: port);
     return _connectGuest(
       mode: TogetherMode.lanGuest,
-      uri: Uri(
-        scheme: 'ws',
-        host: parsed.host,
-        port: parsed.port,
-        path: '/ws',
-      ),
+      uri: Uri(scheme: 'ws', host: parsed.host, port: parsed.port, path: '/ws'),
       roomId: roomId,
       serverHint: '${parsed.host}:${parsed.port}',
     );
   }
 
   /// 公网中继（`server/lume-relay`）进房。
-  Future<void> joinRelay({
-    required String relayUrl,
-    required String roomId,
-  }) {
+  Future<void> joinRelay({required String relayUrl, required String roomId}) {
     final uri = TogetherAddress.relayRoomUri(relayUrl, roomId);
     return _connectGuest(
       mode: TogetherMode.relay,
@@ -235,6 +239,10 @@ class TogetherController extends StateNotifier<TogetherState> {
       }
       _endpoint = endpoint;
       _bind(endpoint);
+      _playback.setUserActionInterceptor(_onUserAction);
+      _playback.setAutoNextEnabled(
+        mode != TogetherMode.lanGuest && mode != TogetherMode.relay,
+      );
       state = state.copyWith(
         mode: mode,
         status: TogetherStatus.connected,
@@ -260,6 +268,14 @@ class TogetherController extends StateNotifier<TogetherState> {
   }
 
   Future<void> leave() async {
+    _playback.setUserActionInterceptor(null);
+    _playback.setAutoNextEnabled(true);
+    _hostBarrierToken++;
+    _hostPreparing = false;
+    _hostPreparingTrack = null;
+    _hostPreparingQueue = null;
+    _queuedAnchor = null;
+    _resolving = false;
     _anchorTimer?.cancel();
     _anchorTimer = null;
     _alignTimer?.cancel();
@@ -309,16 +325,37 @@ class TogetherController extends StateNotifier<TogetherState> {
   void _onLocalPlaybackChanged(PlaybackState playback) {
     final song = playback.currentSong;
     final key = song == null ? '' : _trackKeyOf(song);
-    if (state.mode == TogetherMode.idle || state.mode.isHost) {
+    if (state.mode == TogetherMode.idle) return;
+    if (state.mode.isHost) {
+      if (_hostPreparing) {
+        _localTrackKey = key;
+        return;
+      }
       if (key != _localTrackKey) {
         _localTrackKey = key;
-        if (state.mode.isHost && !_isApplyingRemote()) {
-          _publishAnchor(force: true, newEpoch: true);
+        _publishAnchor(
+          force: true,
+          newEpoch: true,
+          positionOverride: playback.position.inMilliseconds,
+          playingOverride: playback.isPlaying,
+        );
+        return;
+      }
+      final anchor = state.anchor;
+      if (anchor != null && anchor.hasTrack) {
+        final expected = _expectedPositionMs(anchor);
+        final drift = (playback.position.inMilliseconds - expected).abs();
+        if (playback.isPlaying != _lastPublishedPlaying || drift > 1500) {
+          _publishAnchor(
+            force: true,
+            positionOverride: playback.position.inMilliseconds,
+            playingOverride: playback.isPlaying,
+          );
         }
       }
       return;
     }
-    if (_isApplyingRemote()) {
+    if (_isApplyingRemote() || _resolving) {
       _localTrackKey = key;
       return;
     }
@@ -329,10 +366,47 @@ class TogetherController extends StateNotifier<TogetherState> {
     }
   }
 
-  void _publishAnchor({bool force = false, bool newEpoch = false}) {
+  void _publishAnchor({
+    bool force = false,
+    bool newEpoch = false,
+    int? positionOverride,
+    bool? playingOverride,
+  }) {
     final endpoint = _endpoint;
     if (endpoint == null || !state.mode.isHost) return;
     final playback = _playback.state;
+    if (_hostPreparing && _hostPreparingTrack != null) {
+      if (newEpoch) {
+        _epoch += 1;
+        _seq = 0;
+      }
+      _seq += 1;
+      _localTrackKey = _hostPreparingTrack!.key;
+      final anchor = PlaybackAnchor(
+        epoch: _epoch,
+        seq: _seq,
+        track: _hostPreparingTrack!,
+        positionMs: 0,
+        playing: false,
+        anchorAtServerMs: _serverNowMs(),
+        queue:
+            _hostPreparingQueue ??
+            playback.queue.take(200).map(_roomTrackOf).toList(growable: false),
+        queueIndex: _hostPreparingIndex,
+        updatedBy: _selfId,
+        updatedByName: _selfName,
+        preparing: true,
+        allowGuestControl: state.allowGuestControl,
+        rate: _playbackRate(),
+      );
+      endpoint.send(
+        RoomMessageType.playbackState,
+        data: {'anchor': anchor.toJson()},
+      );
+      state = state.copyWith(anchor: anchor);
+      _lastPublishedPlaying = false;
+      return;
+    }
     final song = playback.currentSong;
     if (song == null) {
       if (force) {
@@ -347,20 +421,30 @@ class TogetherController extends StateNotifier<TogetherState> {
     }
     _seq += 1;
     _localTrackKey = _trackKeyOf(song);
+    final playing = playingOverride ?? _playback.isPlaying;
+    final positionMs =
+        positionOverride ?? _playback.currentPosition.inMilliseconds;
     final anchor = PlaybackAnchor(
       epoch: _epoch,
       seq: _seq,
       track: _roomTrackOf(song),
-      positionMs: playback.position.inMilliseconds,
-      playing: playback.isPlaying,
+      positionMs: positionMs,
+      playing: playing,
       anchorAtServerMs: _serverNowMs(),
       queue: playback.queue.take(200).map(_roomTrackOf).toList(growable: false),
       queueIndex: playback.currentIndex,
       updatedBy: _selfId,
       updatedByName: _selfName,
+      preparing: false,
+      allowGuestControl: state.allowGuestControl,
+      rate: _playbackRate(),
     );
-    endpoint.send(RoomMessageType.playbackState, data: {'anchor': anchor.toJson()});
+    endpoint.send(
+      RoomMessageType.playbackState,
+      data: {'anchor': anchor.toJson()},
+    );
     state = state.copyWith(anchor: anchor);
+    _lastPublishedPlaying = playing;
   }
 
   // ---------------------------------------------------------------------------
@@ -369,7 +453,9 @@ class TogetherController extends StateNotifier<TogetherState> {
 
   void _alignTick() {
     final anchor = state.anchor;
-    if (anchor == null || state.mode.isHost || state.mode == TogetherMode.idle) {
+    if (anchor == null ||
+        state.mode.isHost ||
+        state.mode == TogetherMode.idle) {
       return;
     }
     final playback = _playback.state;
@@ -379,13 +465,28 @@ class TogetherController extends StateNotifier<TogetherState> {
       state = state.copyWith(driftMs: drift);
     }
     if (!anchor.hasTrack) return;
-    if (anchor.track.key != state.localTrackKey ||
-        playback.currentSong == null) {
-      unawaited(_applyAnchor(anchor));
+    if (anchor.preparing) {
+      if (anchor.track.key != state.localTrackKey &&
+          !_resolving &&
+          state.localState != MemberPlaybackState.unavailable) {
+        unawaited(_applyAnchor(anchor));
+      }
       return;
     }
-    if (_isApplyingRemote()) return;
+    if (anchor.track.key != state.localTrackKey ||
+        playback.currentSong == null) {
+      if (!_resolving && state.localState != MemberPlaybackState.unavailable) {
+        unawaited(_applyAnchor(anchor));
+      }
+      return;
+    }
+    if (_isApplyingRemote() || _resolving) return;
+    if (state.localState != MemberPlaybackState.ready) return;
 
+    final rate = _safeRate(anchor.rate);
+    if ((_playback.currentSpeed - rate).abs() > 0.001) {
+      _guard(() => _playback.setSpeed(rate));
+    }
     if (anchor.playing != playback.isPlaying) {
       _guard(() async {
         if (anchor.playing) {
@@ -411,20 +512,54 @@ class TogetherController extends StateNotifier<TogetherState> {
     return (anchor.positionMs + elapsed * anchor.rate).round();
   }
 
-  Future<void> _applyAnchor(PlaybackAnchor anchor) async {
-    if (_resolving || state.mode.isHost) return;
-    final stale = anchor.epoch < _appliedEpoch ||
+  Future<void> _applyAnchor(PlaybackAnchor anchor, {bool force = false}) async {
+    if (state.mode.isHost || state.mode == TogetherMode.idle) return;
+    final stale =
+        anchor.epoch < _appliedEpoch ||
         (anchor.epoch == _appliedEpoch && anchor.seq <= _appliedSeq);
-    if (stale) return;
+    if (stale && !force) return;
+    if (_resolving) {
+      _queuedAnchor = anchor;
+      return;
+    }
     _appliedEpoch = anchor.epoch;
     _appliedSeq = anchor.seq;
     if (!anchor.hasTrack) return;
 
     _resolving = true;
-    final target = math.max(0, _expectedPositionMs(anchor));
+    final key = anchor.track.key;
+    final sameTrack =
+        state.localTrackKey == key && _playback.state.currentSong != null;
+    if (sameTrack &&
+        state.localState == MemberPlaybackState.unavailable &&
+        !force) {
+      _resolving = false;
+      return;
+    }
     try {
+      if (sameTrack && state.localState == MemberPlaybackState.ready) {
+        if (!anchor.preparing) {
+          await _guardAsync(() async {
+            await _playback.setSpeed(_safeRate(anchor.rate));
+            final expected = math.max(0, _expectedPositionMs(anchor));
+            if (anchor.playing != _playback.isPlaying) {
+              if (anchor.playing) {
+                await _playback.play();
+              } else {
+                await _playback.pause();
+              }
+            }
+            if ((expected - _playback.currentPosition.inMilliseconds).abs() >
+                RoomProtocol.driftThresholdMs) {
+              await _playback.seek(Duration(milliseconds: expected));
+            }
+          });
+        }
+        return;
+      }
+
       state = state.copyWith(
-        localTrackKey: anchor.track.key,
+        localTrackKey: key,
         localState: MemberPlaybackState.buffering,
       );
       _sendMemberState();
@@ -434,27 +569,56 @@ class TogetherController extends StateNotifier<TogetherState> {
         _sendMemberState();
         return;
       }
+      if (state.anchor != null && state.anchor!.track.key != key) {
+        _queuedAnchor = state.anchor;
+        return;
+      }
+      final loaded = await _playback.runAsInternal(() async {
+        await _playback.setQueue([song], autoPlay: false);
+        return _playback.waitUntilReady(timeout: const Duration(seconds: 10));
+      });
+      if (state.anchor != null && state.anchor!.track.key != key) {
+        _queuedAnchor = state.anchor;
+        return;
+      }
+      if (!loaded) {
+        throw StateError('track load timeout');
+      }
+      final latest = state.anchor ?? anchor;
       await _guardAsync(() async {
-        await _playback.setQueue([song]);
-        // setQueue 之后播放器会从头开始，按锚点补上进度。
+        await _playback.setSpeed(_safeRate(latest.rate));
+        final target = math.max(0, _expectedPositionMs(latest));
         await _playback.seek(Duration(milliseconds: target));
-        if (anchor.playing) {
-          await _playback.play();
-        } else {
-          await _playback.pause();
+        if (!latest.preparing) {
+          if (latest.playing) {
+            await _playback.play();
+          } else {
+            await _playback.pause();
+          }
         }
       });
+      if (state.anchor != null && state.anchor!.track.key != key) {
+        _queuedAnchor = state.anchor;
+        return;
+      }
       state = state.copyWith(
         localState: MemberPlaybackState.ready,
-        localTrackKey: _trackKeyOf(song),
+        localTrackKey: key,
       );
       _sendMemberState();
     } catch (_) {
-      state = state.copyWith(localState: MemberPlaybackState.unavailable);
-      _sendMemberState();
+      if (state.localTrackKey == key) {
+        state = state.copyWith(localState: MemberPlaybackState.unavailable);
+        _sendMemberState();
+      }
     } finally {
       _resolving = false;
-      _localTrackKey = anchor.track.key;
+      _localTrackKey = key;
+      final queued = _queuedAnchor;
+      _queuedAnchor = null;
+      if (queued != null && state.mode != TogetherMode.idle) {
+        unawaited(_applyAnchor(queued));
+      }
     }
   }
 
@@ -470,9 +634,13 @@ class TogetherController extends StateNotifier<TogetherState> {
   Future<void> _guardAsync(Future<void> Function() action) async {
     _applyGuardUntil = DateTime.now().add(const Duration(milliseconds: 700));
     try {
-      await action();
+      await _playback.runAsInternal(action);
     } catch (_) {}
   }
+
+  double _safeRate(double raw) => raw.isFinite && raw > 0 ? raw : 1.0;
+
+  double _playbackRate() => _safeRate(_playback.currentSpeed);
 
   // ---------------------------------------------------------------------------
   // 事件
@@ -509,7 +677,10 @@ class TogetherController extends StateNotifier<TogetherState> {
       case RoomMessageType.kicked:
         final reason = envelope.text;
         unawaited(leave());
-        _setStatus(TogetherStatus.closed, error: reason.isEmpty ? '你已被移出房间' : reason);
+        _setStatus(
+          TogetherStatus.closed,
+          error: reason.isEmpty ? '你已被移出房间' : reason,
+        );
       case RoomMessageType.error:
         _setStatus(
           TogetherStatus.error,
@@ -521,8 +692,12 @@ class TogetherController extends StateNotifier<TogetherState> {
   void _onPlaybackState(RoomEnvelope envelope) {
     final anchor = envelope.anchor;
     if (anchor == null) return;
-    state = state.copyWith(anchor: anchor);
-    if (!state.mode.isHost) unawaited(_applyAnchor(anchor));
+    if (state.mode.isHost || state.mode == TogetherMode.idle) return;
+    state = state.copyWith(
+      anchor: anchor,
+      allowGuestControl: anchor.allowGuestControl,
+    );
+    unawaited(_applyAnchor(anchor));
   }
 
   /// 中继/服务器广播的房间设置变更（允许房客控制、房名）。
@@ -553,7 +728,40 @@ class TogetherController extends StateNotifier<TogetherState> {
     final positionMs = rawPos is int
         ? rawPos
         : int.tryParse(rawPos?.toString() ?? '');
-    _handleCommand(command, positionMs: positionMs);
+    final rawSpeed = envelope.data['speed'];
+    final speed = rawSpeed is num
+        ? rawSpeed.toDouble()
+        : double.tryParse(rawSpeed?.toString() ?? '');
+    RoomTrack? track;
+    final rawTrack = envelope.data['track'];
+    if (rawTrack is Map) {
+      final parsed = RoomTrack.fromJson(Map<String, dynamic>.from(rawTrack));
+      if (parsed.isValid) track = parsed;
+    }
+    final queue = <RoomTrack>[];
+    final rawQueue = envelope.data['queue'];
+    if (rawQueue is List) {
+      for (final item in rawQueue) {
+        if (item is Map) {
+          final parsed = RoomTrack.fromJson(Map<String, dynamic>.from(item));
+          if (parsed.isValid) queue.add(parsed);
+        }
+      }
+    }
+    final rawIndex = envelope.data['queueIndex'];
+    final queueIndex = rawIndex is int
+        ? rawIndex
+        : int.tryParse(rawIndex?.toString() ?? '');
+    unawaited(
+      _handleCommand(
+        command,
+        positionMs: positionMs,
+        speed: speed,
+        track: track,
+        queue: queue,
+        queueIndex: queueIndex,
+      ),
+    );
   }
 
   void _onPresence(RoomEnvelope envelope) {
@@ -568,6 +776,9 @@ class TogetherController extends StateNotifier<TogetherState> {
     state = state.copyWith(
       members: members,
       roomName: envelope.data['roomName']?.toString() ?? state.roomName,
+      allowGuestControl: envelope.data['allowGuestControl'] is bool
+          ? envelope.data['allowGuestControl'] as bool
+          : state.allowGuestControl,
     );
   }
 
@@ -641,10 +852,26 @@ class TogetherController extends StateNotifier<TogetherState> {
       state.mode.isHost ||
       (state.mode != TogetherMode.idle && state.allowGuestControl);
 
-  void sendCommand(String command, {int? positionMs}) {
+  void sendCommand(
+    String command, {
+    int? positionMs,
+    double? speed,
+    RoomTrack? track,
+    List<RoomTrack>? queue,
+    int? queueIndex,
+  }) {
     if (!canControl) return;
     if (state.mode.isHost) {
-      _handleCommand(command, positionMs: positionMs);
+      unawaited(
+        _handleCommand(
+          command,
+          positionMs: positionMs,
+          speed: speed,
+          track: track,
+          queue: queue,
+          queueIndex: queueIndex,
+        ),
+      );
       return;
     }
     _endpoint?.send(
@@ -652,37 +879,339 @@ class TogetherController extends StateNotifier<TogetherState> {
       data: {
         'command': command,
         if (positionMs != null) 'positionMs': positionMs,
+        if (speed != null) 'speed': speed,
+        if (track != null) 'track': track.toJson(),
+        if (queue != null && queue.isNotEmpty)
+          'queue': queue.map((t) => t.toJson()).toList(growable: false),
+        if (queueIndex != null) 'queueIndex': queueIndex,
       },
     );
   }
 
-  void _handleCommand(String command, {int? positionMs}) {
+  Future<void> _handleCommand(
+    String command, {
+    int? positionMs,
+    double? speed,
+    RoomTrack? track,
+    List<RoomTrack>? queue,
+    int? queueIndex,
+  }) async {
+    if (!state.mode.isHost) return;
     switch (command) {
       case RoomCommand.play:
-        unawaited(_playback.play());
+        if (_hostPreparing) return;
+        await _playback.runAsInternal(() => _playback.play());
+        _publishAnchor(
+          force: true,
+          playingOverride: true,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+        );
       case RoomCommand.pause:
-        unawaited(_playback.pause());
+        if (_hostPreparing) return;
+        await _playback.runAsInternal(() => _playback.pause());
+        _publishAnchor(
+          force: true,
+          playingOverride: false,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+        );
       case RoomCommand.next:
-        unawaited(_playback.next());
+        await _hostStep(forward: true);
       case RoomCommand.previous:
-        unawaited(_playback.previous());
+        await _hostStep(forward: false);
       case RoomCommand.seek:
-        if (positionMs != null) {
-          unawaited(_playback.seek(Duration(milliseconds: positionMs)));
+        if (positionMs == null || positionMs < 0) return;
+        await _playback.runAsInternal(
+          () => _playback.seek(Duration(milliseconds: positionMs)),
+        );
+        _publishAnchor(
+          force: true,
+          positionOverride: positionMs,
+          playingOverride: _playback.isPlaying,
+        );
+      case RoomCommand.setSpeed:
+        if (speed == null || !speed.isFinite || speed <= 0) return;
+        await _playback.runAsInternal(() => _playback.setSpeed(speed));
+        _publishAnchor(
+          force: true,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+          playingOverride: _playback.isPlaying,
+        );
+      case RoomCommand.selectTrack:
+        var target = track;
+        if (target == null &&
+            queue != null &&
+            queue.isNotEmpty &&
+            queueIndex != null &&
+            queueIndex >= 0 &&
+            queueIndex < queue.length) {
+          target = queue[queueIndex];
         }
+        if (target == null) return;
+        await _hostSelectTrack(target);
     }
-    // 命令执行后立刻广播，别等 2.5s 的定时器。
-    _publishAnchor(force: true, newEpoch: command == RoomCommand.next ||
-            command == RoomCommand.previous);
+  }
+
+  Future<bool> _onUserAction(PlaybackUserAction action) async {
+    if (state.mode == TogetherMode.idle) return false;
+    if (state.mode.isHost) {
+      unawaited(_onHostUserAction(action));
+      return true;
+    }
+    return _onGuestUserAction(action);
+  }
+
+  Future<void> _onHostUserAction(PlaybackUserAction action) async {
+    switch (action.kind) {
+      case PlaybackUserActionKind.play:
+        if (_hostPreparing) return;
+        await _playback.runAsInternal(() => _playback.play());
+        _publishAnchor(
+          force: true,
+          playingOverride: true,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+        );
+      case PlaybackUserActionKind.pause:
+        if (_hostPreparing) return;
+        await _playback.runAsInternal(() => _playback.pause());
+        _publishAnchor(
+          force: true,
+          playingOverride: false,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+        );
+      case PlaybackUserActionKind.next:
+        await _hostStep(forward: true);
+      case PlaybackUserActionKind.previous:
+        await _hostStep(forward: false);
+      case PlaybackUserActionKind.seek:
+        final pos = action.position;
+        if (pos == null) return;
+        if (_hostPreparing) return;
+        await _playback.runAsInternal(() => _playback.seek(pos));
+        _publishAnchor(
+          force: true,
+          positionOverride: pos.inMilliseconds,
+          playingOverride: _playback.isPlaying,
+        );
+      case PlaybackUserActionKind.playQueue:
+        final songs = action.queue;
+        if (songs == null || songs.isEmpty) return;
+        await _hostPrepareSongs(songs, startIndex: action.index ?? 0);
+      case PlaybackUserActionKind.playAt:
+        final songs = action.queue ?? _playback.state.queue;
+        final index = action.index ?? _playback.state.currentIndex;
+        if (index < 0 || index >= songs.length) return;
+        await _hostPrepareSongs(songs, startIndex: index);
+      case PlaybackUserActionKind.setSpeed:
+        final sp = action.speed;
+        if (sp == null || !sp.isFinite || sp <= 0) return;
+        await _playback.runAsInternal(() => _playback.setSpeed(sp));
+        _publishAnchor(
+          force: true,
+          positionOverride: _playback.currentPosition.inMilliseconds,
+          playingOverride: _playback.isPlaying,
+        );
+    }
+  }
+
+  bool _onGuestUserAction(PlaybackUserAction action) {
+    if (!canControl) {
+      _playback.onMessage?.call('房主已关闭房客控制播放');
+      return true;
+    }
+    switch (action.kind) {
+      case PlaybackUserActionKind.play:
+        sendCommand(RoomCommand.play);
+      case PlaybackUserActionKind.pause:
+        sendCommand(RoomCommand.pause);
+      case PlaybackUserActionKind.next:
+        sendCommand(RoomCommand.next);
+      case PlaybackUserActionKind.previous:
+        sendCommand(RoomCommand.previous);
+      case PlaybackUserActionKind.seek:
+        final pos = action.position;
+        if (pos != null) {
+          sendCommand(RoomCommand.seek, positionMs: pos.inMilliseconds);
+        }
+      case PlaybackUserActionKind.setSpeed:
+        final speed = action.speed;
+        if (speed != null && speed.isFinite && speed > 0) {
+          sendCommand(RoomCommand.setSpeed, speed: speed);
+        }
+      case PlaybackUserActionKind.playQueue:
+        final songs = action.queue;
+        final index = action.index ?? 0;
+        if (songs == null ||
+            songs.isEmpty ||
+            index < 0 ||
+            index >= songs.length) {
+          return true;
+        }
+        final tracks = songs
+            .take(200)
+            .map(_roomTrackOf)
+            .toList(growable: false);
+        sendCommand(
+          RoomCommand.selectTrack,
+          track: tracks[index],
+          queue: tracks,
+          queueIndex: index,
+        );
+      case PlaybackUserActionKind.playAt:
+        final songs = action.queue;
+        final index = action.index;
+        if (songs == null ||
+            index == null ||
+            index < 0 ||
+            index >= songs.length) {
+          _playback.onMessage?.call('房客端暂时无法定位这首歌');
+          return true;
+        }
+        sendCommand(
+          RoomCommand.selectTrack,
+          track: _roomTrackOf(songs[index]),
+          queue: songs.map(_roomTrackOf).toList(growable: false),
+          queueIndex: index,
+        );
+    }
+    return true;
+  }
+
+  Future<void> _hostStep({required bool forward}) async {
+    final st = _playback.state;
+    final songs = st.queue;
+    if (songs.isEmpty) return;
+    if (songs.length == 1) {
+      if (st.playMode == PlayMode.singleLoop) {
+        await _hostPrepareSongs(songs, startIndex: 0);
+      } else {
+        await _playback.runAsInternal(() async {
+          await _playback.seek(Duration.zero);
+          await _playback.pause();
+        });
+        _publishAnchor(
+          force: true,
+          newEpoch: true,
+          positionOverride: 0,
+          playingOverride: false,
+        );
+      }
+      return;
+    }
+    int index;
+    if (st.playMode == PlayMode.shuffle) {
+      final rng = math.Random();
+      do {
+        index = rng.nextInt(songs.length);
+      } while (index == st.currentIndex);
+    } else {
+      index = (st.currentIndex + (forward ? 1 : -1)) % songs.length;
+      if (index < 0) index += songs.length;
+    }
+    await _hostPrepareSongs(songs, startIndex: index);
+  }
+
+  Future<void> _hostSelectTrack(RoomTrack track) async {
+    final hostQueue = _playback.state.queue;
+    final existing = hostQueue.indexWhere((s) => _trackKeyOf(s) == track.key);
+    if (existing >= 0) {
+      await _hostPrepareSongs(hostQueue, startIndex: existing);
+      return;
+    }
+    final song = await _resolveTrack(track);
+    if (song == null) {
+      _playback.onMessage?.call('无法播放房客点播的歌曲：${track.title}');
+      return;
+    }
+    await _hostPrepareSongs([song], startIndex: 0);
+  }
+
+  Future<void> _hostPrepareSongs(List<Song> songs, {int startIndex = 0}) async {
+    if (!state.mode.isHost || songs.isEmpty) return;
+    final index = startIndex.clamp(0, songs.length - 1);
+    final token = ++_hostBarrierToken;
+    final roomQueue = songs.take(200).map(_roomTrackOf).toList(growable: false);
+    final target = roomQueue[index];
+    _hostPreparing = true;
+    _hostPreparingTrack = target;
+    _hostPreparingQueue = roomQueue;
+    _hostPreparingIndex = index;
+    state = state.copyWith(
+      localTrackKey: target.key,
+      localState: MemberPlaybackState.buffering,
+    );
+    _sendMemberState();
+    _publishAnchor(force: true, newEpoch: true);
+    try {
+      await _playback.runAsInternal(
+        () => _playback.setQueue(songs, startIndex: index, autoPlay: false),
+      );
+      if (token != _hostBarrierToken) return;
+      final ready = await _playback.waitUntilReady(
+        timeout: const Duration(seconds: 10),
+      );
+      if (token != _hostBarrierToken) return;
+      if (!ready) throw StateError('track load timeout');
+      state = state.copyWith(
+        localTrackKey: target.key,
+        localState: MemberPlaybackState.ready,
+      );
+      _sendMemberState();
+      await _waitForGuestsReady(target.key, token);
+      if (token != _hostBarrierToken) return;
+      _hostPreparing = false;
+      _hostPreparingTrack = null;
+      _hostPreparingQueue = null;
+      await _playback.runAsInternal(() => _playback.play());
+      if (token != _hostBarrierToken) return;
+      _publishAnchor(
+        force: true,
+        positionOverride: _playback.currentPosition.inMilliseconds,
+        playingOverride: true,
+      );
+    } catch (_) {
+      if (token == _hostBarrierToken) {
+        _hostPreparing = false;
+        _hostPreparingTrack = null;
+        _hostPreparingQueue = null;
+        state = state.copyWith(localState: MemberPlaybackState.unavailable);
+        _sendMemberState();
+        _playback.onMessage?.call('歌曲加载失败，无法同步起播');
+        _publishAnchor(force: true, playingOverride: false);
+      }
+    }
+  }
+
+  Future<void> _waitForGuestsReady(String trackKey, int token) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 8));
+    while (token == _hostBarrierToken && DateTime.now().isBefore(deadline)) {
+      final members = _server?.members ?? state.members;
+      final guests = members
+          .where((m) => m.id != _selfId && !m.isHost)
+          .toList(growable: false);
+      if (guests.isEmpty) return;
+      if (guests.every(
+        (m) => m.state == MemberPlaybackState.ready && m.trackKey == trackKey,
+      )) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
   }
 
   /// 房客手动「立即对齐」。
   void resync() {
     final anchor = state.anchor;
     if (anchor == null) return;
+    if (state.mode.isHost) return;
+    if (_resolving) {
+      _queuedAnchor = anchor;
+      return;
+    }
     _appliedEpoch = -1;
     _appliedSeq = -1;
-    unawaited(_applyAnchor(anchor));
+    state = state.copyWith(localState: MemberPlaybackState.buffering);
+    _sendMemberState();
+    unawaited(_applyAnchor(anchor, force: true));
   }
 
   void sendChat(String text) {
@@ -700,6 +1229,7 @@ class TogetherController extends StateNotifier<TogetherState> {
       RoomMessageType.roomUpdate,
       data: {'allowGuestControl': allowed},
     );
+    if (state.mode.isHost) _publishAnchor(force: true);
   }
 
   void _sendMemberState() {
@@ -712,6 +1242,7 @@ class TogetherController extends StateNotifier<TogetherState> {
           isHost: state.mode.isHost,
           state: state.localState,
           latencyMs: state.latencyMs,
+          trackKey: state.localTrackKey,
         ).toJson(),
         'localTrackKey': state.localTrackKey,
       },
@@ -723,13 +1254,13 @@ class TogetherController extends StateNotifier<TogetherState> {
   // ---------------------------------------------------------------------------
 
   RoomTrack _roomTrackOf(Song song) => RoomTrack(
-        key: _trackKeyOf(song),
-        title: song.title,
-        artist: song.artist,
-        album: song.album,
-        durationMs: song.duration > 0 ? song.duration * 1000 : 0,
-        coverUrl: song.coverUrl,
-      );
+    key: _trackKeyOf(song),
+    title: song.title,
+    artist: song.artist,
+    album: song.album,
+    durationMs: song.duration > 0 ? song.duration * 1000 : 0,
+    coverUrl: song.coverUrl,
+  );
 
   String _trackKeyOf(Song song) =>
       TrackKey.build(title: song.title, artist: song.artist);

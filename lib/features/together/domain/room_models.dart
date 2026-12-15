@@ -18,16 +18,16 @@ enum MemberPlaybackState {
 
 extension MemberPlaybackStateLabel on MemberPlaybackState {
   String get label => switch (this) {
-        MemberPlaybackState.ready => '已就绪',
-        MemberPlaybackState.buffering => '缓冲中',
-        MemberPlaybackState.unavailable => '无此歌',
-      };
+    MemberPlaybackState.ready => '已就绪',
+    MemberPlaybackState.buffering => '缓冲中',
+    MemberPlaybackState.unavailable => '无此歌',
+  };
 
   String get wireName => switch (this) {
-        MemberPlaybackState.ready => 'ready',
-        MemberPlaybackState.buffering => 'buffering',
-        MemberPlaybackState.unavailable => 'unavailable',
-      };
+    MemberPlaybackState.ready => 'ready',
+    MemberPlaybackState.buffering => 'buffering',
+    MemberPlaybackState.unavailable => 'unavailable',
+  };
 
   static MemberPlaybackState fromWire(String? value) {
     return switch (value) {
@@ -59,11 +59,7 @@ class RoomTrack {
 
   bool get isValid => key.isNotEmpty && title.isNotEmpty;
 
-  static const RoomTrack empty = RoomTrack(
-    key: '',
-    title: '',
-    artist: '',
-  );
+  static const RoomTrack empty = RoomTrack(key: '', title: '', artist: '');
 
   factory RoomTrack.fromFields({
     required String title,
@@ -83,13 +79,13 @@ class RoomTrack {
   }
 
   Map<String, dynamic> toJson() => {
-        'key': key,
-        'title': title,
-        'artist': artist,
-        if (album.isNotEmpty) 'album': album,
-        if (durationMs > 0) 'durationMs': durationMs,
-        if (coverUrl != null && coverUrl!.isNotEmpty) 'coverUrl': coverUrl,
-      };
+    'key': key,
+    'title': title,
+    'artist': artist,
+    if (album.isNotEmpty) 'album': album,
+    if (durationMs > 0) 'durationMs': durationMs,
+    if (coverUrl != null && coverUrl!.isNotEmpty) 'coverUrl': coverUrl,
+  };
 
   factory RoomTrack.fromJson(Map<String, dynamic> json) {
     final title = json['title']?.toString() ?? '';
@@ -130,6 +126,8 @@ class PlaybackAnchor {
     this.queueIndex = -1,
     this.updatedBy = '',
     this.updatedByName = '',
+    this.preparing = false,
+    this.allowGuestControl = true,
   });
 
   /// 世代号：每次「换歌 / 队列重排 / 房主重新接管」都会 +1。
@@ -149,22 +147,30 @@ class PlaybackAnchor {
   final String updatedBy;
   final String updatedByName;
 
+  /// 房主正在准备新曲（已发给房客加载，但还没正式起播）。
+  final bool preparing;
+
+  /// 随锚点附带房间设置，保证晚进房/中继场景也能拿到最新开关。
+  final bool allowGuestControl;
+
   bool get hasTrack => track.isValid;
 
   Map<String, dynamic> toJson() => {
-        'epoch': epoch,
-        'seq': seq,
-        'track': track.toJson(),
-        'positionMs': positionMs,
-        'playing': playing,
-        'anchorAtMs': anchorAtServerMs,
-        'rate': rate,
-        'queueIndex': queueIndex,
-        if (queue.isNotEmpty)
-          'queue': queue.map((t) => t.toJson()).toList(growable: false),
-        if (updatedBy.isNotEmpty) 'by': updatedBy,
-        if (updatedByName.isNotEmpty) 'byName': updatedByName,
-      };
+    'epoch': epoch,
+    'seq': seq,
+    'track': track.toJson(),
+    'positionMs': positionMs,
+    'playing': playing,
+    'anchorAtMs': anchorAtServerMs,
+    'rate': rate,
+    'queueIndex': queueIndex,
+    if (queue.isNotEmpty)
+      'queue': queue.map((t) => t.toJson()).toList(growable: false),
+    if (updatedBy.isNotEmpty) 'by': updatedBy,
+    if (updatedByName.isNotEmpty) 'byName': updatedByName,
+    if (preparing) 'preparing': true,
+    if (!allowGuestControl) 'allowGuestControl': false,
+  };
 
   factory PlaybackAnchor.fromJson(Map<String, dynamic> json) {
     final rawQueue = json['queue'];
@@ -191,6 +197,8 @@ class PlaybackAnchor {
       queueIndex: _asInt(json['queueIndex'], -1),
       updatedBy: json['by']?.toString() ?? '',
       updatedByName: json['byName']?.toString() ?? '',
+      preparing: json['preparing'] == true,
+      allowGuestControl: json['allowGuestControl'] != false,
     );
   }
 }
@@ -205,6 +213,7 @@ class RoomMember {
     this.latencyMs = 0,
     this.joinedAtMs = 0,
     this.lastSeenMs = 0,
+    this.trackKey = '',
   });
 
   final String id;
@@ -214,6 +223,7 @@ class RoomMember {
   final int latencyMs;
   final int joinedAtMs;
   final int lastSeenMs;
+  final String trackKey;
 
   RoomMember copyWith({
     String? name,
@@ -221,6 +231,7 @@ class RoomMember {
     MemberPlaybackState? state,
     int? latencyMs,
     int? lastSeenMs,
+    String? trackKey,
   }) {
     return RoomMember(
       id: id,
@@ -230,17 +241,19 @@ class RoomMember {
       latencyMs: latencyMs ?? this.latencyMs,
       joinedAtMs: joinedAtMs,
       lastSeenMs: lastSeenMs ?? this.lastSeenMs,
+      trackKey: trackKey ?? this.trackKey,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'isHost': isHost,
-        'state': state.wireName,
-        'latencyMs': latencyMs,
-        if (joinedAtMs > 0) 'joinedAtMs': joinedAtMs,
-      };
+    'id': id,
+    'name': name,
+    'isHost': isHost,
+    'state': state.wireName,
+    'latencyMs': latencyMs,
+    if (joinedAtMs > 0) 'joinedAtMs': joinedAtMs,
+    if (trackKey.isNotEmpty) 'trackKey': trackKey,
+  };
 
   factory RoomMember.fromJson(Map<String, dynamic> json) {
     return RoomMember(
@@ -251,6 +264,7 @@ class RoomMember {
       latencyMs: _asInt(json['latencyMs']),
       joinedAtMs: _asInt(json['joinedAtMs']),
       lastSeenMs: _asInt(json['lastSeenMs']),
+      trackKey: json['trackKey']?.toString() ?? '',
     );
   }
 }
@@ -275,12 +289,12 @@ enum TogetherMode {
 
 extension TogetherModeLabel on TogetherMode {
   String get label => switch (this) {
-        TogetherMode.idle => '未连接',
-        TogetherMode.lanHost => '本机房间（局域网/UU）',
-        TogetherMode.lanGuest => '局域网房间',
-        TogetherMode.relay => '公共服务器房间',
-        TogetherMode.relayHost => '公共服务器房间（我是房主）',
-      };
+    TogetherMode.idle => '未连接',
+    TogetherMode.lanHost => '本机房间（局域网/UU）',
+    TogetherMode.lanGuest => '局域网房间',
+    TogetherMode.relay => '公共服务器房间',
+    TogetherMode.relayHost => '公共服务器房间（我是房主）',
+  };
 
   bool get isConnected => this != TogetherMode.idle;
 
@@ -357,7 +371,10 @@ class TogetherState {
 
   /// 房客侧：房主的歌本机拿不到时需要显式提示，不要静默。
   bool get trackMissing =>
-      !isHost && anchor != null && anchor!.hasTrack && localState == MemberPlaybackState.unavailable;
+      !isHost &&
+      anchor != null &&
+      anchor!.hasTrack &&
+      localState == MemberPlaybackState.unavailable;
 
   TogetherState copyWith({
     TogetherMode? mode,
@@ -425,13 +442,13 @@ class TogetherChatMessage {
   final bool system;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'senderId': senderId,
-        'senderName': senderName,
-        'text': text,
-        'atMs': atServerMs,
-        if (system) 'system': true,
-      };
+    'id': id,
+    'senderId': senderId,
+    'senderName': senderName,
+    'text': text,
+    'atMs': atServerMs,
+    if (system) 'system': true,
+  };
 
   factory TogetherChatMessage.fromJson(Map<String, dynamic> json) {
     return TogetherChatMessage(

@@ -613,7 +613,9 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
               onTap: () {
                 ref.read(playbackSpeedProvider.notifier).state = speed;
                 unawaited(_doPersistSpeed(speed));
-                ref.read(audioHandlerProvider).setSpeed(speed);
+                unawaited(
+                  ref.read(playbackControllerProvider.notifier).setSpeed(speed),
+                );
                 Navigator.pop(ctx);
               },
             );

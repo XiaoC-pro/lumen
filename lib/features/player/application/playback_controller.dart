@@ -65,6 +65,36 @@ bool _hasPlayableUrl(String? url) => url != null && url.isNotEmpty;
 bool _isLumeSourceId(String? sourceId) =>
     sourceId != null && sourceId.toLowerCase().startsWith('lume:');
 
+enum PlaybackUserActionKind {
+  play,
+  pause,
+  next,
+  previous,
+  seek,
+  playQueue,
+  playAt,
+  setSpeed,
+}
+
+class PlaybackUserAction {
+  const PlaybackUserAction(
+    this.kind, {
+    this.position,
+    this.queue,
+    this.index,
+    this.speed,
+  });
+
+  final PlaybackUserActionKind kind;
+  final Duration? position;
+  final List<Song>? queue;
+  final int? index;
+  final double? speed;
+}
+
+typedef PlaybackUserActionInterceptor =
+    Future<bool> Function(PlaybackUserAction action);
+
 final playbackControllerProvider =
     StateNotifierProvider<PlaybackController, PlaybackState>((ref) {
       final audioHandler = ref.watch(audioHandlerProvider);
@@ -83,6 +113,15 @@ final playbackControllerProvider =
       controller.onSongUpdated = (song) {
         ref.read(localMusicNotifierProvider.notifier).upsertSong(song);
         controller.updateSongInQueue(song);
+      };
+      controller.onSpeedChanged = (speed) {
+        if (ref.read(playbackSpeedProvider) != speed) {
+          ref.read(playbackSpeedProvider.notifier).state = speed;
+        }
+        ref
+            .read(settingsServiceProvider.future)
+            .then((svc) => svc.setPlaybackSpeed(speed))
+            .catchError((Object _) {});
       };
 
       controller.getQualityForSource = (sourceId) {
@@ -335,6 +374,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
   void Function(Song)? onSongPlayed;
   void Function(Song)? onSongUpdated;
+  void Function(double speed)? onSpeedChanged;
   void Function(String message, {Color? backgroundColor})? onMessage;
   String Function(String sourceId)? getQualityForSource;
 
@@ -346,6 +386,43 @@ class PlaybackController extends StateNotifier<PlaybackState>
   VoidCallback? onClearPlaybackState;
   Future<void> Function()? onEnsureMusicSourcesReady;
   List<String> Function()? getAvailableSourceIds;
+  PlaybackUserActionInterceptor? _userActionInterceptor;
+  int _internalActionDepth = 0;
+
+  /// 一起听等协作场景可接管用户的播放/切歌/拖动操作。返回 true 表示已接管。
+  void setUserActionInterceptor(PlaybackUserActionInterceptor? interceptor) {
+    _userActionInterceptor = interceptor;
+  }
+
+  /// 供房主准备歌曲、房客应用远端锚点、自动下一首等内部流程绕过用户拦截。
+  Future<T> runAsInternal<T>(Future<T> Function() action) async {
+    _internalActionDepth++;
+    try {
+      return await action();
+    } finally {
+      _internalActionDepth--;
+    }
+  }
+
+  Future<bool> _interceptUserAction(PlaybackUserAction action) async {
+    if (_internalActionDepth > 0) return false;
+    final interceptor = _userActionInterceptor;
+    if (interceptor == null) return false;
+    try {
+      return await interceptor(action);
+    } catch (e) {
+      debugPrint('[PlaybackController] user action interceptor error: $e');
+      return false;
+    }
+  }
+
+  bool get isPlaying => _audioHandler.playing;
+  Duration get currentPosition => _audioHandler.currentPosition;
+  bool get isPlayerReady => _audioHandler.isReady;
+  double get currentSpeed => _audioHandler.currentSpeed;
+  Future<bool> waitUntilReady({
+    Duration timeout = const Duration(seconds: 10),
+  }) => _audioHandler.waitUntilReady(timeout: timeout);
 
   int _currentPlayRequestId = 0;
   Future<void> _audioSwitchTail = Future<void>.value();
@@ -356,6 +433,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
   int _autoNextCount = 0;
   List<String> _activeSourceIds = [];
   bool _settingQueue = false;
+  bool _autoNextEnabled = true;
   Duration _lastEmittedPosition = Duration.zero;
   static const Duration _positionThrottle = Duration(milliseconds: 200);
   int _lastCoarsePositionWallMs = 0;
@@ -439,6 +517,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
     } else if (state.isPlaying) {
       _startSaveTimer();
     }
+  }
+
+  /// 一起听房客由房主统一换歌，关闭本地播放完成后的自动下一首。
+  void setAutoNextEnabled(bool enabled) {
+    _autoNextEnabled = enabled;
   }
 
   void setAutoQualityDowngrade(bool enabled) {
@@ -674,7 +757,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     }
   }
 
-  Future<void> _restoreAndPlay(Song song) async {
+  Future<void> _restoreAndPlay(Song song, {bool autoPlay = true}) async {
     // 这里刻意**不**再清除持久化记录：清掉之后如果用户在 10s 节拍前
     // 直接划掉后台，下次启动就什么都恢复不出来（迷你播放器消失）。
     // 「只恢复一次」由 _pendingRestorePosition 这个一次性内存标记保证，
@@ -698,8 +781,10 @@ class PlaybackController extends StateNotifier<PlaybackState>
       // 分支同样是 pendingRestorePosition = 0）：之后按真实播放进度落盘。
       _clearPendingRestore();
     }
-    await _audioHandler.play();
-    if (_rememberProgress) {
+    if (autoPlay) {
+      await _audioHandler.play();
+    }
+    if (autoPlay && _rememberProgress) {
       // 播放真正开始 → 立即写一条快照并启动节拍。
       // 之前把 _startSaveTimer() 挂在「state.isPlaying == true」上，
       // 而 isPlaying 要等 playerStateStream 的 ready 事件才变 true，
@@ -739,10 +824,17 @@ class PlaybackController extends StateNotifier<PlaybackState>
   Future<bool> _startPlaybackForRequest(
     int requestId,
     String url,
-    Song song,
-  ) async {
+    Song song, {
+    bool autoPlay = true,
+  }) async {
+    if (!autoPlay) {
+      await _audioHandler.pause();
+      if (mounted) {
+        state = state.copyWith(isPlaying: false);
+      }
+    }
     if (!await _switchAudioSourceForRequest(requestId, url, song)) return false;
-    await _restoreAndPlay(song);
+    await _restoreAndPlay(song, autoPlay: autoPlay);
     return _currentPlayRequestId == requestId;
   }
 
@@ -988,12 +1080,12 @@ class PlaybackController extends StateNotifier<PlaybackState>
         // 使用 Future.microtask 延迟 next() 到所有 pending 的
         // playerStateStream 事件（idle/loading 等）处理完毕之后。
         // 直接调用 next() 可能与之竞态，导致 playSongAt 被中断。
-        if (!_settingQueue && !_pendingAutoNext) {
+        if (_autoNextEnabled && !_settingQueue && !_pendingAutoNext) {
           _pendingAutoNext = true;
           Future.microtask(() {
             if (mounted && _pendingAutoNext) {
               _pendingAutoNext = false;
-              next();
+              unawaited(runAsInternal(() => next()));
             }
           });
         }
@@ -1047,8 +1139,18 @@ class PlaybackController extends StateNotifier<PlaybackState>
   static const Duration _audioSetTimeout = Duration(seconds: 10);
   static const Duration _musicSourceReadyTimeout = Duration(seconds: 12);
 
-  Future<void> playSongAt(int index) async {
+  Future<void> playSongAt(int index, {bool autoPlay = true}) async {
     if (index < 0 || index >= state.queue.length) return;
+    if (autoPlay &&
+        await _interceptUserAction(
+          PlaybackUserAction(
+            PlaybackUserActionKind.playAt,
+            queue: List<Song>.from(state.queue),
+            index: index,
+          ),
+        )) {
+      return;
+    }
 
     _cancelPendingAutoNext();
     // playSongAt 总是会重新加载音源（setAudioSource），恢复会话的
@@ -1179,6 +1281,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
             requestId,
             urlToPlay,
             currentSongToPlay,
+            autoPlay: autoPlay,
           )) {
             return;
           }
@@ -1252,6 +1355,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
           requestId: requestId,
           resumePosition: Duration.zero,
           excludedUrls: const <String>{},
+          autoPlay: autoPlay,
         );
         if (qualityFallbackSong != null) {
           onSongPlayed?.call(qualityFallbackSong);
@@ -1271,6 +1375,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
             index: index,
             requestId: requestId,
             quality: state.currentQuality,
+            autoPlay: autoPlay,
           );
           return;
         }
@@ -1282,6 +1387,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
           index: index,
           requestId: requestId,
           quality: state.currentQuality,
+          autoPlay: autoPlay,
         );
         return;
       }
@@ -1292,6 +1398,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
             requestId,
             urlToPlay,
             currentSongToPlay,
+            autoPlay: autoPlay,
           )) {
             return;
           }
@@ -1330,6 +1437,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 requestId,
                 candidateUrl,
                 fallbackSong,
+                autoPlay: autoPlay,
               )) {
                 return;
               }
@@ -1366,6 +1474,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 requestId: requestId,
                 resumePosition: Duration.zero,
                 excludedUrls: failedUrls,
+                autoPlay: autoPlay,
               );
               if (qualityFallbackSong != null) {
                 onSongPlayed?.call(qualityFallbackSong);
@@ -1418,6 +1527,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
                   requestId,
                   url,
                   switchedSong,
+                  autoPlay: autoPlay,
                 )) {
                   return;
                 }
@@ -1509,6 +1619,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 requestId,
                 url,
                 switchedSong,
+                autoPlay: autoPlay,
               )) {
                 return;
               }
@@ -1597,6 +1708,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
   /// - listLoop: (currentIndex + 1) % length
   /// - shuffle: 随机索引
   Future<void> next() async {
+    if (await _interceptUserAction(
+      const PlaybackUserAction(PlaybackUserActionKind.next),
+    )) {
+      return;
+    }
     _cancelPendingAutoNext();
     if (state.queue.isEmpty) return;
 
@@ -1651,6 +1767,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
   /// - shuffle: 随机索引
   /// - listLoop/singleLoop: currentIndex - 1（到开头后循环到末尾）
   Future<void> previous() async {
+    if (await _interceptUserAction(
+      const PlaybackUserAction(PlaybackUserActionKind.previous),
+    )) {
+      return;
+    }
     _cancelPendingAutoNext();
     if (state.queue.isEmpty) return;
 
@@ -1680,6 +1801,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
   // ==================== 播放控制 ====================
 
   Future<void> play() async {
+    if (await _interceptUserAction(
+      const PlaybackUserAction(PlaybackUserActionKind.play),
+    )) {
+      return;
+    }
     _cancelPendingAutoNext();
     // 用户主动播放，清除 completed 标记
     _justCompleted = false;
@@ -1713,6 +1839,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
   }
 
   Future<void> pause() async {
+    if (await _interceptUserAction(
+      const PlaybackUserAction(PlaybackUserActionKind.pause),
+    )) {
+      return;
+    }
     _cancelPendingAutoNext();
     // 遵循 CeruMusic stop()：先立即设 isPlay=false，再调 audio.pause()。
     // 这样即使 audio.pause() 异步延迟或失败，UI 状态也已正确更新。
@@ -1729,6 +1860,15 @@ class PlaybackController extends StateNotifier<PlaybackState>
     // CeruMusic 的 togglePlayPause:
     //   const isActuallyPlaying = a ? !a.paused : Audio.value.isPlay
     final isActuallyPlaying = _audioHandler.playing;
+    if (await _interceptUserAction(
+      PlaybackUserAction(
+        isActuallyPlaying
+            ? PlaybackUserActionKind.pause
+            : PlaybackUserActionKind.play,
+      ),
+    )) {
+      return;
+    }
     if (isActuallyPlaying) {
       await pause();
     } else {
@@ -1737,6 +1877,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
   }
 
   Future<void> seek(Duration position) async {
+    if (await _interceptUserAction(
+      PlaybackUserAction(PlaybackUserActionKind.seek, position: position),
+    )) {
+      return;
+    }
     _cancelPendingAutoNext();
     // 用户主动拖拽进度条，清除 completed 标记
     _justCompleted = false;
@@ -1746,7 +1891,14 @@ class PlaybackController extends StateNotifier<PlaybackState>
   }
 
   Future<void> setSpeed(double speed) async {
+    if (!speed.isFinite || speed <= 0) return;
+    if (await _interceptUserAction(
+      PlaybackUserAction(PlaybackUserActionKind.setSpeed, speed: speed),
+    )) {
+      return;
+    }
     await _audioHandler.setSpeed(speed);
+    onSpeedChanged?.call(speed);
   }
 
   // ==================== 播放模式 ====================
@@ -1765,7 +1917,21 @@ class PlaybackController extends StateNotifier<PlaybackState>
   // ==================== 队列管理 ====================
 
   /// 设置播放队列（照搬 CeruMusic replacePlaylist）
-  Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
+  Future<void> setQueue(
+    List<Song> songs, {
+    int startIndex = 0,
+    bool autoPlay = true,
+  }) async {
+    if (autoPlay &&
+        await _interceptUserAction(
+          PlaybackUserAction(
+            PlaybackUserActionKind.playQueue,
+            queue: songs,
+            index: startIndex,
+          ),
+        )) {
+      return;
+    }
     _cancelPendingAutoNext();
     _clearPrefetchedUrls();
     if (songs.isEmpty) return;
@@ -1790,7 +1956,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     _settingQueue = false;
 
     // 播放指定索引的歌曲
-    await playSongAt(index);
+    await playSongAt(index, autoPlay: autoPlay);
   }
 
   /// 添加到队列末尾（照搬 CeruMusic addToPlaylistEnd）
@@ -2111,6 +2277,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     required int index,
     required int requestId,
     required String quality,
+    bool autoPlay = true,
   }) async {
     try {
       final candidates = await _autoSwitchService.getCandidateSongs(
@@ -2139,6 +2306,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
             requestId,
             result.url,
             switchedSong,
+            autoPlay: autoPlay,
           )) {
             return false;
           }
@@ -2176,6 +2344,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     debugPrint(
       '[PlaybackController] _tryAutoNext: $reason, count=$_autoNextCount',
     );
+    if (!_autoNextEnabled) return;
 
     // 照搬 CeruMusic：限频/限流时不自动跳转，防止无限循环
     if (reason.contains('频率') || reason.contains('限制')) {
@@ -2201,7 +2370,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     state = state.copyWith(isLoading: false);
     Future.delayed(const Duration(milliseconds: 500), () {
       if (mounted) {
-        next();
+        unawaited(runAsInternal(() => next()));
       }
     });
   }
@@ -2267,6 +2436,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     required int requestId,
     required Duration resumePosition,
     required Set<String> excludedUrls,
+    bool autoPlay = true,
   }) async {
     if (!_autoQualityDowngrade ||
         song.source == null ||
@@ -2330,6 +2500,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
             requestId,
             candidate.url,
             fallbackSong,
+            autoPlay: autoPlay,
           )) {
             return null;
           }
@@ -2363,6 +2534,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
     required int requestId,
     required Duration resumePosition,
     required Set<String> excludedUrls,
+    bool autoPlay = true,
   }) async {
     if (!_autoQualityDowngrade ||
         song.source == null ||
@@ -2398,6 +2570,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
           requestId,
           candidate.url,
           fallbackSong,
+          autoPlay: autoPlay,
         )) {
           return null;
         }

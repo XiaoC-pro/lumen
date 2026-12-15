@@ -90,7 +90,9 @@ void main() {
     // 5) HTTP /state：给「只想知道房间在放什么」的客户端用
     final client = HttpClient();
     addTearDown(client.close);
-    final request = await client.getUrl(Uri.parse('http://127.0.0.1:47899/state'));
+    final request = await client.getUrl(
+      Uri.parse('http://127.0.0.1:47899/state'),
+    );
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
     expect(response.statusCode, 200);
@@ -99,7 +101,9 @@ void main() {
     expect((state['anchor'] as Map)['positionMs'], 42000);
 
     // 6) /room 元信息
-    final roomReq = await client.getUrl(Uri.parse('http://127.0.0.1:47899/room'));
+    final roomReq = await client.getUrl(
+      Uri.parse('http://127.0.0.1:47899/room'),
+    );
     final roomRes = await roomReq.close();
     final roomBody = await roomRes.transform(utf8.decoder).join();
     final room = jsonDecode(roomBody) as Map<String, dynamic>;
@@ -122,4 +126,112 @@ void main() {
     expect(decoded.from, 'host-1');
     expect(decoded.anchor?.positionMs, 1000);
   });
+
+  test('房间控制同步：允许房客控制、房客命令转发、加载状态与倍速锚点', () async {
+    final server = LumeRoomServer(httpPort: 47897, discoveryPort: 47896);
+    await server.start(hostDisplayName: '阿岚');
+    addTearDown(server.stop);
+    final host = server.connectHost(clientId: server.hostId);
+    final guest = await WebSocketRoomEndpoint.connect(
+      uri: Uri.parse('ws://127.0.0.1:47897/ws'),
+      clientId: 'guest-control',
+      clientName: '小星',
+    );
+    addTearDown(guest.close);
+    final initialUpdate = await guest.events
+        .firstWhere((e) => e.type == RoomMessageType.roomUpdate)
+        .timeout(const Duration(seconds: 10));
+    expect(initialUpdate.data['allowGuestControl'], isTrue);
+
+    final updateFuture = guest.events
+        .firstWhere(
+          (e) =>
+              e.type == RoomMessageType.roomUpdate &&
+              e.data['allowGuestControl'] == false,
+        )
+        .timeout(const Duration(seconds: 10));
+    host.send(RoomMessageType.roomUpdate, data: {'allowGuestControl': false});
+    await updateFuture;
+    expect(server.allowGuestControl, isFalse);
+
+    final track = RoomTrack.fromFields(
+      title: 'レプリカント',
+      artist: 'ヨルシカ',
+      durationMs: 217000,
+    );
+    expect(track.key, isNotEmpty);
+    final commandFuture = host.events
+        .firstWhere((e) => e.type == RoomMessageType.command)
+        .timeout(const Duration(seconds: 10));
+    guest.send(
+      RoomMessageType.command,
+      data: {
+        'command': RoomCommand.selectTrack,
+        'track': track.toJson(),
+        'queueIndex': 0,
+      },
+    );
+    final command = await commandFuture;
+    expect(command.from, 'guest-control');
+    expect(command.data['command'], RoomCommand.selectTrack);
+    expect((command.data['track'] as Map<String, dynamic>)['title'], 'レプリカント');
+
+    final stateFuture = host.events
+        .firstWhere(
+          (e) =>
+              e.type == RoomMessageType.reportState &&
+              (e.data['member'] as Map)['id'] == 'guest-control',
+        )
+        .timeout(const Duration(seconds: 10));
+    guest.send(
+      RoomMessageType.reportState,
+      data: {
+        'member': RoomMember(
+          id: 'guest-control',
+          name: '小星',
+          isHost: false,
+          state: MemberPlaybackState.ready,
+          trackKey: track.key,
+        ).toJson(),
+        'localTrackKey': track.key,
+      },
+    );
+    final memberState = await stateFuture;
+    expect(
+      (memberState.data['member'] as Map<String, dynamic>)['trackKey'],
+      track.key,
+    );
+    expect(server.members.any((m) => m.trackKey == track.key), isTrue);
+
+    final anchor = PlaybackAnchor(
+      epoch: 2,
+      seq: 3,
+      track: track,
+      positionMs: 0,
+      playing: false,
+      anchorAtServerMs: RoomProtocol.nowMs(),
+      preparing: true,
+      allowGuestControl: false,
+      rate: 1.25,
+    );
+    final anchorFuture = guest.events
+        .firstWhere((e) => e.type == RoomMessageType.playbackState)
+        .timeout(const Duration(seconds: 10));
+    host.send(RoomMessageType.playbackState, data: anchor.toJson());
+    final received = await anchorFuture;
+    expect(received.anchor!.preparing, isTrue);
+    expect(received.anchor!.allowGuestControl, isFalse);
+    expect(received.anchor!.rate, 1.25);
+
+    final lateGuest = await WebSocketRoomEndpoint.connect(
+      uri: Uri.parse('ws://127.0.0.1:47897/ws'),
+      clientId: 'guest-late',
+      clientName: '晚到',
+    );
+    addTearDown(lateGuest.close);
+    final lateUpdate = await lateGuest.events
+        .firstWhere((e) => e.type == RoomMessageType.roomUpdate)
+        .timeout(const Duration(seconds: 10));
+    expect(lateUpdate.data['allowGuestControl'], isFalse);
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

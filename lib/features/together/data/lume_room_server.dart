@@ -177,7 +177,7 @@ class LocalRoomEndpoint implements RoomEndpoint {
     required this.clientId,
     required this.clientName,
     required void Function(String type, Map<String, dynamic>? data, int seq)
-        onOutbound,
+    onOutbound,
   }) : _onOutbound = onOutbound;
 
   @override
@@ -187,7 +187,7 @@ class LocalRoomEndpoint implements RoomEndpoint {
   final String clientName;
 
   final void Function(String type, Map<String, dynamic>? data, int seq)
-      _onOutbound;
+  _onOutbound;
   final StreamController<RoomEnvelope> _events =
       StreamController<RoomEnvelope>.broadcast();
   bool _closed = false;
@@ -273,6 +273,9 @@ class LumeRoomServer {
   /// 最近一次收到的锚点，供 `/state` 与后进房客读取。
   PlaybackAnchor? anchor;
 
+  /// 最近一次房主设置的“允许房客控制播放”。后进房客也能拿到最新值。
+  bool allowGuestControl = true;
+
   /// 房间事件日志（本机 UI 可展开看，排查同步问题很有用）。
   final List<String> systemLog = <String>[];
 
@@ -289,7 +292,8 @@ class LumeRoomServer {
   /// 当前成员表，房主排在第一位。
   List<RoomMember> get members {
     final list = <RoomMember>[
-      for (final peer in _peers.values) peer.toMember(isHost: peer is _LocalPeer),
+      for (final peer in _peers.values)
+        peer.toMember(isHost: peer is _LocalPeer),
     ];
     list.sort((a, b) {
       if (a.isHost != b.isHost) return a.isHost ? -1 : 1;
@@ -402,6 +406,7 @@ class LumeRoomServer {
           'roomName': roomName,
           'host': hostDisplayName,
           'port': httpPort,
+          'allowGuestControl': allowGuestControl,
           'members': [for (final member in members) member.toJson()],
           'memberCount': memberCount,
         });
@@ -446,12 +451,16 @@ class LumeRoomServer {
     );
     socket.pingInterval = RoomProtocol.heartbeatInterval;
     // 先给个房间简介，客户端不必猜。
-    peer.deliver(RoomMessageType.roomUpdate, data: {
-      'roomId': roomId,
-      'roomName': roomName,
-      'host': hostDisplayName,
-      'v': RoomProtocol.version,
-    });
+    peer.deliver(
+      RoomMessageType.roomUpdate,
+      data: {
+        'roomId': roomId,
+        'roomName': roomName,
+        'host': hostDisplayName,
+        'v': RoomProtocol.version,
+        'allowGuestControl': allowGuestControl,
+      },
+    );
   }
 
   void _handleEnvelope(_SocketPeer peer, RoomEnvelope envelope) {
@@ -459,11 +468,15 @@ class LumeRoomServer {
       case RoomMessageType.hello:
         _joinPeer(peer, envelope);
       case RoomMessageType.timeSync:
-        peer.deliver(RoomMessageType.timeSyncReply, data: {
-          't0': envelope.data['t0'] ?? envelope.ts,
-          't1': RoomProtocol.nowMs(),
-          'serverMs': RoomProtocol.nowMs(),
-        }, seq: envelope.seq);
+        peer.deliver(
+          RoomMessageType.timeSyncReply,
+          data: {
+            't0': envelope.data['t0'] ?? envelope.ts,
+            't1': RoomProtocol.nowMs(),
+            'serverMs': RoomProtocol.nowMs(),
+          },
+          seq: envelope.seq,
+        );
       case RoomMessageType.reportState:
         _onMemberState(peer, envelope);
       case RoomMessageType.chatSend:
@@ -485,10 +498,7 @@ class LumeRoomServer {
 
   void _joinPeer(_SocketPeer peer, RoomEnvelope envelope) {
     if (envelope.version != RoomProtocol.version) {
-      peer.deliver(
-        RoomMessageType.error,
-        data: {'text': '房间协议版本不一致，请升级后再进房'},
-      );
+      peer.deliver(RoomMessageType.error, data: {'text': '房间协议版本不一致，请升级后再进房'});
       unawaited(peer.close());
       return;
     }
@@ -512,17 +522,22 @@ class LumeRoomServer {
     peer.joinedAtMs = RoomProtocol.nowMs();
     _peers[id] = peer;
     _log('${peer.name} 加入房间');
-    peer.deliver(RoomMessageType.roomUpdate, data: {
-      'roomId': roomId,
-      'roomName': roomName,
-      'host': hostDisplayName,
-      'v': RoomProtocol.version,
-    });
+    peer.deliver(
+      RoomMessageType.roomUpdate,
+      data: {
+        'roomId': roomId,
+        'roomName': roomName,
+        'host': hostDisplayName,
+        'v': RoomProtocol.version,
+        'allowGuestControl': allowGuestControl,
+      },
+    );
     final current = anchor;
     if (current != null && current.hasTrack) {
-      peer.deliver(RoomMessageType.playbackState, data: {
-        'anchor': current.toJson(),
-      });
+      peer.deliver(
+        RoomMessageType.playbackState,
+        data: {'anchor': current.toJson()},
+      );
     }
     _broadcastPresence();
     _broadcastSystem('${peer.name} 加入了一起听');
@@ -534,13 +549,20 @@ class LumeRoomServer {
       final member = RoomMember.fromJson(Map<String, dynamic>.from(raw));
       peer.state = member.state;
       peer.latencyMs = member.latencyMs;
+      peer.trackKey = member.trackKey.isNotEmpty
+          ? member.trackKey
+          : (envelope.data['localTrackKey']?.toString() ?? '');
       if (member.name.isNotEmpty) peer.name = member.name;
     }
     final member = peer.toMember(isHost: false);
-    _broadcast(RoomMessageType.reportState, data: {
-      'member': member.toJson(),
-      'localTrackKey': envelope.data['localTrackKey'] ?? '',
-    }, except: peer);
+    _broadcast(
+      RoomMessageType.reportState,
+      data: {
+        'member': member.toJson(),
+        'localTrackKey': envelope.data['localTrackKey'] ?? '',
+      },
+      except: peer,
+    );
     _broadcastPresence();
   }
 
@@ -549,24 +571,31 @@ class LumeRoomServer {
     if (text.isEmpty) return;
     final name = envelope.data['name']?.toString().trim() ?? '';
     final sender = name.isEmpty ? peer.name : name;
-    _broadcast(RoomMessageType.chatMessage, data: {
-      'name': sender,
-      'text': text,
-      'id': '${envelope.ts}-${peer.clientId}',
-    }, from: peer.clientId, ts: envelope.ts);
+    _broadcast(
+      RoomMessageType.chatMessage,
+      data: {
+        'name': sender,
+        'text': text,
+        'id': '${envelope.ts}-${peer.clientId}',
+      },
+      from: peer.clientId,
+      ts: envelope.ts,
+    );
   }
 
   void _relayToHost(_SocketPeer peer, RoomEnvelope envelope) {
     final host = _hostEndpoint;
     if (host == null) return;
-    host.deliver(RoomEnvelope(
-      version: envelope.version,
-      type: envelope.type,
-      seq: envelope.seq,
-      ts: envelope.ts,
-      from: peer.clientId,
-      data: envelope.data,
-    ));
+    host.deliver(
+      RoomEnvelope(
+        version: envelope.version,
+        type: envelope.type,
+        seq: envelope.seq,
+        ts: envelope.ts,
+        from: peer.clientId,
+        data: envelope.data,
+      ),
+    );
   }
 
   void _onPlaybackState(_SocketPeer peer, RoomEnvelope envelope) {
@@ -597,27 +626,40 @@ class LumeRoomServer {
       case RoomMessageType.playbackState:
         final parsed = envelope.anchor;
         if (parsed != null) anchor = parsed;
-        _broadcast(RoomMessageType.playbackState, data: envelope.data,
-            exceptId: from, seq: seq, from: from);
+        _broadcast(
+          RoomMessageType.playbackState,
+          data: envelope.data,
+          exceptId: from,
+          seq: seq,
+          from: from,
+        );
       case RoomMessageType.chatSend:
         final text = envelope.data['text']?.toString().trim() ?? '';
         if (text.isEmpty) return;
-        _broadcast(RoomMessageType.chatMessage, data: {
-          'name': hostDisplayName,
-          'text': text,
-          'id': '${envelope.ts}-$from',
-        }, from: from, ts: envelope.ts);
+        _broadcast(
+          RoomMessageType.chatMessage,
+          data: {
+            'name': hostDisplayName,
+            'text': text,
+            'id': '${envelope.ts}-$from',
+          },
+          from: from,
+          ts: envelope.ts,
+        );
       case RoomMessageType.roomUpdate:
+        final allow = envelope.data['allowGuestControl'];
+        if (allow is bool) allowGuestControl = allow;
         _broadcast(RoomMessageType.roomUpdate, data: envelope.data);
       case RoomMessageType.reportState:
         final member = _peers[from];
         if (member != null) {
           final raw = envelope.data['member'];
           if (raw is Map) {
-            final parsed =
-                RoomMember.fromJson(Map<String, dynamic>.from(raw));
+            final parsed = RoomMember.fromJson(Map<String, dynamic>.from(raw));
             member.state = parsed.state;
             member.latencyMs = parsed.latencyMs;
+            if (parsed.trackKey.isNotEmpty) member.trackKey = parsed.trackKey;
+            if (parsed.name.isNotEmpty) member.name = parsed.name;
           }
         }
         _broadcastPresence();
@@ -665,17 +707,21 @@ class LumeRoomServer {
       'roomId': roomId,
       'roomName': roomName,
       'host': hostDisplayName,
+      'allowGuestControl': allowGuestControl,
       'members': [for (final m in members) m.toJson()],
     };
     _broadcast(RoomMessageType.presence, data: payload);
   }
 
   void _broadcastSystem(String text) {
-    _broadcast(RoomMessageType.system, data: {
-      'text': text,
-      'name': '系统',
-      'id': '${RoomProtocol.nowMs()}-system',
-    });
+    _broadcast(
+      RoomMessageType.system,
+      data: {
+        'text': text,
+        'name': '系统',
+        'id': '${RoomProtocol.nowMs()}-system',
+      },
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -716,33 +762,35 @@ class LumeRoomServer {
 
   void _startBeacon() {
     RawDatagramSocket.bind(
-      InternetAddress.anyIPv4,
-      discoveryPort,
-      reuseAddress: true,
-    ).then((socket) {
-      if (_stopped) {
-        socket.close();
-        return;
-      }
-      socket.broadcastEnabled = true;
-      _beaconSocket = socket;
-      socket.listen((event) {
-        if (event != RawSocketEvent.read) return;
-        final datagram = socket.receive();
-        if (datagram == null) return;
-        final text = utf8.decode(datagram.data, allowMalformed: true);
-        if (text.contains('LUME_DISCOVER')) {
-          // 主动探测：单播回一条信标，绕过路由器丢广播的问题。
-          _sendBeacon(socket, datagram.address);
-        }
-      });
-      _sendBeacon(socket, InternetAddress('255.255.255.255'));
-      _beaconTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-        _sendBeacon(socket, InternetAddress('255.255.255.255'));
-      });
-    }).catchError((Object error) {
-      _log('局域网信标启动失败（$error），仅支持手输地址进房');
-    });
+          InternetAddress.anyIPv4,
+          discoveryPort,
+          reuseAddress: true,
+        )
+        .then((socket) {
+          if (_stopped) {
+            socket.close();
+            return;
+          }
+          socket.broadcastEnabled = true;
+          _beaconSocket = socket;
+          socket.listen((event) {
+            if (event != RawSocketEvent.read) return;
+            final datagram = socket.receive();
+            if (datagram == null) return;
+            final text = utf8.decode(datagram.data, allowMalformed: true);
+            if (text.contains('LUME_DISCOVER')) {
+              // 主动探测：单播回一条信标，绕过路由器丢广播的问题。
+              _sendBeacon(socket, datagram.address);
+            }
+          });
+          _sendBeacon(socket, InternetAddress('255.255.255.255'));
+          _beaconTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+            _sendBeacon(socket, InternetAddress('255.255.255.255'));
+          });
+        })
+        .catchError((Object error) {
+          _log('局域网信标启动失败（$error），仅支持手输地址进房');
+        });
   }
 
   void _sendBeacon(RawDatagramSocket socket, InternetAddress target) {
@@ -828,6 +876,7 @@ class _Peer {
   int latencyMs = 0;
   int joinedAtMs = RoomProtocol.nowMs();
   int lastSeenMs = RoomProtocol.nowMs();
+  String trackKey = '';
 
   void deliver(
     String type, {
@@ -840,19 +889,20 @@ class _Peer {
   Future<void> close() async {}
 
   RoomMember toMember({required bool isHost}) => RoomMember(
-        id: clientId,
-        name: name,
-        isHost: isHost,
-        state: state,
-        latencyMs: latencyMs,
-        joinedAtMs: joinedAtMs,
-        lastSeenMs: lastSeenMs,
-      );
+    id: clientId,
+    name: name,
+    isHost: isHost,
+    state: state,
+    latencyMs: latencyMs,
+    joinedAtMs: joinedAtMs,
+    lastSeenMs: lastSeenMs,
+    trackKey: trackKey,
+  );
 }
 
 class _SocketPeer extends _Peer {
   _SocketPeer({required this.socket, this.remote})
-      : super(clientId: '', name: '');
+    : super(clientId: '', name: '');
 
   final WebSocket socket;
   final InternetAddress? remote;
@@ -866,13 +916,15 @@ class _SocketPeer extends _Peer {
     int? ts,
   }) {
     try {
-      socket.add(RoomProtocol.encode(
-        type: type,
-        seq: seq,
-        from: from,
-        data: data,
-        ts: ts,
-      ));
+      socket.add(
+        RoomProtocol.encode(
+          type: type,
+          seq: seq,
+          from: from,
+          data: data,
+          ts: ts,
+        ),
+      );
     } catch (_) {}
   }
 
@@ -901,14 +953,16 @@ class _LocalPeer extends _Peer {
     String from = '',
     int? ts,
   }) {
-    endpoint.deliver(RoomEnvelope(
-      version: RoomProtocol.version,
-      type: type,
-      seq: seq,
-      ts: ts ?? RoomProtocol.nowMs(),
-      from: from,
-      data: data ?? const <String, dynamic>{},
-    ));
+    endpoint.deliver(
+      RoomEnvelope(
+        version: RoomProtocol.version,
+        type: type,
+        seq: seq,
+        ts: ts ?? RoomProtocol.nowMs(),
+        from: from,
+        data: data ?? const <String, dynamic>{},
+      ),
+    );
   }
 
   @override

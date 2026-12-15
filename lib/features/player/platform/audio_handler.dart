@@ -47,6 +47,28 @@ class MusicAudioHandler extends BaseAudioHandler
   PlayerState? get currentPlayerState => _player.playerState;
   ProcessingState get processingState => _player.processingState;
   bool get playing => _player.playing;
+  Duration get currentPosition => _player.position;
+  double get currentSpeed => _player.speed;
+  bool get isReady => _player.processingState == ProcessingState.ready;
+
+  /// 等当前音频源真正完成加载/缓冲（用于一起听的加载屏障）。
+  Future<bool> waitUntilReady({
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    if (_player.processingState == ProcessingState.ready) return true;
+    try {
+      await _player.processingStateStream
+          .firstWhere(
+            (state) =>
+                state == ProcessingState.ready ||
+                state == ProcessingState.completed,
+          )
+          .timeout(timeout);
+    } catch (_) {
+      return false;
+    }
+    return _player.processingState == ProcessingState.ready;
+  }
 
   ProcessingState _lastProcessingState = ProcessingState.idle;
   bool _errorMonitoring = false;

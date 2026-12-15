@@ -16,15 +16,17 @@ class TrackKey {
   /// 规范化算法版本。算法一旦变动必须 +1，否则新旧版本房主/房客会互相匹配失败。
   static const int version = 1;
 
-  static final RegExp _brackets = RegExp(
-    r'[\(\（\[\【\{].*?[\)\）\]\】\}]',
-  );
+  static final RegExp _brackets = RegExp(r'[\(\（\[\【\{].*?[\)\）\]\】\}]');
   static final RegExp _versionMarkers = RegExp(
     r'(?:feat\.?|ft\.|prod\.|live|remix|instrumental|伴奏|纯音乐|翻唱|cover|'
     r'demo|acoustic|edit|version|版)',
     caseSensitive: false,
   );
-  static final RegExp _nonWord = RegExp(r'[^0-9a-z\u4e00-\u9fa5]+');
+  // 保留假名与谚文，否则纯日文/韩文歌名归一化后变成空串，房间里无法匹配。
+  // 该调整只影响原本会被清空的字符，不改已有中文/英文歌的 key。
+  static final RegExp _nonWord = RegExp(
+    r'[^0-9a-z\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+',
+  );
 
   /// 全角字符转半角，避免同一首歌因为输入法差异被当成两首。
   static String _toHalfWidth(String input) {
