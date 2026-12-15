@@ -14,6 +14,7 @@ import '../../../core/constants/app_routes.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/platform/directory_opener.dart';
+import '../../../core/services/audio_service_init.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/responsive_layout.dart';
@@ -1537,6 +1538,7 @@ class _PlaybackContent extends ConsumerWidget {
     final autoQualityDowngrade = ref.watch(autoQualityDowngradeProvider);
     final autoPlay = ref.watch(autoPlayProvider);
     final rememberProgress = ref.watch(rememberProgressProvider);
+    final multiAppPlayback = ref.watch(multiAppPlaybackProvider);
     final notificationEnabled = ref.watch(notificationEnabledProvider);
     return _SettingGroup(
       title: '播放设置',
@@ -1588,6 +1590,28 @@ class _PlaybackContent extends ConsumerWidget {
               final container = ProviderScope.containerOf(context);
               container.read(rememberProgressProvider.notifier).state = v;
               unawaited(_doPersist(container, (s) => s.setRememberProgress(v)));
+            },
+            activeTrackColor: colors.primary.withValues(alpha: 0.3),
+            activeThumbColor: colors.primary,
+          ),
+          colors: colors,
+        ),
+        _SettingDivider(colors: colors),
+        _SettingRow(
+          icon: Icons.multitrack_audio,
+          title: '允许多应用同时播放',
+          subtitle: '开启后可与其他应用同时播放声音，如看视频或打游戏时继续听歌',
+          trailing: Switch(
+            value: multiAppPlayback,
+            onChanged: (v) {
+              final container = ProviderScope.containerOf(context);
+              container.read(multiAppPlaybackProvider.notifier).state = v;
+              unawaited(_doPersist(container, (s) => s.setMultiAppPlayback(v)));
+              if (isAudioServiceReady) {
+                audioHandler.setMultiAppPlayback(v).catchError((Object e) {
+                  debugPrint('切换多应用同播失败: $e');
+                });
+              }
             },
             activeTrackColor: colors.primary.withValues(alpha: 0.3),
             activeThumbColor: colors.primary,

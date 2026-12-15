@@ -7,10 +7,10 @@ import 'package:mintmusic/features/lume_sources/data/lume_lyric_lookup.dart';
 import 'package:mintmusic/features/player/domain/models/song.dart';
 
 http.Response _json(Object body) => http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      200,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+  utf8.encode(jsonEncode(body)),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
 
 void main() {
   test('歌词兜底按音频时长选同一版本，不拿剪辑版/Live 版歌词', () async {
@@ -28,14 +28,14 @@ void main() {
                   {'name': '方大同'},
                 ],
                 'duration': 237000,
-              }
-            ]
-          }
+              },
+            ],
+          },
         });
       }
       if (url.contains('app.c.nf.migu.cn')) {
         return _json({
-          'songResultData': {'result': []}
+          'songResultData': {'result': []},
         });
       }
       if (url.contains('krcs.kugou.com/search')) {
@@ -62,7 +62,7 @@ void main() {
               'singer': '单依纯',
               'duration': 267049,
             },
-          ]
+          ],
         });
       }
       if (url.contains('lyrics.kugou.com/download')) {
@@ -97,12 +97,12 @@ void main() {
       final url = request.url.toString();
       if (url.contains('music.163.com/api/search/get')) {
         return _json({
-          'result': {'songs': []}
+          'result': {'songs': []},
         });
       }
       if (url.contains('app.c.nf.migu.cn')) {
         return _json({
-          'songResultData': {'result': []}
+          'songResultData': {'result': []},
         });
       }
       if (url.contains('krcs.kugou.com/search')) {
@@ -114,18 +114,23 @@ void main() {
               'song': '测试之歌',
               'singer': '测试歌手',
               'duration': 200000,
-            }
-          ]
+            },
+          ],
         });
       }
       if (url.contains('lyrics.kugou.com/download')) {
         return _json({
-          'content': base64Encode(utf8.encode('[00:00.00]测试歌词\n${'[00:01.00]测试行\n' * 30}')),
+          'content': base64Encode(
+            utf8.encode('[00:00.00]测试歌词\n${'[00:01.00]测试行\n' * 30}'),
+          ),
         });
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(client: client, timeout: const Duration(seconds: 2));
+    final lookup = LumeLyricLookup(
+      client: client,
+      timeout: const Duration(seconds: 2),
+    );
     const song = Song(
       id: 'y',
       title: '测试之歌',
@@ -138,8 +143,7 @@ void main() {
 
   test('网易云命中时同时带回 tlyric 翻译', () async {
     final body = List.generate(8, (i) => '[00:0$i.00]Ivory line $i\n').join();
-    final transBody =
-        List.generate(8, (i) => '[00:0$i.00]象牙塔翻译 $i\n').join();
+    final transBody = List.generate(8, (i) => '[00:0$i.00]象牙塔翻译 $i\n').join();
     final client = MockClient((request) async {
       final url = request.url.toString();
       if (url.contains('music.163.com/api/search/get')) {
@@ -154,9 +158,9 @@ void main() {
                   {'name': '澤野弘之'},
                 ],
                 'duration': 213000,
-              }
-            ]
-          }
+              },
+            ],
+          },
         });
       }
       if (url.contains('music.163.com/api/song/lyric')) {
@@ -186,18 +190,17 @@ void main() {
 
   test('网易云/咪咕/酷狗落空时 QQ 歌词兜底并带回翻译', () async {
     final body = List.generate(8, (i) => '[00:0$i.00]QQ line $i\n').join();
-    final transBody =
-        List.generate(8, (i) => '[00:0$i.00]QQ 翻译 $i\n').join();
+    final transBody = List.generate(8, (i) => '[00:0$i.00]QQ 翻译 $i\n').join();
     final client = MockClient((request) async {
       final url = request.url.toString();
       if (url.contains('music.163.com/api/search/get')) {
         return _json({
-          'result': {'songs': []}
+          'result': {'songs': []},
         });
       }
       if (url.contains('app.c.nf.migu.cn')) {
         return _json({
-          'songResultData': {'result': []}
+          'songResultData': {'result': []},
         });
       }
       if (url.contains('krcs.kugou.com/search')) {
@@ -212,13 +215,13 @@ void main() {
                   'songmid': 'ABC123',
                   'songname': 'IVORY TOWER',
                   'singer': [
-                    {'name': 'SennaRin'}
+                    {'name': 'SennaRin'},
                   ],
                   'interval': 213,
-                }
-              ]
-            }
-          }
+                },
+              ],
+            },
+          },
         });
       }
       if (url.contains('c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg')) {
@@ -244,5 +247,45 @@ void main() {
     expect(bundle, isNotNull);
     expect(bundle!.lrc, contains('QQ line'));
     expect(bundle.tlyric, contains('QQ 翻译'));
+  });
+
+  test('聚合源没有 lx 元数据时也会走歌词兜底', () {
+    const imported = Song(
+      id: 'share_qq_name',
+      title: 'NAME',
+      artist: '綴',
+      album: '',
+      duration: 209,
+      source: 'lume:agg',
+    );
+    const discovered = Song(
+      id: 'name',
+      title: 'NAME',
+      artist: '綴',
+      album: '',
+      duration: 209,
+      source: 'lume:netease-discover',
+    );
+    const plain = Song(
+      id: 'wy-1',
+      title: 'NAME',
+      artist: '綴',
+      album: '',
+      duration: 209,
+      source: 'wy',
+    );
+    const legacyLume = Song(
+      id: 'old',
+      title: 'NAME',
+      artist: '綴',
+      album: '',
+      duration: 209,
+      source: 'wy',
+      lx: {'lumeRuleId': 'netease'},
+    );
+    expect(LumeLyricLookup.appliesTo(imported), isTrue);
+    expect(LumeLyricLookup.appliesTo(discovered), isTrue);
+    expect(LumeLyricLookup.appliesTo(plain), isFalse);
+    expect(LumeLyricLookup.appliesTo(legacyLume), isTrue);
   });
 }

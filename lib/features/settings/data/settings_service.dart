@@ -103,6 +103,11 @@ class SettingsService {
   Future<void> setRememberProgress(bool v) =>
       _prefs.setBool('remember_progress', v);
 
+  // -- allow other apps to play audio at the same time --
+  bool getMultiAppPlayback() => _prefs.getBool('multi_app_playback') ?? false;
+  Future<void> setMultiAppPlayback(bool v) =>
+      _prefs.setBool('multi_app_playback', v);
+
   // -- last playback state (JSON) --
   String? getLastPlaybackStateJson() => _prefs.getString('last_playback_state');
   Future<void> setLastPlaybackStateJson(String json) =>

@@ -13,9 +13,19 @@ import '../../../shared/services/cover_cache_service.dart';
 
 class MusicAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
-  final AudioPlayer _player = AudioPlayer();
+  // 音频焦点与打断由本类统一处理：默认（关闭多应用同播）仍按音乐模式
+  // 请求焦点，开启多应用同播时 Android 侧不再抢占焦点。
+  final AudioPlayer _player = AudioPlayer(
+    handleInterruptions: false,
+    handleAudioSessionActivation: false,
+  );
   final StreamController<String> _errorController =
       StreamController<String>.broadcast();
+
+  /// 是否允许多个应用同时播放（播放设置里的开关）。
+  bool _multiAppPlayback = false;
+  AudioSession? _audioSession;
+  bool _resumeAfterInterruption = false;
 
   DateTime? _lastPositionBroadcast;
 
@@ -181,8 +191,8 @@ class MusicAudioHandler extends BaseAudioHandler
   }
 
   Future<void> _initAudioSession() async {
-    final session = await AudioSession.instance;
-    await session.configure(const AudioSessionConfiguration.music());
+    final session = _audioSession ??= await AudioSession.instance;
+    await _configureAudioSession(session);
 
     session.becomingNoisyEventStream.listen((_) {
       pause();
@@ -192,20 +202,69 @@ class MusicAudioHandler extends BaseAudioHandler
     // 抢音频焦点等中断事件被静默丢弃。系统此时已经把 ExoPlayer 停掉，而 App
     // 侧状态仍是「播放中」，表现就是「切后台后播放莫名停住/停掉」。
     session.interruptionEventStream.listen((event) {
+      // Android 多应用同播时不抢占音频焦点，也不响应焦点变化。
+      if (_multiAppPlayback && Platform.isAndroid) return;
       if (event.begin) {
         // duck 只是系统临时压低音量（导航播报），并未停止播放，不要暂停。
         // pause 才是真正被中断（来电等），按预期暂停。
         if (event.type == AudioInterruptionType.pause) {
-          pause();
+          if (_player.playing) _resumeAfterInterruption = true;
+          unawaited(_pausePlayer());
         }
       } else {
-        // 中断结束。若我们从未收到暂停事件（短暂的焦点抢占，切后台时最常见），
-        // 说明 App 侧一直以为在播放，这里补一次恢复，避免停播后不再自动继续。
-        if (playbackState.value.playing) {
-          play();
+        if (_resumeAfterInterruption && !_sessionCleared) {
+          _resumeAfterInterruption = false;
+          unawaited(play());
+        } else if (playbackState.value.playing) {
+          // 中断结束。若我们从未收到暂停事件（短暂的焦点抢占，切后台时最常见），
+          // 说明 App 侧一直以为在播放，这里补一次播放，避免停播后不再自动继续。
+          unawaited(play());
         }
       }
     });
+  }
+
+  Future<void> _configureAudioSession(AudioSession session) async {
+    final base = const AudioSessionConfiguration.music();
+    final config = _multiAppPlayback && Platform.isIOS
+        ? base.copyWith(
+            avAudioSessionCategory: AVAudioSessionCategory.playback,
+            avAudioSessionCategoryOptions:
+                AVAudioSessionCategoryOptions.mixWithOthers,
+          )
+        : base;
+    await session.configure(config);
+  }
+
+  /// 切换“允许多应用同时播放”。
+  ///
+  /// Android：关闭时请求音频焦点，开启时放弃焦点并跳过焦点请求，
+  /// 让视频/游戏等应用的音乐继续输出；iOS：使用 mixWithOthers 类别。
+  Future<void> setMultiAppPlayback(bool enabled) async {
+    if (_multiAppPlayback == enabled) return;
+    _multiAppPlayback = enabled;
+    _resumeAfterInterruption = false;
+    try {
+      final session = _audioSession ??= await AudioSession.instance;
+      await _configureAudioSession(session);
+      if (Platform.isIOS) {
+        if (enabled) {
+          await session.setActive(true);
+        }
+      } else if (Platform.isAndroid) {
+        if (enabled) {
+          // 开启后让出音频焦点，正在播放的音频不暂停。
+          await session.setActive(false);
+        } else {
+          final granted = await session.setActive(true);
+          if (!granted && _player.playing) {
+            await pause();
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[MusicAudioHandler] setMultiAppPlayback error: $e');
+    }
   }
 
   void startErrorMonitoring() {
@@ -644,6 +703,18 @@ class MusicAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> play() async {
+    if (!_multiAppPlayback || Platform.isIOS) {
+      try {
+        final session = _audioSession ??= await AudioSession.instance;
+        final granted = await session.setActive(true);
+        if (!granted) {
+          debugPrint('[MusicAudioHandler] audio session activation denied');
+          return;
+        }
+      } catch (e) {
+        debugPrint('[MusicAudioHandler] setActive error: $e');
+      }
+    }
     unawaited(
       _player.play().catchError((Object e, StackTrace stackTrace) {
         debugPrint('[MusicAudioHandler] play() error: $e');
@@ -657,6 +728,11 @@ class MusicAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> pause() async {
+    _resumeAfterInterruption = false;
+    await _pausePlayer();
+  }
+
+  Future<void> _pausePlayer() async {
     try {
       await _player.pause();
     } catch (e) {
@@ -667,6 +743,7 @@ class MusicAudioHandler extends BaseAudioHandler
   @override
   Future<void> stop() async {
     debugPrint('MusicAudioHandler: 停止播放');
+    _resumeAfterInterruption = false;
     await _player.stop();
     await super.stop();
   }

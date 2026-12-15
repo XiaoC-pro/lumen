@@ -42,14 +42,14 @@ class LumeLyricLookup {
   static const Map<String, String> _neteaseHeaders = {
     'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-            '(KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        '(KHTML, like Gecko) Chrome/124.0 Safari/537.36',
     'Referer': 'https://music.163.com/',
   };
 
   static const Map<String, String> _miguHeaders = {
     'User-Agent':
         'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 '
-            '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
+        '(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
   };
 
   static const Map<String, String> _kugouHeaders = {
@@ -60,16 +60,18 @@ class LumeLyricLookup {
   static const Map<String, String> _qqHeaders = {
     'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-            '(KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        '(KHTML, like Gecko) Chrome/124.0 Safari/537.36',
     'Referer': 'https://y.qq.com/',
   };
 
   static const Map<String, String> _lrclibHeaders = {
-      'User-Agent': 'Lume/3.0.1 (https://github.com/XiaoC-pro/lume)',
+    'User-Agent': 'Lume/3.0.2 (https://github.com/XiaoC-pro/lume)',
   };
 
   /// 是否该由本类兜底：只有聚合源的歌才需要。
   static bool appliesTo(Song song) {
+    final source = song.source?.toLowerCase() ?? '';
+    if (source.startsWith('lume:')) return true;
     final lx = song.lx;
     if (lx == null) return false;
     final ruleId = lx['lumeRuleId'];
@@ -138,20 +140,26 @@ class LumeLyricLookup {
 
   Future<LumeLyricBundle?> _fromNetease(Song song, String title) async {
     final search = await _getJson(
-      Uri.parse('https://music.163.com/api/search/get'
-          '?s=${_keyword(song, title)}&type=1&limit=8'),
+      Uri.parse(
+        'https://music.163.com/api/search/get'
+        '?s=${_keyword(song, title)}&type=1&limit=8',
+      ),
       headers: _neteaseHeaders,
     );
     final raw = _dig(search, 'result.songs');
     if (raw is! List) return null;
     final ranked = raw.whereType<Map>().toList()
-      ..sort((a, b) => _score(b, song, title).compareTo(_score(a, song, title)));
+      ..sort(
+        (a, b) => _score(b, song, title).compareTo(_score(a, song, title)),
+      );
     return _pick(ranked, song, title, (item) async {
       final id = item['id'];
       if (id == null) return null;
       final lyric = await _getJson(
-        Uri.parse('https://music.163.com/api/song/lyric'
-            '?id=$id&lv=-1&kv=-1&tv=-1'),
+        Uri.parse(
+          'https://music.163.com/api/song/lyric'
+          '?id=$id&lv=-1&kv=-1&tv=-1',
+        ),
         headers: _neteaseHeaders,
       );
       final lrc = _nonEmpty(_dig(lyric, 'lrc.lyric')?.toString());
@@ -167,29 +175,27 @@ class LumeLyricLookup {
 
   Future<LumeLyricBundle?> _fromMigu(Song song, String title) async {
     final search = await _getJson(
-      Uri.parse('https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/search_all.do'
-          '?text=${_keyword(song, title)}&pageNo=1&pageSize=10'
-          '&searchSwitch=${Uri.encodeQueryComponent('{"song":1}')}'),
+      Uri.parse(
+        'https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/search_all.do'
+        '?text=${_keyword(song, title)}&pageNo=1&pageSize=10'
+        '&searchSwitch=${Uri.encodeQueryComponent('{"song":1}')}',
+      ),
       headers: _miguHeaders,
     );
     final raw = _dig(search, 'songResultData.result');
     if (raw is! List) return null;
     final ranked = raw.whereType<Map>().toList()
-      ..sort((a, b) => _miguScore(b, song, title)
-          .compareTo(_miguScore(a, song, title)));
-    return _pick(
-      ranked,
-      song,
-      title,
-      (item) async {
-        final url = item['lyricUrl']?.toString() ?? '';
-        if (url.isEmpty) return null;
-        final text = await _getText(Uri.parse(url));
-        final lrc = _nonEmpty(text);
-        return lrc == null ? null : LumeLyricBundle(lrc: lrc);
-      },
-      scorer: _miguScore,
-    );
+      ..sort(
+        (a, b) =>
+            _miguScore(b, song, title).compareTo(_miguScore(a, song, title)),
+      );
+    return _pick(ranked, song, title, (item) async {
+      final url = item['lyricUrl']?.toString() ?? '';
+      if (url.isEmpty) return null;
+      final text = await _getText(Uri.parse(url));
+      final lrc = _nonEmpty(text);
+      return lrc == null ? null : LumeLyricBundle(lrc: lrc);
+    }, scorer: _miguScore);
   }
 
   // ---------------------------------------------------------------------------
@@ -220,33 +226,31 @@ class LumeLyricLookup {
     final raw = _dig(search, 'candidates');
     if (raw is! List) return null;
     final ranked = raw.whereType<Map>().toList()
-      ..sort((a, b) => _kugouScore(b, song, title)
-          .compareTo(_kugouScore(a, song, title)));
-    return _pick(
-      ranked,
-      song,
-      title,
-      (item) async {
-        final id = item['id'];
-        final accesskey = item['accesskey'];
-        if (id == null || accesskey == null) return null;
-        final download = await _getJson(
-          Uri.parse('https://lyrics.kugou.com/download?ver=1&client=pc'
-              '&id=$id&accesskey=$accesskey&fmt=lrc&charset=utf8'),
-          headers: _kugouHeaders,
-        );
-        final content = _dig(download, 'content')?.toString();
-        if (content == null || content.isEmpty) return null;
-        try {
-          final text = utf8.decode(base64.decode(content), allowMalformed: true);
-          final lrc = _nonEmpty(text);
-          return lrc == null ? null : LumeLyricBundle(lrc: lrc);
-        } catch (_) {
-          return null;
-        }
-      },
-      scorer: _kugouScore,
-    );
+      ..sort(
+        (a, b) =>
+            _kugouScore(b, song, title).compareTo(_kugouScore(a, song, title)),
+      );
+    return _pick(ranked, song, title, (item) async {
+      final id = item['id'];
+      final accesskey = item['accesskey'];
+      if (id == null || accesskey == null) return null;
+      final download = await _getJson(
+        Uri.parse(
+          'https://lyrics.kugou.com/download?ver=1&client=pc'
+          '&id=$id&accesskey=$accesskey&fmt=lrc&charset=utf8',
+        ),
+        headers: _kugouHeaders,
+      );
+      final content = _dig(download, 'content')?.toString();
+      if (content == null || content.isEmpty) return null;
+      try {
+        final text = utf8.decode(base64.decode(content), allowMalformed: true);
+        final lrc = _nonEmpty(text);
+        return lrc == null ? null : LumeLyricBundle(lrc: lrc);
+      } catch (_) {
+        return null;
+      }
+    }, scorer: _kugouScore);
   }
 
   // ---------------------------------------------------------------------------
@@ -255,35 +259,34 @@ class LumeLyricLookup {
 
   Future<LumeLyricBundle?> _fromQq(Song song, String title) async {
     final search = await _getJson(
-      Uri.parse('https://c.y.qq.com/soso/fcgi-bin/client_search_cp'
-          '?p=1&n=8&w=${_keyword(song, title)}&format=json&cr=1&new_json=0'),
+      Uri.parse(
+        'https://c.y.qq.com/soso/fcgi-bin/client_search_cp'
+        '?p=1&n=8&w=${_keyword(song, title)}&format=json&cr=1&new_json=0',
+      ),
       headers: _qqHeaders,
     );
     final raw = _dig(search, 'data.song.list');
     if (raw is! List) return null;
     final ranked = raw.whereType<Map>().toList()
-      ..sort((a, b) => _qqScore(b, song, title)
-          .compareTo(_qqScore(a, song, title)));
-    return _pick(
-      ranked,
-      song,
-      title,
-      (item) async {
-        final mid = item['songmid']?.toString() ?? '';
-        if (mid.isEmpty) return null;
-        final lyric = await _getJson(
-          Uri.parse('https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg'
-              '?songmid=$mid&format=json&nobase64=1&g_tk=5381'),
-          headers: _qqHeaders,
-        );
-        if (lyric is! Map) return null;
-        final lrc = _nonEmpty(_dig(lyric, 'lyric')?.toString());
-        final trans = _nonEmpty(_dig(lyric, 'trans')?.toString());
-        if (lrc == null && trans == null) return null;
-        return LumeLyricBundle(lrc: lrc, tlyric: trans);
-      },
-      scorer: _qqScore,
-    );
+      ..sort(
+        (a, b) => _qqScore(b, song, title).compareTo(_qqScore(a, song, title)),
+      );
+    return _pick(ranked, song, title, (item) async {
+      final mid = item['songmid']?.toString() ?? '';
+      if (mid.isEmpty) return null;
+      final lyric = await _getJson(
+        Uri.parse(
+          'https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg'
+          '?songmid=$mid&format=json&nobase64=1&g_tk=5381',
+        ),
+        headers: _qqHeaders,
+      );
+      if (lyric is! Map) return null;
+      final lrc = _nonEmpty(_dig(lyric, 'lyric')?.toString());
+      final trans = _nonEmpty(_dig(lyric, 'trans')?.toString());
+      if (lrc == null && trans == null) return null;
+      return LumeLyricBundle(lrc: lrc, tlyric: trans);
+    }, scorer: _qqScore);
   }
 
   // ---------------------------------------------------------------------------
@@ -301,19 +304,18 @@ class LumeLyricLookup {
     );
     if (search is! List) return null;
     final ranked = search.whereType<Map>().toList()
-      ..sort((a, b) => _lrclibScore(b, song, title)
-          .compareTo(_lrclibScore(a, song, title)));
-    return _pick(
-      ranked,
-      song,
-      title,
-      (item) async {
-        final synced = _nonEmpty(item['syncedLyrics']?.toString());
-        if (synced == null) return null;
-        return LumeLyricBundle(lrc: synced);
-      },
-      scorer: _lrclibScore,
-    );
+      ..sort(
+        (a, b) => _lrclibScore(
+          b,
+          song,
+          title,
+        ).compareTo(_lrclibScore(a, song, title)),
+      );
+    return _pick(ranked, song, title, (item) async {
+      final synced = _nonEmpty(item['syncedLyrics']?.toString());
+      if (synced == null) return null;
+      return LumeLyricBundle(lrc: synced);
+    }, scorer: _lrclibScore);
   }
 
   // ---------------------------------------------------------------------------
@@ -345,8 +347,11 @@ class LumeLyricLookup {
     if (wantMs != null) {
       // 分数相同的候选里，时长明确对得上的优先于时长未知的。
       eligible.sort((a, b) {
-        final byScore =
-            scoreOf(b, song, title).compareTo(scoreOf(a, song, title));
+        final byScore = scoreOf(
+          b,
+          song,
+          title,
+        ).compareTo(scoreOf(a, song, title));
         if (byScore != 0) return byScore;
         return _durationRank(a, wantMs).compareTo(_durationRank(b, wantMs));
       });
@@ -407,8 +412,7 @@ class LumeLyricLookup {
 
   static String _keyword(Song song, String title) {
     final artist = song.artist.trim();
-    final query =
-        artist.isEmpty || artist == '未知歌手' ? title : '$title $artist';
+    final query = artist.isEmpty || artist == '未知歌手' ? title : '$title $artist';
     return Uri.encodeQueryComponent(query);
   }
 
@@ -447,10 +451,7 @@ class LumeLyricLookup {
   }
 
   static int _qqScore(Map item, Song song, String title) {
-    var score = _titleScore(
-      item['songname']?.toString() ?? '',
-      title,
-    );
+    var score = _titleScore(item['songname']?.toString() ?? '', title);
     final singers = item['singer'];
     final names = <String>[];
     if (singers is List) {
@@ -466,10 +467,7 @@ class LumeLyricLookup {
 
   static int _lrclibScore(Map item, Song song, String title) {
     var score = _titleScore(item['trackName']?.toString() ?? '', title);
-    score += _artistScore(
-      [item['artistName']?.toString() ?? ''],
-      song.artist,
-    );
+    score += _artistScore([item['artistName']?.toString() ?? ''], song.artist);
     return score;
   }
 
@@ -517,9 +515,10 @@ class LumeLyricLookup {
     return 0;
   }
 
-  static String _norm(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？]'), '');
+  static String _norm(String value) => value.toLowerCase().replaceAll(
+    RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？]'),
+    '',
+  );
 
   Future<String?> _getText(Uri uri) async {
     try {

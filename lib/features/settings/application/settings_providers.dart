@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/app_locale.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../../core/services/audio_service_init.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../player/domain/models/desktop_lyric_settings.dart';
 import '../data/settings_service.dart';
@@ -25,6 +26,7 @@ final equalizerEnabledProvider = StateProvider<bool>((ref) => false);
 final playbackSpeedProvider = StateProvider<double>((ref) => 1.0);
 final autoPlayProvider = StateProvider<bool>((ref) => false);
 final rememberProgressProvider = StateProvider<bool>((ref) => true);
+final multiAppPlaybackProvider = StateProvider<bool>((ref) => false);
 
 // -- download --
 final downloadDirProvider = StateProvider<String>(
@@ -296,6 +298,11 @@ final settingsInitProvider = FutureProvider<void>((ref) async {
   ref.read(wifiOnlyDownloadProvider.notifier).state = svc.getWifiOnlyDownload();
   ref.read(autoPlayProvider.notifier).state = svc.getAutoPlay();
   ref.read(rememberProgressProvider.notifier).state = svc.getRememberProgress();
+  final multiAppPlayback = svc.getMultiAppPlayback();
+  ref.read(multiAppPlaybackProvider.notifier).state = multiAppPlayback;
+  if (isAudioServiceReady) {
+    await audioHandler.setMultiAppPlayback(multiAppPlayback);
+  }
   ref.read(notificationEnabledProvider.notifier).state = svc
       .getNotificationEnabled();
   ref.read(musicSourceProvider.notifier).state = svc.getMusicSource();

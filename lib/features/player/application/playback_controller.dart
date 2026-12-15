@@ -62,6 +62,23 @@ final playbackPositionProvider = StateProvider<Duration>(
 
 bool _hasPlayableUrl(String? url) => url != null && url.isNotEmpty;
 
+bool _isLumeSourceId(String? sourceId) =>
+    sourceId != null && sourceId.toLowerCase().startsWith('lume:');
+
+/// 重新解析聚合源时清掉上次的候选提示，按歌名/歌手/时长重新搜索匹配；
+/// 保留榜单来源标记等非解析信息。
+Song _withoutLumeResolutionHints(Song song) {
+  final lx = song.lx;
+  if (lx == null) return song;
+  final fresh = Map<String, dynamic>.from(lx)
+    ..remove('lumeRuleId')
+    ..remove('lumeTrackId')
+    ..remove('lumeAlt')
+    ..remove('lumeVars')
+    ..remove('lumeDetail');
+  return song.copyWith(lx: fresh);
+}
+
 final playbackControllerProvider =
     StateNotifierProvider<PlaybackController, PlaybackState>((ref) {
       final audioHandler = ref.watch(audioHandlerProvider);
@@ -835,6 +852,8 @@ class PlaybackController extends StateNotifier<PlaybackState>
       final song = state.queue[(currentIndex + offset) % state.queue.length];
       final sourceId = song.source;
       if (sourceId == null || sourceId == 'local') continue;
+      // 聚合源每次播放都要重新搜索并匹配，不进入直链预取缓存。
+      if (_isLumeSourceId(sourceId)) continue;
       if (_hasPlayableUrl(song.sourceUrl)) continue;
       if (_prefetchedUrls[song.id]?.isFresh ?? false) continue;
       if (!_prefetching.add(song.id)) continue;
@@ -1076,6 +1095,7 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
     final sourceId = song.source ?? 'wy';
     final isLocal = sourceId == 'local';
+    final isLume = _isLumeSourceId(sourceId);
     if (!isLocal) {
       await _ensureMusicSourcesReady();
       if (_currentPlayRequestId != requestId) return;
@@ -1083,10 +1103,19 @@ class PlaybackController extends StateNotifier<PlaybackState>
     final initialDisplayCover = sourceId == 'kw'
         ? _musicSourceManager.getHighResolutionCoverUrl(song)
         : null;
-    final initialSong =
+    final initialCoverSong =
         initialDisplayCover == null || initialDisplayCover == song.coverUrl
         ? song
         : song.copyWith(coverUrl: initialDisplayCover);
+    // 聚合源每次播放都重新解析音源：清掉收藏/歌单里遗留的直链与音质，
+    // 避免旧链接失效或拿不到歌词；lx 元数据保留用于立即展示。
+    final initialSong = isLume
+        ? initialCoverSong.copyWith(
+            clearSourceUrl: true,
+            clearSourceHeaders: true,
+            clearSourceQuality: true,
+          )
+        : initialCoverSong;
     if (!identical(initialSong, song)) {
       _replaceSongInQueue(index, initialSong);
     }
@@ -1136,9 +1165,9 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
     try {
       Song currentSongToPlay = initialSong;
-      String? urlToPlay = song.sourceUrl;
+      String? urlToPlay = initialSong.sourceUrl;
       var resolvedUrlCandidates = <PluginMusicUrlResult>[];
-      final prefetched = _takePrefetchedUrls(song.id);
+      final prefetched = isLume ? null : _takePrefetchedUrls(song.id);
       if (prefetched != null && prefetched.isNotEmpty) {
         resolvedUrlCandidates = prefetched;
         final first = prefetched.first;
@@ -1190,8 +1219,11 @@ class PlaybackController extends StateNotifier<PlaybackState>
 
       if (!_hasPlayableUrl(urlToPlay)) {
         debugPrint('[PlaybackController] URL 为空，正在解析: ${song.title}');
+        final resolveSong = isLume
+            ? _withoutLumeResolutionHints(currentSongToPlay)
+            : currentSongToPlay;
         resolvedUrlCandidates = await _resolveCurrentSourceUrlCandidates(
-          currentSongToPlay,
+          resolveSong,
           quality: state.currentQuality,
           requestId: requestId,
           timeout: _musicSourceManager.hasResolvePlugin(sourceId)
@@ -1297,20 +1329,20 @@ class PlaybackController extends StateNotifier<PlaybackState>
             failedUrls.add(candidateUrl);
 
             try {
-              final fallbackSong =
-                  (candidate.resolvedSong ?? currentSongToPlay).copyWith(
-                id: currentSongToPlay.id,
-                source: currentSongToPlay.source,
-                sourceUrl: candidateUrl,
-                sourceHeaders: candidate.headers.isEmpty
-                    ? null
-                    : candidate.headers,
-                sourceQuality: candidate.quality.isEmpty
-                    ? null
-                    : candidate.quality,
-                clearSourceHeaders: candidate.headers.isEmpty,
-                clearSourceQuality: candidate.quality.isEmpty,
-              );
+              final fallbackSong = (candidate.resolvedSong ?? currentSongToPlay)
+                  .copyWith(
+                    id: currentSongToPlay.id,
+                    source: currentSongToPlay.source,
+                    sourceUrl: candidateUrl,
+                    sourceHeaders: candidate.headers.isEmpty
+                        ? null
+                        : candidate.headers,
+                    sourceQuality: candidate.quality.isEmpty
+                        ? null
+                        : candidate.quality,
+                    clearSourceHeaders: candidate.headers.isEmpty,
+                    clearSourceQuality: candidate.quality.isEmpty,
+                  );
               if (!await _startPlaybackForRequest(
                 requestId,
                 candidateUrl,
@@ -1384,14 +1416,19 @@ class PlaybackController extends StateNotifier<PlaybackState>
                 if (url == urlToPlay) continue;
 
                 // 照搬 CeruMusic：保留原始 song 的 id，确保队列索引一致
-                final switchedSong = (result.resolvedSong ?? candidate).copyWith(
-                  id: song.id,
-                  sourceUrl: url,
-                  sourceHeaders: result.headers.isEmpty ? null : result.headers,
-                  sourceQuality: result.quality.isEmpty ? null : result.quality,
-                  clearSourceHeaders: result.headers.isEmpty,
-                  clearSourceQuality: result.quality.isEmpty,
-                );
+                final switchedSong = (result.resolvedSong ?? candidate)
+                    .copyWith(
+                      id: song.id,
+                      sourceUrl: url,
+                      sourceHeaders: result.headers.isEmpty
+                          ? null
+                          : result.headers,
+                      sourceQuality: result.quality.isEmpty
+                          ? null
+                          : result.quality,
+                      clearSourceHeaders: result.headers.isEmpty,
+                      clearSourceQuality: result.quality.isEmpty,
+                    );
                 _replaceSongInQueue(index, switchedSong);
 
                 if (!await _startPlaybackForRequest(
@@ -2219,16 +2256,16 @@ class PlaybackController extends StateNotifier<PlaybackState>
           if (candidate.url.isNotEmpty &&
               !excludedUrls.contains(candidate.url) &&
               !results.any((item) => item.url == candidate.url)) {
-                results.add(
-                  candidate.quality.isEmpty
-                      ? PluginMusicUrlResult(
-                          url: candidate.url,
-                          quality: fallbackQuality,
-                          headers: candidate.headers,
-                          resolvedSong: candidate.resolvedSong,
-                        )
-                      : candidate,
-                );
+            results.add(
+              candidate.quality.isEmpty
+                  ? PluginMusicUrlResult(
+                      url: candidate.url,
+                      quality: fallbackQuality,
+                      headers: candidate.headers,
+                      resolvedSong: candidate.resolvedSong,
+                    )
+                  : candidate,
+            );
           }
         }
       } catch (e) {
