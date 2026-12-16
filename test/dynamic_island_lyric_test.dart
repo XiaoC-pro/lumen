@@ -19,7 +19,6 @@ void main() {
       final s = DynamicIslandLyricSettings.defaults;
       expect(s.enable, isFalse);
       expect(s.showTranslation, isTrue);
-      expect(s.showRoman, isTrue);
       expect(s.maxLineNum, 2);
       expect(s.fontSize, 15);
       expect(s.opacityPercent, 92);
@@ -37,6 +36,16 @@ void main() {
       expect(decoded.fontSize, 12);
       expect(decoded.opacityPercent, 100);
       expect(decoded.copyWith(maxLineNum: 1).maxLineNum, 1);
+    });
+
+    test('legacy showRoman field is ignored and no longer persisted', () {
+      final decoded = DynamicIslandLyricSettings.decode(
+        '{"enable":true,"showTranslation":false,"showRoman":true}',
+      );
+      expect(decoded.enable, isTrue);
+      expect(decoded.showTranslation, isFalse);
+      expect(decoded.toJson().containsKey('showRoman'), isFalse);
+      expect(decoded.encode().contains('showRoman'), isFalse);
     });
 
     test('invalid json falls back to defaults', () {

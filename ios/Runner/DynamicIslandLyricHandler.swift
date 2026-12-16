@@ -3,12 +3,12 @@ import Flutter
 import UIKit
 
 /// iOS 灵动岛 / 锁屏实时活动（ActivityKit Live Activity）的 Flutter 通道。
+@available(iOS 16.2, *)
 final class DynamicIslandLyricHandler: NSObject {
     private struct Line {
         let time: Int
         let text: String
         let translation: String?
-        let roman: String?
     }
 
     private static var shared: DynamicIslandLyricHandler?
@@ -23,10 +23,14 @@ final class DynamicIslandLyricHandler: NSObject {
     private var playedColor = 0xFFFFFFFF
     private var unplayColor = 0xFF8E8E93
     private var showTranslation = true
-    private var showRoman = false
     private var isPlaying = false
     private var positionMs = 0
     private var sentPlayState = false
+    private var currentActivity: Activity<DynamicIslandLyricAttributes>?
+    private var updateTask: Task<Void, Never>?
+    private var updateScheduled = false
+    private var updateDirty = false
+    private var updateEpoch = 0
 
     static func register(with messenger: FlutterBinaryMessenger) {
         let handler = DynamicIslandLyricHandler()
@@ -75,7 +79,6 @@ final class DynamicIslandLyricHandler: NSObject {
             playedColor = intArg(args, "playedColor", Int(0xFFFFFFFF))
             unplayColor = intArg(args, "unplayColor", Int(0xFF8E8E93))
             showTranslation = args["showTranslation"] as? Bool ?? showTranslation
-            showRoman = args["showRoman"] as? Bool ?? showRoman
             scheduleActivityUpdate()
             result(nil)
         case "updateLyric":
@@ -101,7 +104,6 @@ final class DynamicIslandLyricHandler: NSObject {
         title = (args["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         artist = (args["artist"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         showTranslation = args["showTranslation"] as? Bool ?? showTranslation
-        showRoman = args["showRoman"] as? Bool ?? showRoman
         activeIndex = intArg(args, "activeIndex", 0)
         let rawLines = args["lines"] as? [[String: Any]] ?? []
         lines = rawLines.compactMap { item in
@@ -110,8 +112,7 @@ final class DynamicIslandLyricHandler: NSObject {
             return Line(
                 time: intArg(item, "time", 0),
                 text: text,
-                translation: normalized(item["translation"] as? String),
-                roman: normalized(item["roman"] as? String)
+                translation: normalized(item["translation"] as? String)
             )
         }
     }
@@ -157,20 +158,22 @@ final class DynamicIslandLyricHandler: NSObject {
             result(false)
             return
         }
-        let initialState = makeState()
         Task { @MainActor in
             if let existing = self.activeActivities().first {
-                await existing.update(ActivityContent(state: self.makeState(), staleDate: nil))
+                self.currentActivity = existing
+                await existing.update(
+                    ActivityContent(state: self.makeState(), staleDate: nil)
+                )
                 result(true)
                 return
             }
             do {
                 let activity = try Activity<DynamicIslandLyricAttributes>.request(
                     attributes: DynamicIslandLyricAttributes(),
-                    content: ActivityContent(state: initialState, staleDate: nil),
+                    content: ActivityContent(state: self.makeState(), staleDate: nil),
                     pushType: nil
                 )
-                _ = activity
+                self.currentActivity = activity
                 result(true)
             } catch {
                 result(false)
@@ -181,6 +184,12 @@ final class DynamicIslandLyricHandler: NSObject {
     @available(iOS 16.2, *)
     private func hideActivity(result: @escaping FlutterResult) {
         let activities = Activity<DynamicIslandLyricAttributes>.activities
+        updateEpoch += 1
+        updateTask?.cancel()
+        updateTask = nil
+        updateScheduled = false
+        updateDirty = false
+        currentActivity = nil
         Task { @MainActor in
             for activity in activities {
                 await activity.end(nil, dismissalPolicy: .immediate)
@@ -198,11 +207,43 @@ final class DynamicIslandLyricHandler: NSObject {
 
     @available(iOS 16.2, *)
     private func updateActivityAvailable() {
-        guard let activity = activeActivities().first else { return }
-        let state = makeState()
-        Task { @MainActor in
-            await activity.update(ActivityContent(state: state, staleDate: nil))
+        updateDirty = true
+        guard !updateScheduled else { return }
+        updateScheduled = true
+        updateEpoch += 1
+        let epoch = updateEpoch
+        updateTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.drainActivityUpdates(epoch: epoch)
         }
+    }
+
+    @available(iOS 16.2, *)
+    private func drainActivityUpdates(epoch: Int) async {
+        while !Task.isCancelled && updateDirty && epoch == updateEpoch {
+            updateDirty = false
+            guard let activity = resolveActivity() else { break }
+            let content = ActivityContent(state: makeState(), staleDate: nil)
+            await activity.update(content)
+        }
+        guard epoch == updateEpoch else { return }
+        updateTask = nil
+        updateScheduled = false
+        if updateDirty && !Task.isCancelled {
+            updateActivityAvailable()
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private func resolveActivity() -> Activity<DynamicIslandLyricAttributes>? {
+        if let currentActivity, currentActivity.activityState == .active {
+            return currentActivity
+        }
+        let active = Activity<DynamicIslandLyricAttributes>.activities.first {
+            $0.activityState == .active
+        }
+        currentActivity = active
+        return active
     }
 
     @available(iOS 16.2, *)
@@ -212,11 +253,14 @@ final class DynamicIslandLyricHandler: NSObject {
         let currentText = lines.indices.contains(currentIndex)
             ? lines[currentIndex].text
             : (title.isEmpty ? "Lume" : title)
+        let currentTranslation = (showTranslation && lines.indices.contains(currentIndex))
+            ? lines[currentIndex].translation
+            : nil
 
         var displayLines: [DynamicIslandLyricAttributes.LyricLineState] = []
         if lines.isEmpty {
             displayLines = [
-                .init(text: currentText, translation: nil, roman: nil, isActive: true)
+                .init(text: currentText, translation: nil, isActive: true)
             ]
         } else {
             let start = min(
@@ -231,7 +275,6 @@ final class DynamicIslandLyricHandler: NSObject {
                     .init(
                         text: line.text,
                         translation: showTranslation ? line.translation : nil,
-                        roman: showRoman ? line.roman : nil,
                         isActive: active
                     )
                 )
@@ -243,10 +286,10 @@ final class DynamicIslandLyricHandler: NSObject {
             artist: artist,
             lines: displayLines,
             currentText: currentText,
+            currentTranslation: currentTranslation,
             isPlaying: isPlaying,
             maxLineNum: count,
             showTranslation: showTranslation,
-            showRoman: showRoman,
             playedColor: playedColor,
             unplayColor: unplayColor,
             fontSize: fontSize,

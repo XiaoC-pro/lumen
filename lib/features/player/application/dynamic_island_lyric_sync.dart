@@ -112,8 +112,9 @@ class DynamicIslandLyricSyncController
       return;
     }
     if (await _overlay.checkPermission()) {
+      if (!mounted) return;
+      state = state.copyWith(supported: true, permissionGranted: true);
       _setEnable(true);
-      await refreshPermission();
       return;
     }
     _pendingEnable = true;
@@ -143,7 +144,6 @@ class DynamicIslandLyricSyncController
     if (!state.usingNativeOverlay) return;
     final visibilityChanged =
         previous?.showTranslation != next.showTranslation ||
-        previous?.showRoman != next.showRoman ||
         previous?.maxLineNum != next.maxLineNum;
     unawaited(_applyConfigAndMaybeLyric(next, visibilityChanged));
   }
@@ -293,8 +293,7 @@ class DynamicIslandLyricSyncController
 
     final signature =
         '${song.id}#${ready ? 1 : 0}#${lines.length}#'
-        '${identityHashCode(lines)}#${settings.showTranslation}'
-        '#${settings.showRoman}';
+        '${identityHashCode(lines)}#${settings.showTranslation}';
     if (!force && signature == _lastLyricSignature) return;
     _lastLyricSignature = signature;
 
@@ -310,7 +309,6 @@ class DynamicIslandLyricSyncController
       lines: payload,
       activeIndex: _lastPushedIndex,
       showTranslation: settings.showTranslation,
-      showRoman: settings.showRoman,
       title: song.title,
       artist: song.artist,
     );

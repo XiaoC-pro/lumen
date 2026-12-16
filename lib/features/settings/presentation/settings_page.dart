@@ -1087,19 +1087,6 @@ abstract final class _AppearanceSections {
           colors: colors,
         ),
         _SettingDivider(colors: colors),
-        _SettingRow(
-          icon: Icons.spellcheck,
-          title: '显示音译',
-          subtitle: '在当前歌词下方显示罗马音/音译',
-          trailing: Switch(
-            value: s.showRoman,
-            onChanged: (v) => update((cur) => cur.copyWith(showRoman: v)),
-            activeTrackColor: colors.primary.withValues(alpha: 0.3),
-            activeThumbColor: colors.primary,
-          ),
-          colors: colors,
-        ),
-        _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.format_list_numbered,
           title: '展开显示行数',

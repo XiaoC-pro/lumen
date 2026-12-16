@@ -37,8 +37,8 @@ import kotlin.math.min
 /**
  * 灵动岛歌词：Android 顶部居中悬浮胶囊。
  *
- * 收起时是一行歌词胶囊（超长自动跑马灯），点击后展开显示多行歌词、
- * 翻译和音译；歌词时钟由原生按播放锚点推进，不依赖 Flutter 帧率。
+ * 收起时是一行歌词胶囊（超长自动跑马灯），点击后展开显示多行歌词和
+ * 翻译；歌词时钟由原生按播放锚点推进，不依赖 Flutter 帧率。
  */
 class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
     MethodChannel.MethodCallHandler {
@@ -47,7 +47,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
         val time: Long,
         val text: String,
         val translation: String?,
-        val roman: String?,
     )
 
     private data class CapsuleConfig(
@@ -57,7 +56,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
         var playedColor: Int = Color.WHITE,
         var unplayColor: Int = Color.parseColor("#8E8E93"),
         var showTranslation: Boolean = true,
-        var showRoman: Boolean = false,
     )
 
     private val context: Context = activity.applicationContext
@@ -392,7 +390,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
         config.unplayColor =
             (call.argument<Number>("unplayColor")?.toInt() ?: Color.parseColor("#8E8E93"))
         config.showTranslation = call.argument<Boolean>("showTranslation") ?: true
-        config.showRoman = call.argument<Boolean>("showRoman") ?: false
         if (isShowing) {
             applyAppearance()
             renderActiveLine()
@@ -411,7 +408,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
                     time = (map["time"] as? Number)?.toLong() ?: 0L,
                     text = text,
                     translation = (map["translation"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
-                    roman = (map["roman"] as? String)?.trim()?.takeIf { it.isNotEmpty() },
                 ),
             )
         }
@@ -420,7 +416,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
         currentTitle = call.argument<String>("title")?.trim().orEmpty()
         currentArtist = call.argument<String>("artist")?.trim().orEmpty()
         config.showTranslation = call.argument<Boolean>("showTranslation") ?: config.showTranslation
-        config.showRoman = call.argument<Boolean>("showRoman") ?: config.showRoman
         activeIndex = ((call.argument<Number>("activeIndex")?.toInt() ?: 0)
             .coerceIn(0, max(0, lines.size - 1)))
         lastRenderedIndex = -1
@@ -518,9 +513,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
                 if (config.showTranslation && !line.translation.isNullOrBlank()) {
                     extras.add(line.translation)
                 }
-                if (config.showRoman && !line.roman.isNullOrBlank()) {
-                    extras.add(line.roman)
-                }
                 if (extras.isNotEmpty()) {
                     expandedLinesView.addView(makeSecondaryLine(extras.joinToString("  ·  ")))
                 }
@@ -547,9 +539,6 @@ class DynamicIslandLyricOverlayHandler(private val activity: Activity) :
         val extras = ArrayList<String>(2)
         if (config.showTranslation && !line.translation.isNullOrBlank()) {
             extras.add(line.translation)
-        }
-        if (config.showRoman && !line.roman.isNullOrBlank()) {
-            extras.add(line.roman)
         }
         if (extras.isEmpty()) return line.text
         val builder = SpannableStringBuilder(line.text)

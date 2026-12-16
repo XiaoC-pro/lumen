@@ -7,7 +7,6 @@ class DynamicIslandLyricSettings {
   const DynamicIslandLyricSettings({
     this.enable = false,
     this.showTranslation = true,
-    this.showRoman = true,
     this.maxLineNum = 2,
     this.fontSize = 15,
     this.opacityPercent = 92,
@@ -20,7 +19,6 @@ class DynamicIslandLyricSettings {
 
   final bool enable;
   final bool showTranslation;
-  final bool showRoman;
 
   /// 点击灵动岛/胶囊展开后最多显示的行数（1-3）。
   final int maxLineNum;
@@ -38,7 +36,6 @@ class DynamicIslandLyricSettings {
   DynamicIslandLyricSettings copyWith({
     bool? enable,
     bool? showTranslation,
-    bool? showRoman,
     int? maxLineNum,
     double? fontSize,
     int? opacityPercent,
@@ -48,7 +45,6 @@ class DynamicIslandLyricSettings {
     return DynamicIslandLyricSettings(
       enable: enable ?? this.enable,
       showTranslation: showTranslation ?? this.showTranslation,
-      showRoman: showRoman ?? this.showRoman,
       maxLineNum: (maxLineNum ?? this.maxLineNum).clamp(1, 3),
       fontSize: (fontSize ?? this.fontSize).clamp(12.0, 22.0),
       opacityPercent: (opacityPercent ?? this.opacityPercent).clamp(40, 100),
@@ -60,7 +56,6 @@ class DynamicIslandLyricSettings {
   Map<String, dynamic> toJson() => {
     'enable': enable,
     'showTranslation': showTranslation,
-    'showRoman': showRoman,
     'maxLineNum': maxLineNum,
     'fontSize': fontSize,
     'opacityPercent': opacityPercent,
@@ -80,9 +75,6 @@ class DynamicIslandLyricSettings {
       showTranslation: json['showTranslation'] is bool
           ? json['showTranslation'] as bool
           : d.showTranslation,
-      showRoman: json['showRoman'] is bool
-          ? json['showRoman'] as bool
-          : d.showRoman,
       maxLineNum: (maxLine ?? d.maxLineNum).clamp(1, 3),
       fontSize: (font ?? d.fontSize).clamp(12.0, 22.0),
       opacityPercent: (opacity ?? d.opacityPercent).clamp(40, 100),
@@ -111,7 +103,6 @@ class DynamicIslandLyricSettings {
     return other is DynamicIslandLyricSettings &&
         other.enable == enable &&
         other.showTranslation == showTranslation &&
-        other.showRoman == showRoman &&
         other.maxLineNum == maxLineNum &&
         other.fontSize == fontSize &&
         other.opacityPercent == opacityPercent &&
@@ -123,7 +114,6 @@ class DynamicIslandLyricSettings {
   int get hashCode => Object.hash(
     enable,
     showTranslation,
-    showRoman,
     maxLineNum,
     fontSize,
     opacityPercent,

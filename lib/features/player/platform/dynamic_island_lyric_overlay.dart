@@ -90,7 +90,6 @@ class DynamicIslandLyricOverlay {
         'playedColor': settings.playedColor,
         'unplayColor': settings.unplayColor,
         'showTranslation': settings.showTranslation,
-        'showRoman': settings.showRoman,
       });
     } on PlatformException {
       // 忽略
@@ -103,7 +102,6 @@ class DynamicIslandLyricOverlay {
     required List<LyricLine> lines,
     required int activeIndex,
     required bool showTranslation,
-    required bool showRoman,
     required String title,
     required String artist,
   }) async {
@@ -116,13 +114,11 @@ class DynamicIslandLyricOverlay {
                 'time': line.startTimeMs,
                 'text': line.plainText.trim(),
                 'translation': line.translatedLyric?.trim(),
-                'roman': line.romanLyric?.trim(),
               },
             )
             .toList(growable: false),
         'activeIndex': activeIndex,
         'showTranslation': showTranslation,
-        'showRoman': showRoman,
         'title': title,
         'artist': artist,
       });

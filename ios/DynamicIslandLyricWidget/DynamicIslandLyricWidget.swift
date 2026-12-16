@@ -45,12 +45,23 @@ struct DynamicIslandLyricWidget: Widget {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(Color(argb: state.playedColor))
             } compactTrailing: {
-                Text(state.currentText)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(Color(argb: state.playedColor))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: 72, alignment: .trailing)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(state.currentText)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(Color(argb: state.playedColor))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if state.showTranslation,
+                       let translation = state.currentTranslation,
+                       !translation.isEmpty {
+                        Text(translation)
+                            .font(.system(size: 8, weight: .regular))
+                            .foregroundColor(Color(argb: state.unplayColor))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                .frame(maxWidth: 78, alignment: .trailing)
             } minimal: {
                 Image(systemName: "music.note")
                     .font(.system(size: 12, weight: .semibold))
@@ -132,14 +143,6 @@ private struct LyricsBlock: View {
                    let translation = line.translation,
                    !translation.isEmpty {
                     Text(translation)
-                        .font(.system(size: compact ? 10 : 12))
-                        .foregroundColor(Color(argb: state.unplayColor))
-                        .lineLimit(1)
-                }
-                if line.isActive && state.showRoman,
-                   let roman = line.roman,
-                   !roman.isEmpty {
-                    Text(roman)
                         .font(.system(size: compact ? 10 : 12))
                         .foregroundColor(Color(argb: state.unplayColor))
                         .lineLimit(1)

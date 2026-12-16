@@ -18,6 +18,8 @@ import UIKit
     MediaScannerHandler.register(with: messenger)
     TagWriterHandler.register(with: messenger)
     AudioEffectsHandler.register(with: messenger)
-    DynamicIslandLyricHandler.register(with: messenger)
+    if #available(iOS 16.2, *) {
+      DynamicIslandLyricHandler.register(with: messenger)
+    }
   }
 }

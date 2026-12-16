@@ -5,18 +5,15 @@ public struct DynamicIslandLyricAttributes: ActivityAttributes {
     public struct LyricLineState: Codable, Hashable {
         public var text: String
         public var translation: String?
-        public var roman: String?
         public var isActive: Bool
 
         public init(
             text: String,
             translation: String? = nil,
-            roman: String? = nil,
             isActive: Bool = false
         ) {
             self.text = text
             self.translation = translation
-            self.roman = roman
             self.isActive = isActive
         }
     }
@@ -26,10 +23,10 @@ public struct DynamicIslandLyricAttributes: ActivityAttributes {
         public var artist: String
         public var lines: [LyricLineState]
         public var currentText: String
+        public var currentTranslation: String?
         public var isPlaying: Bool
         public var maxLineNum: Int
         public var showTranslation: Bool
-        public var showRoman: Bool
         public var playedColor: Int
         public var unplayColor: Int
         public var fontSize: Double
@@ -40,10 +37,10 @@ public struct DynamicIslandLyricAttributes: ActivityAttributes {
             artist: String,
             lines: [LyricLineState],
             currentText: String,
+            currentTranslation: String? = nil,
             isPlaying: Bool,
             maxLineNum: Int,
             showTranslation: Bool,
-            showRoman: Bool,
             playedColor: Int,
             unplayColor: Int,
             fontSize: Double,
@@ -53,10 +50,10 @@ public struct DynamicIslandLyricAttributes: ActivityAttributes {
             self.artist = artist
             self.lines = lines
             self.currentText = currentText
+            self.currentTranslation = currentTranslation
             self.isPlaying = isPlaying
             self.maxLineNum = maxLineNum
             self.showTranslation = showTranslation
-            self.showRoman = showRoman
             self.playedColor = playedColor
             self.unplayColor = unplayColor
             self.fontSize = fontSize

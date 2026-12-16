@@ -12,6 +12,7 @@ import '../core/router/app_router.dart';
 import '../core/theme/system_brightness_sync.dart';
 import '../core/utils/responsive_layout.dart';
 import '../features/plugin/application/plugin_providers.dart';
+import '../features/player/application/dynamic_island_lyric_sync.dart';
 import '../features/settings/application/plugin_providers.dart';
 import '../features/settings/application/settings_providers.dart';
 import '../features/settings/data/plugin_repository.dart';
@@ -47,6 +48,8 @@ class _AppState extends ConsumerState<App> {
 
   @override
   Widget build(BuildContext context) {
+    // 灵动岛歌词需要在应用启动后即接管播放/歌词状态，不能只在设置页被创建。
+    ref.watch(dynamicIslandLyricSyncProvider);
     final quality = ref.watch(qualitySettingsProvider);
     if (!_imageBudgetApplied) {
       _imageBudgetApplied = true;
