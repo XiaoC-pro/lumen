@@ -32,6 +32,7 @@ import '../../player/presentation/widgets/amll_lyric_player.dart';
 import '../../library/application/backup_providers.dart';
 import '../../library/application/playlist_providers.dart';
 import '../../library/application/recently_played_providers.dart';
+import '../../lume_daily/presentation/lume_account_login_page.dart';
 
 const _settingsSheetAnimationStyle = AnimationStyle(
   duration: Duration(milliseconds: 220),
@@ -92,7 +93,14 @@ Future<void> _doPersist(
   } catch (_) {}
 }
 
-enum SettingsCategory { appearance, playback, musicSource, storage, about }
+enum SettingsCategory {
+  appearance,
+  playback,
+  musicSource,
+  accountLogin,
+  storage,
+  about,
+}
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -117,6 +125,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     SettingsCategory.appearance: (icon: Icons.palette, label: '外观设置'),
     SettingsCategory.playback: (icon: Icons.play_circle, label: '播放设置'),
     SettingsCategory.musicSource: (icon: Icons.music_note, label: '音乐源'),
+    SettingsCategory.accountLogin: (
+      icon: Icons.account_circle_rounded,
+      label: '账号登录',
+    ),
     SettingsCategory.storage: (icon: Icons.storage, label: '存储管理'),
     SettingsCategory.about: (icon: Icons.info, label: '关于'),
   };
@@ -302,6 +314,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         return const _PlaybackContent();
       case SettingsCategory.musicSource:
         return const _MusicSourceContent();
+      case SettingsCategory.accountLogin:
+        return const LumeAccountLoginContent();
       case SettingsCategory.storage:
         return const _StorageContent();
       case SettingsCategory.about:

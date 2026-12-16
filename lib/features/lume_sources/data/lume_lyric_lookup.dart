@@ -65,7 +65,7 @@ class LumeLyricLookup {
   };
 
   static const Map<String, String> _lrclibHeaders = {
-    'User-Agent': 'Lume/3.0.5 (https://github.com/XiaoC-pro/lume)',
+    'User-Agent': 'Lume/5.0.0 (https://github.com/XiaoC-pro/lume)',
   };
 
   /// 是否该由本类兜底：只有聚合源的歌才需要。

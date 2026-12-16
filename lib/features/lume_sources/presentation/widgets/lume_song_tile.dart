@@ -64,6 +64,7 @@ class LumeSongTile extends ConsumerWidget {
     required this.song,
     required this.onTap,
     this.trailing,
+    this.badge,
     this.showIndex,
     this.index,
   });
@@ -71,6 +72,7 @@ class LumeSongTile extends ConsumerWidget {
   final Song song;
   final VoidCallback onTap;
   final Widget? trailing;
+  final Widget? badge;
   final bool? showIndex;
   final int? index;
 
@@ -131,6 +133,10 @@ class LumeSongTile extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 8),
+            if (badge != null) ...[
+              badge!,
+              const SizedBox(width: 4),
+            ],
             trailing ??
                 IconButton(
                   visualDensity: VisualDensity.compact,

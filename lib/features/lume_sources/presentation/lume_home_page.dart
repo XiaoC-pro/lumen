@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_routes.dart';
 import '../../../core/theme/theme.dart';
+import '../../../core/utils/responsive_layout.dart';
+import '../../lume_daily/application/lume_daily_providers.dart';
+import '../../player/application/playback_controller.dart';
 import '../../player/domain/models/song.dart';
 import '../application/lume_aggregator.dart';
 import '../application/lume_source_providers.dart';
-import 'widgets/lume_mini_player_bar.dart';
 import 'widgets/lume_song_tile.dart';
 
 /// 首页「推荐」：顶部搜索、榜单货架、下面接一份热歌列表。
@@ -21,9 +23,15 @@ class LumeHomePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(themeColorsProvider);
     final charts = ref.watch(lumeChartsProvider);
+    final showLumeDaily = ref.watch(lumeHasAccountsProvider);
+    final hasMiniPlayer =
+        ref.watch(audioServiceReadyProvider) &&
+        ref.watch(
+          playbackControllerProvider.select((state) => state.currentSong != null),
+        );
+    final isTablet = ResponsiveLayout.isTablet(context);
     return Scaffold(
       backgroundColor: colors.background,
-      bottomNavigationBar: const LumeMiniPlayerBar(),
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -35,33 +43,68 @@ class LumeHomePage extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(child: _Header(colors: colors)),
-              ...charts.when(
-                data: (shelves) => _buildShelves(context, ref, colors, shelves),
-                loading: () => [
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 48),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ),
-                ],
-                error: (error, _) => [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        '榜单加载失败：$error',
-                        style: TextStyle(color: colors.textSecondary),
-                      ),
-                    ),
-                  ),
-                ],
+              ..._buildChartsSlivers(
+                context,
+                ref,
+                colors,
+                charts,
+                showLumeDaily,
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              // AppShell 的迷你播放器是悬浮层：只预留它覆盖的高度和少量间距，
+              // 不再额外叠加一整段固定空白。
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: hasMiniPlayer ? (isTablet ? 84 : 78) : 16,
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  List<Widget> _buildChartsSlivers(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeColors colors,
+    AsyncValue<List<LumeChartShelf>> charts,
+    bool showLumeDaily,
+  ) {
+    return charts.when(
+      data: (shelves) =>
+          _buildShelves(context, ref, colors, shelves, showLumeDaily),
+      loading: () => [
+        if (showLumeDaily) ...[
+          const SliverToBoxAdapter(child: SizedBox(height: 6)),
+          const SliverToBoxAdapter(
+            child: _ShelfRow(shelves: [], showLumeDaily: true, loading: true),
+          ),
+        ],
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ),
+      ],
+      error: (error, _) => [
+        if (showLumeDaily) ...[
+          const SliverToBoxAdapter(child: SizedBox(height: 6)),
+          const SliverToBoxAdapter(
+            child: _ShelfRow(shelves: [], showLumeDaily: true),
+          ),
+        ],
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              '榜单加载失败：$error',
+              style: TextStyle(color: colors.textSecondary),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -70,12 +113,19 @@ class LumeHomePage extends ConsumerWidget {
     WidgetRef ref,
     ThemeColors colors,
     List<LumeChartShelf> shelves,
+    bool showLumeDaily,
   ) {
     if (shelves.isEmpty) {
       return [
+        if (showLumeDaily) ...[
+          const SliverToBoxAdapter(child: SizedBox(height: 6)),
+          const SliverToBoxAdapter(
+            child: _ShelfRow(shelves: [], showLumeDaily: true),
+          ),
+        ],
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 40, 24, 0),
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
             child: Text(
               '还没有可用的推荐货架。\n源规则里的 charts 段会出现在这里。',
               style: TextStyle(color: colors.textSecondary, height: 1.6),
@@ -88,25 +138,9 @@ class LumeHomePage extends ConsumerWidget {
     return [
       const SliverToBoxAdapter(child: SizedBox(height: 6)),
       SliverToBoxAdapter(
-        child: SizedBox(
-          height: 172,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: shelves.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final shelf = shelves[index];
-              return _ChartCard(
-                shelf: shelf,
-                onTap: () => context.push(
-                  '${AppRoutes.lumeChart}?rule=${Uri.encodeComponent(shelf.ruleId)}'
-                  '&chart=${Uri.encodeComponent(shelf.chartId)}'
-                  '&title=${Uri.encodeComponent(shelf.title)}',
-                ),
-              );
-            },
-          ),
+        child: _ShelfRow(
+          shelves: shelves,
+          showLumeDaily: showLumeDaily,
         ),
       ),
       SliverToBoxAdapter(
@@ -203,6 +237,174 @@ class LumeHomePage extends ConsumerWidget {
   }
 }
 
+/// 榜单横排：登录后「Lume 推荐」固定在最左侧。
+class _ShelfRow extends StatelessWidget {
+  const _ShelfRow({
+    required this.shelves,
+    required this.showLumeDaily,
+    this.loading = false,
+  });
+
+  final List<LumeChartShelf> shelves;
+  final bool showLumeDaily;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final lumeCount = showLumeDaily ? 1 : 0;
+    final itemCount = lumeCount + shelves.length + (loading ? 1 : 0);
+    if (itemCount == 0) return const SizedBox.shrink();
+    return SizedBox(
+      height: 172,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: itemCount,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          if (showLumeDaily && index == 0) {
+            return const _LumeDailyCard();
+          }
+          final shelfIndex = index - lumeCount;
+          if (shelfIndex >= shelves.length) {
+            return const _ChartLoadingCard();
+          }
+          final shelf = shelves[shelfIndex];
+          return _ChartCard(
+            shelf: shelf,
+            onTap: () => context.push(
+              '${AppRoutes.lumeChart}?rule=${Uri.encodeComponent(shelf.ruleId)}'
+              '&chart=${Uri.encodeComponent(shelf.chartId)}'
+              '&title=${Uri.encodeComponent(shelf.title)}',
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LumeDailyCard extends ConsumerWidget {
+  const _LumeDailyCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = ref.watch(themeColorsProvider);
+    final endColor = Color.lerp(
+      colors.primary,
+      const Color(0xFF8E7CFF),
+      0.55,
+    )!;
+    return GestureDetector(
+      onTap: () => context.push(AppRoutes.lumeDaily),
+      child: SizedBox(
+        width: 122,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 122,
+              height: 122,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [colors.primary, endColor],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -8,
+                    bottom: -10,
+                    child: Icon(
+                      Icons.music_note_rounded,
+                      size: 82,
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 38,
+                          color: Colors.white,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          '每日推荐',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Lume 推荐',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '来自已登录账号',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: colors.textHint),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChartLoadingCard extends ConsumerWidget {
+  const _ChartLoadingCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = ref.watch(themeColorsProvider);
+    return SizedBox(
+      width: 122,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 122,
+            height: 122,
+            decoration: BoxDecoration(
+              color: colors.surfaceVariant,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Header extends ConsumerWidget {
   const _Header({required this.colors});
 
@@ -217,15 +419,37 @@ class _Header extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Text(
-                '推荐',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: colors.textPrimary,
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => context.push(AppRoutes.lumeSearch),
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.search_rounded,
+                          size: 19,
+                          color: colors.textHint,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '搜索歌曲、歌手',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: colors.textHint,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 4),
               IconButton(
                 onPressed: () => context.push(AppRoutes.together),
                 icon: Icon(
@@ -237,26 +461,13 @@ class _Header extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          GestureDetector(
-            onTap: () => context.push(AppRoutes.lumeSearch),
-            child: Container(
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: colors.surfaceVariant,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, size: 19, color: colors.textHint),
-                  const SizedBox(width: 8),
-                  Text(
-                    '搜索歌曲、歌手',
-                    style: TextStyle(fontSize: 14, color: colors.textHint),
-                  ),
-                ],
-              ),
+          const SizedBox(height: 10),
+          Text(
+            '推荐',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: colors.textPrimary,
             ),
           ),
         ],

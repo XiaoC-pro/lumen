@@ -18,6 +18,8 @@ abstract class AppRoutes {
   static const String lumeSearch = '/lume-search';
   static const String lumeArtist = '/lume-artist';
   static const String lumeChart = '/lume-chart';
+  static const String lumeDaily = '/lume-daily';
+  static const String lumeAccountLogin = '/lume-account-login';
   static const String together = '/together';
   static const String fullPlayer = '/player/full';
   static const String lyric = '/player/lyric';

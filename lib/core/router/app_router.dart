@@ -14,6 +14,8 @@ import '../../features/lume_sources/presentation/lume_sources_page.dart';
 import '../../features/lume_sources/presentation/lume_search_page.dart';
 import '../../features/lume_sources/presentation/lume_artist_page.dart';
 import '../../features/lume_sources/presentation/lume_chart_page.dart';
+import '../../features/lume_daily/presentation/lume_daily_page.dart';
+import '../../features/lume_daily/presentation/lume_account_login_page.dart';
 import '../../features/local/presentation/local_page.dart';
 import '../../features/download/presentation/download_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
@@ -339,6 +341,34 @@ final appRouter = GoRouter(
           );
         },
       ),
+    ),
+    GoRoute(
+      path: AppRoutes.lumeDaily,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        child: const LumeDailyPage(),
+        transitionDuration: const Duration(milliseconds: 220),
+        reverseTransitionDuration: const Duration(milliseconds: 180),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return SlideTransition(
+            position:
+                Tween<Offset>(
+                  begin: const Offset(1, 0),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
+            child: child,
+          );
+        },
+      ),
+    ),
+    GoRoute(
+      path: AppRoutes.lumeAccountLogin,
+      builder: (context, state) => const LumeAccountLoginPage(),
     ),
     GoRoute(
       path: AppRoutes.together,
