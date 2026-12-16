@@ -5,6 +5,8 @@
 
   **基于自定义规则的开源跨平台音乐播放器**
 
+  **DeepSeek Agent 全程制作**
+
   [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
   [![Latest Release](https://img.shields.io/github/v/release/XiaoC-pro/lume?label=release&color=blue)](https://github.com/XiaoC-pro/lume/releases)
   [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS-blue)](#支持平台)
@@ -17,9 +19,11 @@ Lume 是一个使用 Flutter 开发的跨平台音乐播放器项目，目前提
 
 > Lume 不托管任何音乐、歌词、封面或视频文件。仓库中的规则仅描述如何向第三方服务发起请求与解析响应，示例规则用于技术研究与学习；实际可用的内容与服务由第三方平台提供。
 
+> **DeepSeek Agent 全程制作**：从选型调研、Fork 与改造、界面与交互设计、源规则引擎、歌词与播放链路、一起听协议与中继服务，到图标、测试、构建、发布与文档维护，均由 DeepSeek Agent（DeepSeek Harness）完成；项目维护者提出需求并负责验收。
+
 ## 开发说明
 
-Lume 由项目维护者提出需求、负责设计审查与最终验收；开发过程使用了 **DeepSeek 及 DeepSeek Harness（DSH Agent）** 辅助完成调研、编码、测试与文档维护，并在提交前经过实际运行与验证。将 DeepSeek 作为开发工具使用，不表示 DeepSeek 对本项目提供赞助、合作或官方背书。
+Lume 由项目维护者提出需求、负责设计审查与最终验收；**DeepSeek Agent（DeepSeek Harness / DSH Agent）全程完成**调研、编码、测试、文档维护、构建与发布，并在提交前经过实际运行与验证。将 DeepSeek 作为开发工具使用，不表示 DeepSeek 对本项目提供赞助、合作或官方背书。
 
 本项目目前**没有赞助商或商业赞助收入**，仓库也没有设置赞助入口。第三方平台名称仅用于说明兼容或交互的对象。
 
@@ -62,17 +66,9 @@ Lume 由项目维护者提出需求、负责设计审查与最终验收；开发
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/01.jpg" width="230" alt="界面预览 1" /></td>
-    <td align="center"><img src="docs/screenshots/02.jpg" width="230" alt="界面预览 2" /></td>
-    <td align="center"><img src="docs/screenshots/03.jpg" width="230" alt="界面预览 3" /></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/04.jpg" width="230" alt="界面预览 4" /></td>
-    <td align="center"><img src="docs/screenshots/05.jpg" width="230" alt="界面预览 5" /></td>
-    <td align="center"><img src="docs/screenshots/06.jpg" width="230" alt="界面预览 6" /></td>
-  </tr>
-  <tr>
-    <td align="center" colspan="3"><img src="docs/screenshots/07.jpg" width="230" alt="界面预览 7" /></td>
+    <td align="center"><img src="docs/screenshots/01.jpg" width="230" alt="播放设置" /></td>
+    <td align="center"><img src="docs/screenshots/02.jpg" width="230" alt="我的歌单" /></td>
+    <td align="center"><img src="docs/screenshots/03.jpg" width="230" alt="歌手页" /></td>
   </tr>
 </table>
 

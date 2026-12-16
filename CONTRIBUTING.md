@@ -47,7 +47,7 @@ Windows 下可参考 `toolchain/build_apk.ps1` 与 [docs/BUILD.md](docs/BUILD.md
 
 本项目允许使用 AI 工具辅助编写代码、文档、测试和规则，但提交者需要对最终内容负责：
 
-- Lume 自身的开发也使用了 DeepSeek 及 DeepSeek Harness 的辅助；本项目没有商业赞助，使用 AI 工具不构成相关厂商的赞助或背书。
+- Lume 自身由 DeepSeek Agent（DeepSeek Harness）全程制作；本项目没有商业赞助，使用 AI 工具不构成相关厂商的赞助或背书。
 - 请在提交前人工阅读、理解和审查所有 AI 生成的改动，确保其正确、必要且可维护。
 - AI 生成的代码与结论必须经过实际运行、测试和验证；不要提交未经验证的猜测性修复或虚构的测试结果。
 - 如果改动包含实质性的 AI 生成内容，建议在 PR 描述中说明使用方式与验证范围。
