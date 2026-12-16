@@ -22,4 +22,11 @@ import UIKit
       DynamicIslandLyricHandler.register(with: messenger)
     }
   }
+
+  override func applicationWillTerminate(_ application: UIApplication) {
+    if #available(iOS 16.2, *) {
+      DynamicIslandLyricHandler.endAllImmediately()
+    }
+    super.applicationWillTerminate(application)
+  }
 }

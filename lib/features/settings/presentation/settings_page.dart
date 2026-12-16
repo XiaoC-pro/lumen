@@ -1049,7 +1049,7 @@ abstract final class _AppearanceSections {
     return _SettingGroup(
       title: '灵动岛歌词',
       subtitle: isIOS
-          ? '在系统灵动岛和锁屏实时活动中显示歌词，支持展开查看多行'
+          ? '在系统灵动岛和锁屏实时活动中显示歌词；iOS 仅在前台持续刷新（系统限制）'
           : '在屏幕顶部居中的灵动胶囊中显示歌词，点击可展开查看多行',
       colors: colors,
       children: [

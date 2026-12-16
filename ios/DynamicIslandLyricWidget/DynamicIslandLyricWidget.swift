@@ -9,63 +9,85 @@ struct DynamicIslandLyricWidgetBundle: WidgetBundle {
     }
 }
 
-@available(iOS 16.1, *)
+@available(iOS 16.2, *)
 struct DynamicIslandLyricWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DynamicIslandLyricAttributes.self) { context in
-            LockScreenLyricView(state: context.state)
-                .activityBackgroundTint(
-                    Color.black.opacity(Double(context.state.opacityPercent) / 100.0)
-                )
-                .activitySystemActionForegroundColor(Color.white)
+            if context.isStale {
+                // App 进程被挂起或杀掉后无法再结束活动；内容过期后隐藏歌词。
+                EmptyView()
+            } else {
+                LockScreenLyricView(state: context.state)
+                    .activityBackgroundTint(
+                        Color.black.opacity(Double(context.state.opacityPercent) / 100.0)
+                    )
+                    .activitySystemActionForegroundColor(Color.white)
+            }
         } dynamicIsland: { context in
             let state = context.state
+            let stale = context.isStale
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: "music.note")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color(argb: state.playedColor))
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    Image(systemName: state.isPlaying ? "waveform" : "pause.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color(argb: state.unplayColor))
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    Text(headerText(state))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(Color(argb: state.unplayColor))
-                        .lineLimit(1)
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    LyricsBlock(state: state, compact: true)
-                }
-            } compactLeading: {
-                Image(systemName: "music.note")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Color(argb: state.playedColor))
-            } compactTrailing: {
-                VStack(alignment: .trailing, spacing: 0) {
-                    Text(state.currentText)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(Color(argb: state.playedColor))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    if state.showTranslation,
-                       let translation = state.currentTranslation,
-                       !translation.isEmpty {
-                        Text(translation)
-                            .font(.system(size: 8, weight: .regular))
-                            .foregroundColor(Color(argb: state.unplayColor))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                    if !stale {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color(argb: state.playedColor))
                     }
                 }
-                .frame(maxWidth: 78, alignment: .trailing)
+                DynamicIslandExpandedRegion(.trailing) {
+                    if !stale {
+                        Image(systemName: state.isPlaying ? "waveform" : "pause.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color(argb: state.unplayColor))
+                    }
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    if !stale {
+                        Text(headerText(state))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(Color(argb: state.unplayColor))
+                            .lineLimit(1)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if !stale {
+                        LyricsBlock(state: state, compact: true)
+                    }
+                }
+            } compactLeading: {
+                EmptyView()
+            } compactTrailing: {
+                if !stale {
+                    // 图标与歌词放进同一个紧凑区域，避免被传感器区域隔开。
+                    HStack(spacing: 4) {
+                        Image(systemName: "music.note")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(Color(argb: state.playedColor))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(state.currentText)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Color(argb: state.playedColor))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            if state.showTranslation,
+                               let translation = state.currentTranslation,
+                               !translation.isEmpty {
+                                Text(translation)
+                                    .font(.system(size: 8, weight: .regular))
+                                    .foregroundColor(Color(argb: state.unplayColor))
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
+                        }
+                        .frame(maxWidth: 78, alignment: .leading)
+                    }
+                }
             } minimal: {
-                Image(systemName: "music.note")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(Color(argb: state.playedColor))
+                if !stale {
+                    Image(systemName: "music.note")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color(argb: state.playedColor))
+                }
             }
         }
     }
@@ -84,7 +106,7 @@ struct DynamicIslandLyricWidget: Widget {
     }
 }
 
-@available(iOS 16.1, *)
+@available(iOS 16.2, *)
 private struct LockScreenLyricView: View {
     let state: DynamicIslandLyricAttributes.ContentState
 
@@ -117,7 +139,7 @@ private struct LockScreenLyricView: View {
     }
 }
 
-@available(iOS 16.1, *)
+@available(iOS 16.2, *)
 private struct LyricsBlock: View {
     let state: DynamicIslandLyricAttributes.ContentState
     let compact: Bool
