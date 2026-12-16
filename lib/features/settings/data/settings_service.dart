@@ -298,11 +298,11 @@ class SettingsService {
   Future<void> setFullScreenBgMode(String v) =>
       _prefs.setString('full_screen_bg_mode', v);
 
-  // -- desktop lyric (桌面歌词/悬浮歌词窗, JSON 配置) --
-  String getDesktopLyricSettings() =>
-      _prefs.getString('desktop_lyric_settings') ?? '';
-  Future<void> setDesktopLyricSettings(String v) =>
-      _prefs.setString('desktop_lyric_settings', v);
+  // -- dynamic island lyric (灵动岛歌词, JSON 配置) --
+  String getDynamicIslandLyricSettings() =>
+      _prefs.getString('dynamic_island_lyric_settings') ?? '';
+  Future<void> setDynamicIslandLyricSettings(String v) =>
+      _prefs.setString('dynamic_island_lyric_settings', v);
 
   // -- cache directory --
   Future<String> getCacheDir() async {

@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mintmusic/features/player/application/dynamic_island_lyric_controller.dart';
+import 'package:mintmusic/features/player/application/lyric_controller.dart';
+import 'package:mintmusic/features/player/domain/models/dynamic_island_lyric_settings.dart';
+import 'package:mintmusic/features/player/domain/models/song.dart';
+
+Song _song({String id = 's1', String source = 'lume:agg'}) => Song(
+  id: id,
+  title: '不为谁而作的歌',
+  artist: '林俊杰',
+  album: '',
+  duration: 240,
+  source: source,
+);
+
+void main() {
+  group('DynamicIslandLyricSettings', () {
+    test('defaults and round-trip encode/decode', () {
+      final s = DynamicIslandLyricSettings.defaults;
+      expect(s.enable, isFalse);
+      expect(s.showTranslation, isTrue);
+      expect(s.showRoman, isTrue);
+      expect(s.maxLineNum, 2);
+      expect(s.fontSize, 15);
+      expect(s.opacityPercent, 92);
+
+      final decoded = DynamicIslandLyricSettings.decode(s.encode());
+      expect(decoded, s);
+    });
+
+    test('copyWith and decode clamp invalid values', () {
+      final decoded = DynamicIslandLyricSettings.decode(
+        '{"enable":true,"maxLineNum":99,"fontSize":1,"opacityPercent":500}',
+      );
+      expect(decoded.enable, isTrue);
+      expect(decoded.maxLineNum, 3);
+      expect(decoded.fontSize, 12);
+      expect(decoded.opacityPercent, 100);
+      expect(decoded.copyWith(maxLineNum: 1).maxLineNum, 1);
+    });
+
+    test('invalid json falls back to defaults', () {
+      expect(
+        DynamicIslandLyricSettings.decode('not-json'),
+        DynamicIslandLyricSettings.defaults,
+      );
+      expect(
+        DynamicIslandLyricSettings.decode(null),
+        DynamicIslandLyricSettings.defaults,
+      );
+    });
+  });
+
+  group('areLyricsReadyForDynamicIsland', () {
+    final song = _song();
+
+    test('rejects null song and loading lyric', () {
+      expect(areLyricsReadyForDynamicIsland(null, const LyricState()), isFalse);
+      expect(
+        areLyricsReadyForDynamicIsland(
+          song,
+          const LyricState(
+            isLoading: true,
+            currentSongId: 's1',
+            currentSongSource: 'lume:agg',
+          ),
+        ),
+        isFalse,
+      );
+    });
+
+    test('requires matching song id and source', () {
+      expect(
+        areLyricsReadyForDynamicIsland(
+          song,
+          const LyricState(currentSongId: 's1', currentSongSource: 'other'),
+        ),
+        isFalse,
+      );
+      expect(
+        areLyricsReadyForDynamicIsland(
+          song,
+          const LyricState(currentSongId: 's1', currentSongSource: 'lume:agg'),
+        ),
+        isTrue,
+      );
+      expect(
+        areLyricsReadyForDynamicIsland(
+          song,
+          const LyricState(currentSongId: 's2', currentSongSource: 'lume:agg'),
+        ),
+        isFalse,
+      );
+    });
+  });
+}

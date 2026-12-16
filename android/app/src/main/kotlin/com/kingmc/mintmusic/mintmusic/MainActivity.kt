@@ -37,7 +37,8 @@ class MainActivity : AudioServiceActivity() {
     private val MEDIA_CHANNEL = "com.mintmusic/media"
     private val TAG_WRITER_CHANNEL = "com.mintmusic/tag_writer"
     private val AUDIO_EFFECTS_CHANNEL = "com.mintmusic/audio_effects"
-    private val DESKTOP_LYRIC_CHANNEL = "com.mintmusic/desktop_lyric"
+    private val DYNAMIC_ISLAND_LYRIC_CHANNEL = "com.mintmusic/dynamic_island_lyric"
+    private var dynamicIslandLyricHandler: DynamicIslandLyricOverlayHandler? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -120,12 +121,20 @@ class MainActivity : AudioServiceActivity() {
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "$AUDIO_EFFECTS_CHANNEL/visualizer")
             .setStreamHandler(audioEffectsHandler)
 
-        // 桌面歌词(系统级悬浮窗)
-        val desktopLyricChannel =
-            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DESKTOP_LYRIC_CHANNEL)
-        val desktopLyricHandler = DesktopLyricOverlayHandler(this)
-        desktopLyricHandler.attachChannel(desktopLyricChannel)
-        desktopLyricChannel.setMethodCallHandler(desktopLyricHandler)
+        // 灵动岛歌词（顶部悬浮胶囊）
+        val dynamicIslandChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DYNAMIC_ISLAND_LYRIC_CHANNEL)
+        val dynamicIslandHandler = DynamicIslandLyricOverlayHandler(this)
+        dynamicIslandLyricHandler = dynamicIslandHandler
+        dynamicIslandChannel.setMethodCallHandler(dynamicIslandHandler)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            dynamicIslandLyricHandler?.dispose()
+            dynamicIslandLyricHandler = null
+        }
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")

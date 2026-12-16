@@ -1,7 +1,7 @@
 name: mintmusic
 description: "Lume · 开源免费听歌播放器（多源规则镜像 + 一起听）"
 publish_to: 'none'
-version: 5.0.2+27
+version: 6.0.0+28
 
 environment:
   sdk: ^3.11.4

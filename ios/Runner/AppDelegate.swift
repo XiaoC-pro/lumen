@@ -18,5 +18,6 @@ import UIKit
     MediaScannerHandler.register(with: messenger)
     TagWriterHandler.register(with: messenger)
     AudioEffectsHandler.register(with: messenger)
+    DynamicIslandLyricHandler.register(with: messenger)
   }
-}
+}

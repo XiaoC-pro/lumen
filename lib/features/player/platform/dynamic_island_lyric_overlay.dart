@@ -2,41 +2,28 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-import '../../../features/player/domain/models/desktop_lyric_settings.dart';
+import '../domain/models/dynamic_island_lyric_settings.dart';
 import '../domain/models/lyric_line.dart';
 
-/// Android 系统级悬浮歌词窗的通道封装。
+/// 灵动岛歌词的原生通道封装。
 ///
-/// 原生实现见
-/// `android/app/src/main/kotlin/.../DesktopLyricOverlayHandler.kt`,
-/// 其设计参考 lx-music-mobile 的 `LyricView.java`。
-class DesktopLyricOverlay {
-  DesktopLyricOverlay._();
+/// Android：`DynamicIslandLyricOverlayHandler.kt`（顶部胶囊悬浮窗）。
+/// iOS：`DynamicIslandLyricHandler.swift` + ActivityKit Live Activity。
+class DynamicIslandLyricOverlay {
+  DynamicIslandLyricOverlay._();
 
-  static final DesktopLyricOverlay instance = DesktopLyricOverlay._();
+  static final DynamicIslandLyricOverlay instance =
+      DynamicIslandLyricOverlay._();
 
   static const MethodChannel _channel = MethodChannel(
-    'com.mintmusic/desktop_lyric',
+    'com.mintmusic/dynamic_island_lyric',
   );
 
-  /// 悬浮窗只在 Android 上可用,其它平台回退到应用内悬浮层。
-  bool get supported => Platform.isAndroid;
+  /// 2025 年以后的设备均支持灵动岛 / 适配布局；仅移动端提供。
+  bool get supported => Platform.isAndroid || Platform.isIOS;
 
-  /// 监听原生侧拖动结束后回传的位置(屏幕百分比)。
-  void setPositionListener(void Function(double x, double y)? onChanged) {
-    _channel.setMethodCallHandler((call) async {
-      if (call.method == 'onPositionChanged' && onChanged != null) {
-        final args = call.arguments;
-        if (args is Map) {
-          onChanged(
-            (args['x'] as num?)?.toDouble() ?? 0,
-            (args['y'] as num?)?.toDouble() ?? 0,
-          );
-        }
-      }
-      return null;
-    });
-  }
+  /// iOS 的 Live Activity 由 Dart 侧计算当前歌词行；Android 由原生时钟自行推进。
+  bool get usesDartClock => Platform.isIOS;
 
   Future<bool> checkPermission() async {
     if (!supported) return false;
@@ -49,13 +36,12 @@ class DesktopLyricOverlay {
     }
   }
 
-  /// 跳转到系统「在其他应用上层显示」授权页。
   Future<void> openPermissionSettings() async {
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('openPermissionSettings');
     } on PlatformException {
-      // 忽略:用户可在系统设置里手动授权。
+      // 忽略：用户可以在系统设置里手动授权。
     } on MissingPluginException {
       // 忽略
     }
@@ -72,7 +58,6 @@ class DesktopLyricOverlay {
     }
   }
 
-  /// 创建并显示悬浮窗。未授权时返回 false。
   Future<bool> show() async {
     if (!supported) return false;
     try {
@@ -95,24 +80,17 @@ class DesktopLyricOverlay {
     }
   }
 
-  Future<void> updateConfig(DesktopLyricSettings settings) async {
+  Future<void> updateConfig(DynamicIslandLyricSettings settings) async {
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('updateConfig', {
-        'isLock': settings.isLock,
-        'isSingleLine': settings.isSingleLine,
-        'showToggleAnima': settings.showToggleAnima,
         'maxLineNum': settings.maxLineNum,
         'fontSize': settings.fontSize,
         'opacityPercent': settings.opacityPercent,
-        'widthPercent': settings.widthPercent,
         'playedColor': settings.playedColor,
         'unplayColor': settings.unplayColor,
-        'shadowColor': settings.shadowColor,
-        'positionX': settings.positionX,
-        'positionY': settings.positionY,
-        'textAlignX': settings.textAlignX.name,
-        'textAlignY': settings.textAlignY.name,
+        'showTranslation': settings.showTranslation,
+        'showRoman': settings.showRoman,
       });
     } on PlatformException {
       // 忽略
@@ -126,12 +104,12 @@ class DesktopLyricOverlay {
     required int activeIndex,
     required bool showTranslation,
     required bool showRoman,
+    required String title,
+    required String artist,
   }) async {
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('updateLyric', {
-        // 带上行起始时间:原生侧据此自行推进当前行,
-        // 应用退到后台后也能保持实时(不依赖 Dart 的进度回调)。
         'lines': lines
             .map(
               (line) => {
@@ -145,6 +123,8 @@ class DesktopLyricOverlay {
         'activeIndex': activeIndex,
         'showTranslation': showTranslation,
         'showRoman': showRoman,
+        'title': title,
+        'artist': artist,
       });
     } on PlatformException {
       // 忽略
@@ -153,10 +133,6 @@ class DesktopLyricOverlay {
     }
   }
 
-  /// 下发进度锚点:原生侧据此用单调时钟自行推进歌词行。
-  ///
-  /// 行号由原生侧自行计算并按到下一行的精确剩余时间调度,Dart 侧不再推送
-  /// 行号(见 [desktopLyricSyncProvider] 里的说明)。
   Future<void> setPlayState({
     required int positionMs,
     required bool isPlaying,

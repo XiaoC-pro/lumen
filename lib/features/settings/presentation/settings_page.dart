@@ -25,9 +25,9 @@ import '../../download/data/download_directory.dart';
 import '../data/settings_service.dart';
 import '../data/update_service.dart';
 import 'update_dialog.dart';
-import '../../player/application/desktop_lyric_controller.dart';
-import '../../player/application/desktop_lyric_sync.dart';
-import '../../player/domain/models/desktop_lyric_settings.dart';
+import '../../player/application/dynamic_island_lyric_controller.dart';
+import '../../player/application/dynamic_island_lyric_sync.dart';
+import '../../player/domain/models/dynamic_island_lyric_settings.dart';
 import '../../player/presentation/widgets/amll_lyric_player.dart';
 import '../../library/application/backup_providers.dart';
 import '../../library/application/playlist_providers.dart';
@@ -577,10 +577,10 @@ class _AppearanceContent extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 首屏分组同步构建，其余分组延后一帧：外观页仅「桌面歌词」一组就有
-        // 十几行开关和 4 个滑块，全部和页面切换挤在同一帧会明显掉帧。
+        // 首屏分组同步构建，其余分组延后一帧：外观页仅「灵动岛歌词」一组就有
+        // 多项开关与滑块，全部和页面切换挤在同一帧会明显掉帧。
         _SettingsSection(builder: _AppearanceSections.theme, deferred: false),
-        _SettingsSection(builder: _AppearanceSections.desktopLyric),
+        _SettingsSection(builder: _AppearanceSections.dynamicIslandLyric),
         _SettingsSection(builder: _AppearanceSections.backgroundMode),
         _SettingsSection(builder: _AppearanceSections.performance),
       ],
@@ -594,7 +594,7 @@ typedef _SettingsSectionBuilder =
 /// 设置页里的一个分组槽位。
 ///
 /// 每个分组单独构建（独立 [Consumer]）：修改某个开关只重建该分组，
-/// 而不是整页（外观页里「基础外观」有 4 行开关、「桌面歌词」有 4 个滑块）。
+/// 而不是整页（外观页里「基础外观」有 4 行开关、「灵动岛歌词」有多个滑块）。
 /// [deferred] 的分组会在下一帧才构建，把长页面的首帧构建拆成两帧，
 /// 避免进入设置页的那一帧超时掉帧。
 class _SettingsSection extends StatefulWidget {
@@ -1026,49 +1026,45 @@ abstract final class _AppearanceSections {
     );
   }
 
-  static Widget desktopLyric(
+  static Widget dynamicIslandLyric(
     BuildContext context,
     WidgetRef ref,
     ThemeColors colors,
   ) {
-    final s = ref.watch(desktopLyricSettingsProvider);
-    final status = ref.watch(desktopLyricSyncProvider);
+    final s = ref.watch(dynamicIslandLyricSettingsProvider);
+    final status = ref.watch(dynamicIslandLyricSyncProvider);
     final needPermission = status.supported && !status.permissionGranted;
 
-    void update(DesktopLyricSettings Function(DesktopLyricSettings) fn) =>
-        updateDesktopLyricSettings(ref.read, fn);
+    void update(
+      DynamicIslandLyricSettings Function(DynamicIslandLyricSettings) fn,
+    ) => updateDynamicIslandLyricSettings(ref.read, fn);
 
-    final alignXLabel = switch (s.textAlignX) {
-      DesktopLyricTextAlignX.left => '左对齐',
-      DesktopLyricTextAlignX.center => '居中',
-      DesktopLyricTextAlignX.right => '右对齐',
-    };
-    final alignYLabel = switch (s.textAlignY) {
-      DesktopLyricTextAlignY.top => '顶部',
-      DesktopLyricTextAlignY.center => '居中',
-      DesktopLyricTextAlignY.bottom => '底部',
-    };
+    final isIOS = Platform.isIOS;
+    final permissionHint = needPermission
+        ? (isIOS
+              ? '需要开启系统「实时活动」，开启时会跳转到系统设置'
+              : '需要「在其他应用上层显示」权限，开启时会跳转到授权页')
+        : '开启后在灵动岛或顶部胶囊中实时显示歌词';
 
     return _SettingGroup(
-      title: '桌面歌词',
-      subtitle: '悬浮在页面之上的歌词窗，可拖动位置，锁定后点击穿透',
+      title: '灵动岛歌词',
+      subtitle: isIOS
+          ? '在系统灵动岛和锁屏实时活动中显示歌词，支持展开查看多行'
+          : '在屏幕顶部居中的灵动胶囊中显示歌词，点击可展开查看多行',
       colors: colors,
       children: [
         _SettingRow(
-          icon: Icons.lyrics,
-          title: '启用桌面歌词',
-          subtitle: needPermission
-              ? '需要「在其他应用上层显示」权限，开启时会跳转到授权页'
-              : '开启后歌词窗悬浮在其它应用之上，可拖动，锁定后点击穿透',
+          icon: Icons.music_note,
+          title: '启用灵动岛歌词',
+          subtitle: permissionHint,
           trailing: Switch(
-            // 未拿到悬浮窗权限时保持关闭:授权成功后才自动置为开启。
             value: s.enable,
             onChanged: (v) {
-              final sync = ref.read(desktopLyricSyncProvider.notifier);
+              final sync = ref.read(dynamicIslandLyricSyncProvider.notifier);
               if (v) {
-                unawaited(sync.enableDesktopLyric());
+                unawaited(sync.enableDynamicIslandLyric());
               } else {
-                unawaited(sync.disableDesktopLyric());
+                unawaited(sync.disableDynamicIslandLyric());
               }
             },
             activeTrackColor: colors.primary.withValues(alpha: 0.3),
@@ -1078,12 +1074,13 @@ abstract final class _AppearanceSections {
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
-          icon: s.isLock ? Icons.lock : Icons.lock_open,
-          title: '锁定歌词窗',
-          subtitle: '锁定后不再响应触摸，可穿透点击下层内容',
+          icon: Icons.translate,
+          title: '显示翻译',
+          subtitle: '在当前歌词下方显示翻译',
           trailing: Switch(
-            value: s.isLock,
-            onChanged: (v) => update((cur) => cur.copyWith(isLock: v)),
+            value: s.showTranslation,
+            onChanged: (v) =>
+                update((cur) => cur.copyWith(showTranslation: v)),
             activeTrackColor: colors.primary.withValues(alpha: 0.3),
             activeThumbColor: colors.primary,
           ),
@@ -1091,53 +1088,26 @@ abstract final class _AppearanceSections {
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
-          icon: Icons.short_text,
-          title: '单行显示',
-          subtitle: '只显示当前行，文字超长时横向滚动',
+          icon: Icons.spellcheck,
+          title: '显示音译',
+          subtitle: '在当前歌词下方显示罗马音/音译',
           trailing: Switch(
-            value: s.isSingleLine,
-            onChanged: (v) => update((cur) => cur.copyWith(isSingleLine: v)),
+            value: s.showRoman,
+            onChanged: (v) => update((cur) => cur.copyWith(showRoman: v)),
             activeTrackColor: colors.primary.withValues(alpha: 0.3),
             activeThumbColor: colors.primary,
           ),
           colors: colors,
-        ),
-        _SettingDivider(colors: colors),
-        _SettingRow(
-          icon: Icons.animation,
-          title: '歌词切换动画',
-          subtitle: '切换歌词时的淡入淡出效果',
-          trailing: Switch(
-            value: s.showToggleAnima,
-            onChanged: (v) => update((cur) => cur.copyWith(showToggleAnima: v)),
-            activeTrackColor: colors.primary.withValues(alpha: 0.3),
-            activeThumbColor: colors.primary,
-          ),
-          colors: colors,
-        ),
-        _SettingDivider(colors: colors),
-        _SettingSlider(
-          icon: Icons.width_normal,
-          title: '窗口宽度',
-          subtitle: '歌词窗宽度占屏幕宽度的比例',
-          value: s.widthPercent.toDouble(),
-          min: 10,
-          max: 100,
-          divisions: 18,
-          valueLabel: '${s.widthPercent}%',
-          colors: colors,
-          onChanged: (v) =>
-              update((cur) => cur.copyWith(widthPercent: v.round())),
         ),
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.format_list_numbered,
-          title: '显示行数',
-          subtitle: '最多同时显示的行数（单行模式下无效）',
+          title: '展开显示行数',
+          subtitle: '点击灵动岛/胶囊展开后最多显示的行数',
           value: s.maxLineNum.toDouble(),
           min: 1,
-          max: 8,
-          divisions: 7,
+          max: 3,
+          divisions: 2,
           valueLabel: '${s.maxLineNum} 行',
           colors: colors,
           onChanged: (v) =>
@@ -1147,10 +1117,11 @@ abstract final class _AppearanceSections {
         _SettingSlider(
           icon: Icons.format_size,
           title: '字体大小',
+          subtitle: '灵动胶囊内歌词字号（iOS 灵动岛字号由系统控制）',
           value: s.fontSize,
           min: 12,
-          max: 40,
-          divisions: 28,
+          max: 22,
+          divisions: 10,
           valueLabel: '${s.fontSize.round()}',
           colors: colors,
           onChanged: (v) => update((cur) => cur.copyWith(fontSize: v)),
@@ -1158,11 +1129,12 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.opacity,
-          title: '不透明度',
+          title: '背景不透明度',
+          subtitle: '灵动胶囊黑色背景的不透明度',
           value: s.opacityPercent.toDouble(),
-          min: 10,
+          min: 40,
           max: 100,
-          divisions: 18,
+          divisions: 12,
           valueLabel: '${s.opacityPercent}%',
           colors: colors,
           onChanged: (v) =>
@@ -1170,78 +1142,12 @@ abstract final class _AppearanceSections {
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
-          icon: Icons.format_align_left,
-          title: '水平对齐',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                context.tr(alignXLabel),
-                style: TextStyle(fontSize: 13, color: colors.textHint),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 18, color: colors.textHint),
-            ],
-          ),
-          colors: colors,
-          onTap: () => _showBottomPicker(
-            context,
-            colors,
-            '水平对齐',
-            ['左对齐', '居中', '右对齐'],
-            alignXLabel,
-            (v) => update(
-              (cur) => cur.copyWith(
-                textAlignX: v == '居中'
-                    ? DesktopLyricTextAlignX.center
-                    : (v == '右对齐'
-                          ? DesktopLyricTextAlignX.right
-                          : DesktopLyricTextAlignX.left),
-              ),
-            ),
-          ),
-        ),
-        _SettingDivider(colors: colors),
-        _SettingRow(
-          icon: Icons.vertical_align_top,
-          title: '垂直对齐',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                context.tr(alignYLabel),
-                style: TextStyle(fontSize: 13, color: colors.textHint),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right, size: 18, color: colors.textHint),
-            ],
-          ),
-          colors: colors,
-          onTap: () => _showBottomPicker(
-            context,
-            colors,
-            '垂直对齐',
-            ['顶部', '居中', '底部'],
-            alignYLabel,
-            (v) => update(
-              (cur) => cur.copyWith(
-                textAlignY: v == '居中'
-                    ? DesktopLyricTextAlignY.center
-                    : (v == '底部'
-                          ? DesktopLyricTextAlignY.bottom
-                          : DesktopLyricTextAlignY.top),
-              ),
-            ),
-          ),
-        ),
-        _SettingDivider(colors: colors),
-        _SettingRow(
           icon: Icons.colorize,
           title: '已播放颜色',
-          subtitle: '当前歌词行的颜色',
+          subtitle: '当前歌词行的颜色（iOS 由系统样式控制）',
           trailing: _colorSwatch(s.playedColor, colors),
           colors: colors,
-          onTap: () => _showDesktopLyricColorPicker(
+          onTap: () => _showDynamicIslandColorPicker(
             context,
             colors,
             '已播放颜色',
@@ -1254,46 +1160,16 @@ abstract final class _AppearanceSections {
         _SettingRow(
           icon: Icons.text_fields,
           title: '未播放颜色',
-          subtitle: '非当前歌词行的颜色',
+          subtitle: '非当前歌词行的颜色（iOS 由系统样式控制）',
           trailing: _colorSwatch(s.unplayColor, colors),
           colors: colors,
-          onTap: () => _showDesktopLyricColorPicker(
+          onTap: () => _showDynamicIslandColorPicker(
             context,
             colors,
             '未播放颜色',
             _lyricColorPresets,
             s.unplayColor,
             (v) => update((cur) => cur.copyWith(unplayColor: v)),
-          ),
-        ),
-        _SettingDivider(colors: colors),
-        _SettingRow(
-          icon: Icons.blur_on,
-          title: '阴影颜色',
-          subtitle: '歌词描边阴影，增强在浅色背景上的可读性',
-          trailing: _colorSwatch(s.shadowColor, colors),
-          colors: colors,
-          onTap: () => _showDesktopLyricColorPicker(
-            context,
-            colors,
-            '阴影颜色',
-            _shadowColorPresets,
-            s.shadowColor,
-            (v) => update((cur) => cur.copyWith(shadowColor: v)),
-          ),
-        ),
-        _SettingDivider(colors: colors),
-        _SettingRow(
-          icon: Icons.my_location,
-          title: '重置歌词窗位置',
-          subtitle: '将歌词窗恢复到默认的左上角位置',
-          trailing: Icon(Icons.refresh, size: 18, color: colors.textHint),
-          colors: colors,
-          onTap: () => update(
-            (cur) => cur.copyWith(
-              positionX: DesktopLyricSettings.defaults.positionX,
-              positionY: DesktopLyricSettings.defaults.positionY,
-            ),
           ),
         ),
       ],
@@ -1379,7 +1255,7 @@ class _SettingSlider extends StatelessWidget {
   }
 }
 
-/// 桌面歌词可用的歌词颜色预设。
+/// 灵动岛歌词可用的颜色预设。
 const _lyricColorPresets = <(String, int)>[
   ('经典绿', 0xFF07C556),
   ('薄荷绿', 0xFF1DB954),
@@ -1393,7 +1269,7 @@ const _lyricColorPresets = <(String, int)>[
   ('浅灰', 0xFFBDBDBD),
 ];
 
-/// 桌面歌词可用的阴影颜色预设（含透明度）。
+/// 阴影颜色预设（保留给其它设置界面复用）。
 const _shadowColorPresets = <(String, int)>[
   ('无阴影', 0x00000000),
   ('淡阴影', 0x66000000),
@@ -1420,7 +1296,7 @@ Widget _colorSwatch(int argb, ThemeColors colors) {
   );
 }
 
-void _showDesktopLyricColorPicker(
+void _showDynamicIslandColorPicker(
   BuildContext context,
   ThemeColors colors,
   String title,
