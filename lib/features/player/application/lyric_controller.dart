@@ -15,6 +15,7 @@ import '../domain/services/lyric_parser.dart';
 import '../domain/services/embedded_lyrics_extractor.dart';
 import '../domain/services/ttml_db_service.dart';
 import '../domain/services/lyric_cache_service.dart';
+import '../domain/services/lyric_translation_service.dart';
 import '../../plugin/application/music_source_manager.dart';
 import '../../plugin/application/plugin_providers.dart';
 import 'playback_controller.dart';
@@ -124,6 +125,8 @@ class LyricController extends StateNotifier<LyricState> {
 
   /// 聚合源歌词兜底（按歌名 + 歌手找 LRC）。
   final LumeLyricLookup _lumeLyricLookup = LumeLyricLookup();
+  final LyricTranslationService _translationService = LyricTranslationService();
+  final Set<String> _translationAttempted = <String>{};
 
   /// 歌词语言变化时调用:只重跑转换,不重新拉取/解析歌词。
   void applyLyricLocale(AppLocale locale) {
@@ -138,6 +141,44 @@ class LyricController extends StateNotifier<LyricState> {
   List<LyricLine> _convertLines(List<LyricLine> lines) {
     if (_locale != AppLocale.zhTw) return lines;
     return lines.map(_convertLine).toList(growable: false);
+  }
+
+  /// 歌词源没给译文时，后台用免费翻译补一份；翻译完成后写回缓存并刷新 UI，
+  /// 这样下次点开同一首歌也能直接看到译文，不再“有时有有时没有”。
+  void _scheduleAutoTranslation(
+    Song song,
+    int requestId,
+    String identity,
+    List<LyricLine> lines,
+  ) {
+    if (_cache == null || lines.isEmpty) return;
+    final hasMissing = lines.any(
+      (line) =>
+          line.plainText.trim().isNotEmpty &&
+          (line.translatedLyric?.trim().isEmpty ?? true),
+    );
+    if (!hasMissing) return;
+    if (!_translationAttempted.add(identity)) return;
+    unawaited(
+      _translationService
+          .translateMissing(lines)
+          .then((translations) {
+            if (translations.isEmpty) return;
+            if (requestId != _requestId) return;
+            if (_loadedIdentity != identity) return;
+            final updated = List<LyricLine>.of(lines);
+            for (final entry in translations.entries) {
+              if (entry.key < 0 || entry.key >= updated.length) continue;
+              updated[entry.key] = updated[entry.key].copyWith(
+                translatedLyric: entry.value,
+              );
+            }
+            _rawLines = updated;
+            _cache.put(song, updated, hasYrc: state.hasYrc);
+            state = state.copyWith(lines: _convertLines(updated));
+          })
+          .catchError((Object _) {}),
+    );
   }
 
   LyricLine _convertLine(LyricLine line) {
@@ -229,6 +270,7 @@ class LyricController extends StateNotifier<LyricState> {
         hasYrc: memCached.hasYrc,
       );
       _loadedIdentity = identity;
+      _scheduleAutoTranslation(song, _requestId, identity, memCached.lines);
       return;
     }
 
@@ -301,6 +343,7 @@ class LyricController extends StateNotifier<LyricState> {
             hasYrc: cached.hasYrc,
           );
           _loadedIdentity = identity;
+          _scheduleAutoTranslation(song, requestId, identity, cached.lines);
           return;
         }
       }
@@ -405,6 +448,7 @@ class LyricController extends StateNotifier<LyricState> {
             hasYrc: hasYrc,
           );
           _loadedIdentity = identity;
+          _scheduleAutoTranslation(song, requestId, identity, lines);
           return;
         }
       }
@@ -468,6 +512,7 @@ class LyricController extends StateNotifier<LyricState> {
         hasYrc: hasYrc,
       );
       _loadedIdentity = identity;
+      _scheduleAutoTranslation(song, requestId, identity, parsedLines);
     } catch (e, stack) {
       debugPrint('[LyricController] Error loading lyrics: $e');
       debugPrint('[LyricController] Stack: $stack');

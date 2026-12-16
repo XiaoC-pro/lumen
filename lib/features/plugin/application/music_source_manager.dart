@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import '../../player/domain/models/song.dart';
 import '../../player/domain/models/lyric_line.dart';
@@ -12,6 +13,8 @@ import '../data/v3/v3_plugin_host.dart';
 import 'v3/v3_plugin_service.dart';
 import 'v2/v2_song_adapter.dart';
 import '../../lume_sources/domain/lume_source_rule.dart';
+import '../../lume_sources/application/lume_aggregator.dart';
+import '../../lume_sources/data/lume_qq_rescue.dart';
 import '../../lume_sources/data/lume_source_repository.dart';
 
 class _CacheEntry<T> {
@@ -26,6 +29,8 @@ class _CacheEntry<T> {
 
 class MusicSourceManager {
   final PluginService _pluginService;
+
+  final LumeQqRescue _qqRescue = LumeQqRescue();
 
   final Map<String, _CacheEntry<List<Playlist>>> _hotPlaylistsCache = {};
   final Map<String, _CacheEntry<Playlist?>> _playlistDetailCache = {};
@@ -1549,6 +1554,31 @@ class MusicSourceManager {
     return results.map((result) => result.url).toList();
   }
 
+  Future<T?> _firstNonNullResult<T>(List<Future<T?>> futures) {
+    if (futures.isEmpty) return Future<T?>.value(null);
+    final completer = Completer<T?>();
+    var pending = futures.length;
+    for (final future in futures) {
+      future.then(
+        (value) {
+          if (completer.isCompleted) return;
+          if (value != null) {
+            completer.complete(value);
+          } else {
+            pending -= 1;
+            if (pending == 0) completer.complete(null);
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (completer.isCompleted) return;
+          pending -= 1;
+          if (pending == 0) completer.complete(null);
+        },
+      );
+    }
+    return completer.future;
+  }
+
   /// 解析一首歌在指定音质下的播放链接候选（与真实播放完全一致的路径）。
   ///
   /// 播放链接与搜索等元数据均由插件提供。
@@ -1568,40 +1598,59 @@ class MusicSourceManager {
     if (sourceId.startsWith(LumeSourceRule.idPrefix)) {
       try {
         final runtime = await LumeRuleRuntime.ensure();
-        var effectiveQuality = quality;
-        var resolution = await runtime.resolvePlayWithCandidate(
-          song,
-          quality: quality,
+        final rescueEnabled = runtime.store.enabledRules.any(
+          (rule) => rule.id == 'qq',
         );
-        if (resolution == null || resolution.url.trim().isEmpty) {
-          // 请求的音质解析不到时沿音质链逐级回退（flac → 320k → 128k），
-          // 并把结果如实标成实际拿到的音质，避免界面显示“切换成功/无损”
-          // 而底层仍是低一档音质。
-          final fallbackChain = _qualityFallbackChain(
+
+        Future<({LumePlayResolution resolution, String quality})?>
+        resolvePrimary() async {
+          final chain = <String>[
             quality,
-            supported: const <String>['128k', '320k', 'flac'],
-          );
-          for (final fallback in fallbackChain) {
-            if (fallback == quality) continue;
-            resolution = await runtime.resolvePlayWithCandidate(
+            ..._qualityFallbackChain(
+              quality,
+              supported: const <String>['128k', '320k', 'flac'],
+            ).where((item) => item != quality),
+          ];
+          for (final candidateQuality in chain) {
+            final result = await runtime.resolvePlayWithCandidate(
               song,
-              quality: fallback,
+              quality: candidateQuality,
             );
-            if (resolution != null && resolution.url.trim().isNotEmpty) {
-              effectiveQuality = fallback;
-              break;
+            if (result != null && result.url.trim().isNotEmpty) {
+              return (resolution: result, quality: candidateQuality);
             }
           }
+          return null;
         }
-        if (resolution == null || resolution.url.trim().isEmpty) {
+
+        Future<({LumePlayResolution resolution, String quality})?>
+        resolveRescue() async {
+          if (!rescueEnabled) return null;
+          final result = await _qqRescue.resolve(song);
+          if (result == null || result.url.trim().isEmpty) return null;
+          return (
+            resolution: result,
+            quality: quality == '128k' ? '128k' : '320k',
+          );
+        }
+
+        final winner = await _firstNonNullResult([
+          resolvePrimary(),
+          resolveRescue(),
+        ]);
+        if (winner == null) {
           return const <PluginMusicUrlResult>[];
         }
+        final resolution = winner.resolution;
+        final effectiveQuality = winner.quality;
         // 把实际命中的候选身份（源规则 / 曲目 id / 时长）合进歌曲，
         // 上层把它写回当前歌曲后，歌词检索就按真正在播的版本匹配。
-        final resolvedSong = resolution.mergeInto(song).copyWith(
-          sourceUrl: resolution.url.trim(),
-          sourceQuality: effectiveQuality,
-        );
+        final resolvedSong = resolution
+            .mergeInto(song)
+            .copyWith(
+              sourceUrl: resolution.url.trim(),
+              sourceQuality: effectiveQuality,
+            );
         return <PluginMusicUrlResult>[
           PluginMusicUrlResult(
             url: resolution.url.trim(),
