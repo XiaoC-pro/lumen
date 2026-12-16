@@ -288,4 +288,148 @@ void main() {
     expect(LumeLyricLookup.appliesTo(plain), isFalse);
     expect(LumeLyricLookup.appliesTo(legacyLume), isTrue);
   });
+
+  test('已解析到网易云曲目 id 时按 id 取词，不混用同名其他版本', () async {
+    final requested = <String>[];
+    final exactBody =
+        '[00:27.38]原谅我这一首\n'
+        '[00:30.68]不为谁而作的歌\n'
+        '${List.generate(8, (i) => '[00:3$i.00]原版歌词行 $i\n').join()}';
+    final exactTrans = List.generate(8, (i) => '[00:3$i.00]原版翻译行 $i\n').join();
+    final wrongBody = '[00:00.00]错误版本\n' * 30;
+    final client = MockClient((request) async {
+      final url = request.url.toString();
+      requested.add(url);
+      if (url.contains('music.163.com/api/song/lyric')) {
+        final id = request.url.queryParameters['id'];
+        if (id == '40147552') {
+          return _json({
+            'lrc': {'lyric': exactBody},
+            'tlyric': {'lyric': exactTrans},
+          });
+        }
+        return _json({
+          'lrc': {'lyric': wrongBody},
+          'tlyric': {'lyric': ''},
+        });
+      }
+      if (url.contains('music.163.com/api/search/get')) {
+        return _json({
+          'result': {
+            'songs': [
+              {
+                'id': 1468115100,
+                'name': '不为谁而作的歌',
+                'artists': [
+                  {'name': '林俊杰'},
+                ],
+                'duration': 265800,
+              },
+            ],
+          },
+        });
+      }
+      return http.Response('', 404);
+    });
+    final lookup = LumeLyricLookup(
+      client: client,
+      timeout: const Duration(seconds: 2),
+    );
+    const song = Song(
+      id: 'lume-daily-1',
+      title: '不为谁而作的歌',
+      artist: '林俊杰',
+      album: '',
+      duration: 265,
+      source: 'lume:agg',
+      lx: {'lumeRuleId': 'netease-discover', 'lumeTrackId': '40147552'},
+    );
+    final bundle = await lookup.lyricsFor(song);
+    expect(bundle, isNotNull);
+    expect(bundle!.lrc, contains('原谅我这一首'));
+    expect(bundle.lrc, contains('原版歌词行'));
+    expect(bundle.lrc, isNot(contains('错误版本')));
+    expect(bundle.tlyric, contains('原版翻译行'));
+    expect(
+      requested.any(
+        (u) => u.contains('music.163.com/api/song/lyric?id=40147552'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('已解析到 QQ 歌曲 mid 时按 mid 取词并带回翻译', () async {
+    final requested = <String>[];
+    final exactBody = List.generate(
+      10,
+      (i) => '[00:0$i.00]QQ 原版歌词行 $i\n',
+    ).join();
+    final exactTrans = List.generate(
+      10,
+      (i) => '[00:0$i.00]QQ 原版翻译行 $i\n',
+    ).join();
+    final client = MockClient((request) async {
+      final url = request.url.toString();
+      requested.add(url);
+      if (url.contains('fcg_query_lyric_new.fcg')) {
+        final mid = request.url.queryParameters['songmid'];
+        if (mid == '003Bc5wI1B038f') {
+          return _json({'lyric': exactBody, 'trans': exactTrans});
+        }
+        return _json({'lyric': '[00:00.00]错误版本\n' * 30, 'trans': ''});
+      }
+      if (url.contains('music.163.com/api/search/get')) {
+        return _json({
+          'result': {
+            'songs': [
+              {
+                'id': 1468115100,
+                'name': '不为谁而作的歌',
+                'artists': [
+                  {'name': '林俊杰'},
+                ],
+                'duration': 265800,
+              },
+            ],
+          },
+        });
+      }
+      if (url.contains('music.163.com/api/song/lyric')) {
+        return _json({
+          'lrc': {'lyric': '[00:00.00]网易错误版本\n' * 30},
+          'tlyric': {'lyric': ''},
+        });
+      }
+      if (url.contains('lrclib.net/api/search')) {
+        return _json([]);
+      }
+      return http.Response('', 404);
+    });
+    final lookup = LumeLyricLookup(
+      client: client,
+      timeout: const Duration(seconds: 2),
+    );
+    const song = Song(
+      id: 'lume-daily-2',
+      title: '不为谁而作的歌',
+      artist: '林俊杰',
+      album: '',
+      duration: 265,
+      source: 'lume:agg',
+      lx: {'lumeRuleId': 'qq', 'lumeTrackId': '003Bc5wI1B038f'},
+    );
+    final bundle = await lookup.lyricsFor(song);
+    expect(bundle, isNotNull);
+    expect(bundle!.lrc, contains('QQ 原版歌词行'));
+    expect(bundle.lrc, isNot(contains('错误版本')));
+    expect(bundle.tlyric, contains('QQ 原版翻译行'));
+    expect(
+      requested.any(
+        (u) =>
+            u.contains('fcg_query_lyric_new.fcg') &&
+            u.contains('songmid=003Bc5wI1B038f'),
+      ),
+      isTrue,
+    );
+  });
 }

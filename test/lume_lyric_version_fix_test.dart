@@ -35,10 +35,7 @@ Song _song({
     album: '橙月',
     duration: duration,
     source: 'lume:agg',
-    lx: <String, dynamic>{
-      'lumeRuleId': ruleId,
-      'lumeTrackId': trackId,
-    },
+    lx: <String, dynamic>{'lumeRuleId': ruleId, 'lumeTrackId': trackId},
   );
 }
 
@@ -84,7 +81,9 @@ void main() {
     expect(merged.duration, 119);
     expect(merged.lx?['lumeRuleId'], 'kugou');
     expect(merged.lx?['lumeTrackId'], '3e49a10814a13df6cffca16967a8c779');
-    expect(merged.lx?['lumeVars'], {'hash': '3e49a10814a13df6cffca16967a8c779'});
+    expect(merged.lx?['lumeVars'], {
+      'hash': '3e49a10814a13df6cffca16967a8c779',
+    });
     expect(merged.lx?['lumeDetail'], 'hash');
   });
 
@@ -93,8 +92,8 @@ void main() {
     final b = _song(duration: 169, ruleId: 'kuwo', trackId: '475478481');
 
     expect(LyricCacheService.keyFor(a), isNot(LyricCacheService.keyFor(b)));
-    expect(LyricCacheService.keyFor(a), startsWith('lume-lyric-v4::'));
-    expect(LyricCacheService.keyFor(b), startsWith('lume-lyric-v4::'));
+    expect(LyricCacheService.keyFor(a), startsWith('lume-lyric-v5::'));
+    expect(LyricCacheService.keyFor(b), startsWith('lume-lyric-v5::'));
     expect(LyricCacheService.keyFor(a), isNot(startsWith('lume-lyric-v2::')));
   });
 

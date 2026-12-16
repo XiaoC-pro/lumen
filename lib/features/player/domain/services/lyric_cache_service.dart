@@ -41,14 +41,14 @@ class LyricCacheService {
     final lx = song.lx;
     if (lx == null) return base;
     final ruleId = lx['lumeRuleId'];
-    final isLume = (ruleId is String && ruleId.isNotEmpty) ||
-        lx['lumeChart'] == true;
+    final isLume =
+        (ruleId is String && ruleId.isNotEmpty) || lx['lumeChart'] == true;
     if (!isLume) return base;
     // v3：播放解析后会把「实际命中候选」的规则 / 曲目 id / 时长写回歌曲，
     // 歌词缓存必须按这个真实播放身份区分版本；同时让 v2 时代按错版本写入
     // 的缓存自然失效。
     final trackId = lx['lumeTrackId']?.toString() ?? '';
-    return 'lume-lyric-v4::$base::${song.duration}::$ruleId::$trackId';
+    return 'lume-lyric-v5::$base::${song.duration}::$ruleId::$trackId';
   }
 
   /// 同步读取内存缓存（命中即返回，无 await）。

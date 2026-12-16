@@ -65,7 +65,7 @@ class LumeLyricLookup {
   };
 
   static const Map<String, String> _lrclibHeaders = {
-    'User-Agent': 'Lume/5.0.0 (https://github.com/XiaoC-pro/lume)',
+    'User-Agent': 'Lume/5.0.1 (https://github.com/XiaoC-pro/lume)',
   };
 
   /// 是否该由本类兜底：只有聚合源的歌才需要。
@@ -90,6 +90,11 @@ class LumeLyricLookup {
     final title = song.title.trim();
     if (title.isEmpty) return null;
 
+    // 播放解析后，歌曲已经记录了实际命中的音频平台与曲目 id。先用这个
+    // 真实身份取对应平台的歌词（网易云 / QQ），拿到就返回，避免同名不同
+    // 版本（原版 / Live / 精选）的歌词被搜索结果混用。取不到时照旧走下面的
+    // 搜索兜底，保持原有行为。
+    final boundFuture = _guard(() => _fromBoundSource(song));
     // 所有源并发发出请求，按优先级取第一个命中的：网易云优先，但不会被
     // 慢源拖到超时（外面 lyric_controller 总超时 12s）。
     final neteaseFuture = _guard(() => _fromNetease(song, title));
@@ -99,6 +104,12 @@ class LumeLyricLookup {
       _guard(() => _fromQq(song, title)),
       _guard(() => _fromLrclib(song, title)),
     ];
+
+    final bound = await boundFuture;
+    final boundLrc = _nonEmpty(bound?.lrc);
+    if (boundLrc != null) {
+      return LumeLyricBundle(lrc: boundLrc, tlyric: _nonEmpty(bound?.tlyric));
+    }
 
     final netease = await neteaseFuture;
     final translation = _nonEmpty(netease?.tlyric);
@@ -134,9 +145,59 @@ class LumeLyricLookup {
     return trimmed;
   }
 
+  static const Set<String> _neteaseRuleIds = {
+    'netease',
+    'netease-discover',
+    'gd-netease',
+  };
+
+  /// 按播放解析后的真实平台曲目 id 精确取词；只支持能稳定直连歌词的
+  /// 平台，取不到或歌词太短就返回 null，交给搜索兜底。
+  Future<LumeLyricBundle?> _fromBoundSource(Song song) async {
+    final lx = song.lx;
+    if (lx == null) return null;
+    final ruleId = (lx['lumeRuleId']?.toString() ?? '').trim().toLowerCase();
+    if (ruleId.isEmpty) return null;
+    var trackId = (lx['lumeTrackId']?.toString() ?? '').trim();
+    if (trackId.isEmpty) return null;
+    if (trackId.startsWith('${ruleId}_')) {
+      trackId = trackId.substring(ruleId.length + 1);
+    }
+    LumeLyricBundle? bundle;
+    if (_neteaseRuleIds.contains(ruleId) &&
+        RegExp(r'^\d+$').hasMatch(trackId)) {
+      bundle = await _fetchNeteaseLyric(trackId);
+    } else if (ruleId == 'qq' && !RegExp(r'\s').hasMatch(trackId)) {
+      bundle = await _fetchQqLyric(trackId);
+    }
+    if (bundle == null) return null;
+    final lrc = _nonEmpty(bundle.lrc);
+    if (lrc == null || lrc.length < _minChars) return null;
+    final tlyric = _nonEmpty(bundle.tlyric);
+    return LumeLyricBundle(
+      lrc: lrc,
+      tlyric: (tlyric != null && tlyric.length >= _minChars) ? tlyric : null,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // 网易云（带翻译 tlyric）
   // ---------------------------------------------------------------------------
+
+  Future<LumeLyricBundle?> _fetchNeteaseLyric(String id) async {
+    final lyric = await _getJson(
+      Uri.parse(
+        'https://music.163.com/api/song/lyric'
+        '?id=$id&lv=-1&kv=-1&tv=-1',
+      ),
+      headers: _neteaseHeaders,
+    );
+    if (lyric is! Map) return null;
+    final lrc = _nonEmpty(_dig(lyric, 'lrc.lyric')?.toString());
+    final tlyric = _nonEmpty(_dig(lyric, 'tlyric.lyric')?.toString());
+    if (lrc == null && tlyric == null) return null;
+    return LumeLyricBundle(lrc: lrc, tlyric: tlyric);
+  }
 
   Future<LumeLyricBundle?> _fromNetease(Song song, String title) async {
     final search = await _getJson(
@@ -155,17 +216,7 @@ class LumeLyricLookup {
     return _pick(ranked, song, title, (item) async {
       final id = item['id'];
       if (id == null) return null;
-      final lyric = await _getJson(
-        Uri.parse(
-          'https://music.163.com/api/song/lyric'
-          '?id=$id&lv=-1&kv=-1&tv=-1',
-        ),
-        headers: _neteaseHeaders,
-      );
-      final lrc = _nonEmpty(_dig(lyric, 'lrc.lyric')?.toString());
-      final tlyric = _nonEmpty(_dig(lyric, 'tlyric.lyric')?.toString());
-      if (lrc == null && tlyric == null) return null;
-      return LumeLyricBundle(lrc: lrc, tlyric: tlyric);
+      return _fetchNeteaseLyric(id.toString());
     });
   }
 
@@ -257,6 +308,23 @@ class LumeLyricLookup {
   // QQ 音乐（搜索 songmid → 歌词 fcg，有 trans 字段时顺带带上）
   // ---------------------------------------------------------------------------
 
+  Future<LumeLyricBundle?> _fetchQqLyric(String mid) async {
+    final lyric = await _getJson(
+      Uri.https('c.y.qq.com', '/lyric/fcgi-bin/fcg_query_lyric_new.fcg', {
+        'songmid': mid,
+        'format': 'json',
+        'nobase64': '1',
+        'g_tk': '5381',
+      }),
+      headers: _qqHeaders,
+    );
+    if (lyric is! Map) return null;
+    final lrc = _nonEmpty(_dig(lyric, 'lyric')?.toString());
+    final trans = _nonEmpty(_dig(lyric, 'trans')?.toString());
+    if (lrc == null && trans == null) return null;
+    return LumeLyricBundle(lrc: lrc, tlyric: trans);
+  }
+
   Future<LumeLyricBundle?> _fromQq(Song song, String title) async {
     final search = await _getJson(
       Uri.parse(
@@ -274,18 +342,7 @@ class LumeLyricLookup {
     return _pick(ranked, song, title, (item) async {
       final mid = item['songmid']?.toString() ?? '';
       if (mid.isEmpty) return null;
-      final lyric = await _getJson(
-        Uri.parse(
-          'https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg'
-          '?songmid=$mid&format=json&nobase64=1&g_tk=5381',
-        ),
-        headers: _qqHeaders,
-      );
-      if (lyric is! Map) return null;
-      final lrc = _nonEmpty(_dig(lyric, 'lyric')?.toString());
-      final trans = _nonEmpty(_dig(lyric, 'trans')?.toString());
-      if (lrc == null && trans == null) return null;
-      return LumeLyricBundle(lrc: lrc, tlyric: trans);
+      return _fetchQqLyric(mid);
     }, scorer: _qqScore);
   }
 
