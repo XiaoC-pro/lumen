@@ -1,231 +1,243 @@
-# Lume · 开源免费听歌 App（Android / iOS）
+<div align="center">
+  <img src="assets/images/LumeLogo.png" alt="Lume" width="120" />
 
-> **本项目由 DeepSeek（DSH Agent）全权制作。**
-> 从选型调研、Fork 与改造、界面与交互设计、源规则引擎、歌词与播放链路、一起听协议与中继服务，
-> 到图标、测试、构建与发布流水线，全部由 DeepSeek 完成；人类提出需求并进行验收。
+  ### Lume
 
-Lume 是一款干净、免费、可以和朋友「一起听」的跨平台音乐播放器。一套 Flutter 代码同时支持
-**Android** 与 **iOS**，没有广告、没有登录、没有会员墙：搜索、榜单、歌手页、播放、歌词、下载和
-一起听都开箱即用，并支持像 Kazumi 镜像规则一样从 GitHub 直接同步音乐源规则。
+  **基于自定义规则的开源跨平台音乐播放器**
 
-**最新版本与更新日志请见 [GitHub Releases](https://github.com/XiaoC-pro/lume/releases)。**
-每个版本的安装包（Android APK / iOS 未签名 IPA）与更新说明都发布在 Releases 页。
+  [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+  [![Latest Release](https://img.shields.io/github/v/release/XiaoC-pro/lume?label=release&color=blue)](https://github.com/XiaoC-pro/lume/releases)
+  [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS-blue)](#支持平台)
+  [![Made with Flutter](https://img.shields.io/badge/made%20with-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 
----
+  [下载](#下载) · [功能](#功能) · [规则](#规则与扩展) · [一起听](#一起听) · [贡献](#贡献) · [隐私政策](PRIVACY.md) · [免责声明](#免责声明)
+</div>
 
-## 一、Lume 能做什么
+Lume 是一个使用 Flutter 开发的跨平台音乐播放器项目，目前提供 Android 与 iOS 版本。项目专注播放器本身的使用体验，包括搜索与播放、播放队列、歌词与翻译、本地音乐、歌单导入、下载和“一起听”房间；同时通过声明式规则适配第三方平台的公开接口、元数据与歌词来源。
 
-### 首页与曲库
+> Lume 不托管任何音乐、歌词、封面或视频文件。仓库中的规则仅描述如何向第三方服务发起请求与解析响应，示例规则用于技术研究与学习；实际可用的内容与服务由第三方平台提供。
 
-- **首页推荐**：热歌榜、新歌榜、飙升榜、原创榜等推荐货架，榜单曲目可直接播放。
-- **QQ 音乐风格界面**：推荐页、搜索页、歌手页、播放页与底部播放条均按 QQ 音乐式的清晰布局打磨；
-  支持深浅色主题与手机/平板自适应。
-- **歌手页**：歌手头像、专辑/歌曲数量、全部歌曲列表；支持按**热度**或**时间**排序，可一键播放全部。
-- **搜索**：支持搜索歌曲和歌手，点进歌手即可查看其全部歌曲；同一首歌只显示一条结果，列表只展示
-  **歌名 + 歌手**，不显示来源，底层自动选择速度最快的可用音源。
-- **自动换源**：音源失效、是试听片段或无法播放时自动切换下一个源；播放解析会把实际命中的版本
-  写回歌曲，歌词、缓存和下载都以真正在播的版本为准。
-- **网易云免费曲直连**：网易云榜单、歌手页与搜索里的免费歌曲（`fee=0/8`）直接走官方外链播放
-  全曲；VIP 歌曲外链失效时由聚合器体检拦截并自动换其他源。
+## 开发说明
 
-### 音质
+Lume 由项目维护者提出需求、负责设计审查与最终验收；开发过程使用了 **DeepSeek 及 DeepSeek Harness（DSH Agent）** 辅助完成调研、编码、测试与文档维护，并在提交前经过实际运行与验证。将 DeepSeek 作为开发工具使用，不表示 DeepSeek 对本项目提供赞助、合作或官方背书。
 
-- 支持无损 / 320K / 128K 音质选择；无损按音源能力解析，拿不到时自动沿音质链回退。
-- 底部音质标签显示**实际拿到的音质**，并提示“当前音源暂不支持无损，已使用 320K”，不会显示
-  一个没有生效的“成功”状态。
+本项目目前**没有赞助商或商业赞助收入**，仓库也没有设置赞助入口。第三方平台名称仅用于说明兼容或交互的对象。
 
-### 歌词
+## 目录
 
-- AMLL Apple Music 风格逐字歌词与动效。
-- 多源歌词兜底：**网易云、咪咕、酷狗、QQ 音乐、LRCLIB**，冷门外语歌也能补到歌词。
-- 网易云与 QQ 命中时自动带出**翻译歌词**；双语歌词按时间差最近一对一配对，制作信息行不参与匹配，
-  避免“第一句翻译错位”；歌词按播放版本和时长筛选，减少错版歌词。
-- **倍速同步**：0.5x ~ 2.0x 倍速播放时歌词时钟按同一速率推进，切歌、拖动进度与变速都会立即
-  重设锚点，避免“歌和词速度不一致”。
-- 歌词缓存随歌词格式版本自动换代，旧缓存会失效并重新拉取。
+- [支持平台](#支持平台)
+- [下载](#下载)
+- [界面预览](#界面预览)
+- [功能](#功能)
+- [规则与扩展](#规则与扩展)
+- [一起听](#一起听)
+- [常见问题](#常见问题)
+- [构建与开发](#构建与开发)
+- [开发说明](#开发说明)
+- [贡献](#贡献)
+- [美术与第三方资源](#美术与第三方资源)
+- [免责声明](#免责声明)
+- [隐私政策](#隐私政策)
+- [代码签名策略](#代码签名策略)
+- [许可与致谢](#许可与致谢)
 
-### 一起听
+## 支持平台
 
-- **同一 WiFi / 局域网**：房主开房自动显示 IP 与房号，客人填入即可加入；UDP 广播自动发现。
-- **UU 加速器联机房**：把两台设备放进同一个虚拟局域网后，直接用上面的房主 IP + 房号加入；
-  手动填写 `IP:端口` 或 `ws://IP:端口/ws` 都能正确解析。
-- **跨网络**：内置免费公共 MQTT 服务器（如 EMQX、Mosquitto）可直接选择，也支持保存、切换、
-  删除自建中继或自己的服务器地址；房主与房客选择同一个服务器即可跨网络一起听。
-- 房主权威时钟与播放锚点、客人漂移自动纠偏；房客的播放 / 暂停 / 切歌 / 拖动进度命令交由房主
-  统一执行后同步；房间设置变更同步、成员状态与房内聊天。
-
-### 下载与本地
-
-- 本地音乐扫描与播放、播放队列、后台播放与通知栏控制，支持倍速、定时关闭、均衡器与音效。
-- **歌单增强（3.0.0）**：「歌单 → 导入」新增**分享链接导入**，粘贴 QQ 音乐或网易云音乐的
-  歌单分享链接（含短链），一键解析并创建为本地歌单；也支持导入 `.cmpl` / `.cpl` / `.json`
-  歌单文件与当前播放列表。
-- 下载中心：下载音频、封面与歌词（LRC / 逐字）；iOS 侧使用封面图片 + `.lrc` 旁车文件，避免原生
-  标签写入导致的闪退。
-- 下载任务状态实时落盘，异常重启后不会出现崩溃循环。
-
-### 源规则与自动更新
-
-- 内置 9 个源规则（其中 4 个只做曲库/榜单索引），安装后即可使用，无需额外配置。
-- **规则镜像**：填一个 JSON 索引地址即可一键从 GitHub / jsDelivr / 任意静态 CDN 同步全部源规则，
-  规则更新不用发版；也支持自己维护镜像仓库。
-- 内置规则版本升级时自动替换为新版本内容，并保留用户手动设置的启用状态。
-- 规则为纯 JSON 声明式格式：支持 API（JSON 路径）与网页（XPath）两种解析方式，不要求用户写 JS。
-
----
-
-## 二、内置音乐源
-
-| 源 | 权重 | 说明 |
+| 平台 | 状态 | 说明 |
 | --- | --- | --- |
-| 网易云音乐（榜单/歌手/搜索） | 40 | 推荐榜单、歌手页曲库与搜索元数据；免费歌曲走官方外链播放全曲，VIP 自动换源 |
-| QQ 音乐（推荐榜单） | 0 | 只提供元数据：热歌 / 新歌 / 飙升 / 流行指数 / 说唱榜 |
-| QQ 音乐（搜索 + 解析） | 50 | 搜索并解析可播放音频 |
-| 酷狗音乐 | 45 | 免费曲整首播放，含飙升榜 |
-| 酷我音乐 | 40 | 免费曲完整播放，含热歌榜、短视频热歌榜 |
-| 咪咕音乐 | 60 | 曲库索引与歌词兜底 |
-| 网易云 / JOOX（GD 镜像） | 25 / 20 | 第三方聚合直链，支持多音质 |
-| MyFreeMP3 曲库 | 5 | 元数据补充 |
+| Android | 官方支持 | Releases 提供通用 APK |
+| iOS | 官方支持 | Releases 提供未签名 IPA，需要自行签名后安装 |
 
-> 榜单与歌手页使用元数据镜像，实际播放由聚合音源完成；官方 30 秒试听源等已移除。
+工程中保留了 Flutter 生成的其他平台目录，但这些目录未纳入官方构建与发布流程，也不在本项目的支持范围内。
 
----
+## 下载
 
-## 三、源规则：像 Kazumi 镜像规则一样使用
+最新版本与更新日志见 [GitHub Releases](https://github.com/XiaoC-pro/lume/releases)。
 
-App 里「源规则 → 镜像地址」填入一个 JSON 索引地址（例如仓库中的
-`docs/lume-sources/lume-sources.json` 的 raw 地址或 jsDelivr 地址），即可一键同步全部规则。
+- **Android**：下载 `Lume-<版本>-Android.apk` 安装。
+- **iOS**：下载 `Lume-<版本>-ios.ipa`。该 IPA 未经代码签名，需要使用自己的 Apple 开发者账号或可信的签名工具自行签名安装（例如 AltStore、SideStore 或其他自签工具）。
+- 请只从本仓库的 Releases 页面获取安装包。第三方重新打包或转发的安装包不受本项目控制。
 
-**做自己的镜像源只需三步：**
+## 界面预览
 
-1. Fork 或复制 `docs/lume-sources/` 到自己的仓库；
-2. 在 `rules/` 里添加规则文件，并登记到 `lume-sources.json` 的 `sources` 数组；
-3. 把 `lume-sources.json` 地址填入 App，用户点同步即可生效，无需发版。
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01.jpg" width="230" alt="界面预览 1" /></td>
+    <td align="center"><img src="docs/screenshots/02.jpg" width="230" alt="界面预览 2" /></td>
+    <td align="center"><img src="docs/screenshots/03.jpg" width="230" alt="界面预览 3" /></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/04.jpg" width="230" alt="界面预览 4" /></td>
+    <td align="center"><img src="docs/screenshots/05.jpg" width="230" alt="界面预览 5" /></td>
+    <td align="center"><img src="docs/screenshots/06.jpg" width="230" alt="界面预览 6" /></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/screenshots/07.jpg" width="230" alt="界面预览 7" /></td>
+  </tr>
+</table>
 
-规则格式示例（完整规则见 `docs/lume-sources/`）：
+截图中的专辑封面、艺人图片与歌词等内容的权利归各自权利人所有，仅用于展示应用界面。
 
-```json
-{
-  "id": "qq-discover",
-  "name": "QQ音乐（推荐榜单）",
-  "version": 1,
-  "kind": "api",
-  "weight": 0,
-  "metadataOnly": true,
-  "cover": "https://y.qq.com/music/photo_new/T002R300x300M000{cover}.jpg",
-  "charts": [
-    {
-      "id": "qq-hot",
-      "title": "QQ音乐热歌榜",
-      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=26&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
-      "items": "songlist",
-      "fields": {
-        "id": "data.songmid",
-        "title": "data.songname",
-        "artist": "data.singer[0].name",
-        "album": "data.albumname",
-        "cover": "data.albummid",
-        "duration": "data.interval"
-      }
-    }
-  ]
-}
+## 功能
+
+- **搜索与推荐**：多源歌曲/歌手搜索聚合，推荐与榜单、歌手页曲目列表；支持可选登录第三方音乐平台账号以读取个人推荐，未登录也可使用核心播放功能。
+- **播放与队列**：播放/暂停、上一首/下一首、进度拖动、顺序/单曲/随机播放、播放队列管理、后台播放与通知栏控制；支持 0.5x–2.0x 倍速、定时关闭与均衡器/音效。
+- **歌词**：支持滚动歌词、逐字歌词与 AMLL 风格动效；网易云、咪咕、酷狗、QQ 音乐、LRCLIB 多源歌词兜底，部分来源提供翻译；按实际播放版本与时长匹配，并支持歌词缓存。歌词与音频版本一致时才可避免错位。
+- **歌单与本地音乐**：本地音频扫描与播放、歌单创建与管理；支持导入 QQ 音乐 / 网易云音乐歌单分享链接、`.cmpl` / `.cpl` / `.json` 歌单文件以及当前播放列表。
+- **下载**：支持保存音频、封面与歌词；歌曲下载状态和任务信息保存在本机。
+- **自定义规则**：声明式 JSON 规则支持 API（JSON 路径）与网页（XPath）解析；支持从 GitHub、jsDelivr 或自建静态地址同步规则镜像，规则更新无需重新发版。规则格式与示例见 [docs/lume-sources](docs/lume-sources/)。
+- **扩展能力**：保留插件兼容层，允许加载用户自行获取的扩展插件；插件的行为与数据访问取决于其自身实现，请仅使用可信来源的插件。
+- **一起听**：支持局域网开房与自动发现、虚拟局域网地址手动加入（如 UU 加速器联机房）、公共 MQTT 或自建中继跨网房间；包含成员列表、房间聊天、房客播放控制权限、倍速与进度同步、“立即对齐”等能力。
+
+## 规则与扩展
+
+App 的“源规则”功能用于将不同服务的公开接口或页面适配为搜索、榜单、歌曲解析与歌词来源。规则是纯数据描述，不包含音视频内容。
+
+- 在 App 中进入源规则设置，可以填写一个 JSON 索引地址同步规则；也可以 fork [docs/lume-sources](docs/lume-sources/) 并在自己的仓库中维护规则镜像。
+- 规则写法规格与字段示例见 [docs/lume-sources](docs/lume-sources/)。
+- 规则可用性取决于第三方服务、网络环境和规则自身的维护状态。本项目不保证任何特定平台、歌曲或音质持续可用。
+- 请仅为你合法访问的内容使用规则，并遵守适用法律及第三方服务条款；不要添加或使用用于绕过登录、付费墙、DRM 或其他访问控制的内容与规则。若发现仓库中的示例规则存在不当之处，欢迎通过 Issue 反馈。
+
+## 一起听
+
+1. **同一局域网**：房主开房，其他设备输入房主 IP 与房号加入，或通过局域网广播自动发现。
+2. **虚拟局域网**：使用 UU 加速器等工具将设备放入同一虚拟网络后，填写显示的 IP 与端口即可加入。
+3. **跨网络**：房主和房客选择同一个 MQTT 服务器，或部署自己的中继服务后填写中继地址。中继只转发房间控制消息，音频由各端自行向来源获取。
+
+自建中继示例（需要 Dart 环境）：
+
+```bash
+cd server/lume-relay
+dart run lume_relay.dart --port 47830
 ```
 
-- 占位符：`{keyword}` `{limit}` `{id}` `{page}`。
-- `items` 留空表示响应根就是数组；`fields` 支持 `list[0].a.b` 形式的 JSON 路径。
-- 网页规则将 `kind` 改为 `html`，用 `xpath` 选择条目和字段即可。
+更多说明见 [server/lume-relay/README.md](server/lume-relay/README.md)。
 
----
+房间内的成员状态、聊天消息、播放控制与歌曲元数据会在房间参与者之间交换；使用公共 MQTT 服务器时，这些消息会经过第三方服务器转发，请勿在房间中发送敏感信息。
 
-## 四、一起听怎么连
+## 常见问题
 
-1. **同一 WiFi（局域网）**：一台开房，另一台填房主 IP + 房号；自动发现，零服务器、延迟最低。
-2. **UU 加速器联机房 / 联机加速器**：直接使用房主界面显示的虚拟网络 IP 与房号；支持解析
-   `IP:端口` / `ws://IP:端口/ws`。
-3. **跨网络（公共服务器或自建中继）**：
-   - App 内置公共 MQTT 服务器选项，房主与房客选同一个服务器即可；
-   - 也可以自建中继，只需转发很小的控制消息，音频由各端自行获取：
+<details>
+<summary><b>歌曲搜索不到、无法播放或提示源不可用？</b></summary>
 
-   ```bash
-   cd server/lume-relay
-   dart run lume_relay.dart --port 47830
-   # 或者：docker compose up -d
-   ```
+播放依赖第三方服务与规则。可以先在源规则设置中检查规则是否启用、更新规则镜像，或切换可用的规则/音源后重试。不同网络环境和不同歌曲的可用性会有差异，本项目不托管音频文件，也不保证第三方服务持续可用。
+</details>
 
-   细节见 [server/lume-relay/README.md](server/lume-relay/README.md)。
+<details>
+<summary><b>歌词显示不准、慢一句或与歌曲不匹配？</b></summary>
 
-同步逻辑：房主位置是唯一权威（epoch + seq + 锚点），定期广播；房客持续自检并在偏差过大时纠偏；
-房客的播放控制交给房主执行后再广播，避免各放各的。房间聊天、成员列表与权限设置一并同步。
+歌词来自多个第三方歌词源，并按歌曲元数据、版本与时长匹配。现场版、翻唱、Remix 或时长相近的不同录音可能与另一版本的歌词时间轴不同。建议选择与当前音源一致的歌曲版本，清除应用缓存后重试；问题仍存在时，欢迎提交 Issue，并注明歌曲名、歌手、音源、歌曲时长、歌词来源与问题时间点，方便定位。
+</details>
 
----
+<details>
+<summary><b>iOS 的 IPA 怎么安装？</b></summary>
 
-## 五、开源来源与致谢
+Releases 中的 iOS 包为未签名 IPA。需要使用自己的 Apple 开发者账号或自签工具（如 AltStore、SideStore）完成签名后再安装。签名与安装过程由用户自行操作，项目不提供证书或账号服务。
+</details>
 
-Lume 把几个成熟开源项目的可用部分整合起来，并补齐它们缺少的能力：
+<details>
+<summary><b>如何更新源规则？</b></summary>
 
-| 角色 | 上游项目 | 取用与改造 |
-| --- | --- | --- |
-| **主体基座** | [Mint-Music](https://github.com/kingmuchen/Mint-Music)（Flutter，MIT） | 播放器内核、队列、歌词（AMLL）、本地音乐、设置与主题、插件壳；Fork 为 Lume 并重构品牌、源规则与一起听 |
-| **规则哲学** | [Kazumi](https://github.com/Predidit/Kazumi)（Flutter，GPL-3.0） | 参考“规则即数据、可从 GitHub 镜像导入”的玩法，重写音乐版纯 JSON 规则 |
-| **规则生态参照** | [LX Music](https://github.com/lyswhut/lx-music-desktop)、[MusicFree](https://github.com/maotoumao/MusicFree) | 参考搜索 / 直链 / 歌词的字段设计，改为声明式规则 |
-| **一起听协议参照** | Kazumi syncplay、[Syncplay](https://syncplay.pl/) | 参考房间同步交互，重写为 Dart 协议，支持局域网、公共 MQTT 与中继 |
-| **公网中继形态** | [alisten](https://github.com/dfwei/alisten) | 房间只转发控制消息、音频各自取流 |
-| **音频与播放依赖** | media_kit、just_audio、audio_service、on_audio_query | 沿用 |
-| **歌词渲染** | [AMLL](https://github.com/amll-dev/applemusic-like-lyrics) | 沿用 WebView 桥接 |
+在 App 的源规则设置中同步内置规则或填写规则镜像地址；也可以指向自己维护的静态 JSON 索引。规则镜像的格式和目录组织方式见 [docs/lume-sources](docs/lume-sources/)。
+</details>
 
----
+<details>
+<summary><b>Lume 会收集我的个人信息吗？</b></summary>
 
-## 六、构建与开发
+开发者不运营用于收集用户数据的后端，项目中未接入统计、广告或崩溃上报 SDK。本地数据、可选账号会话与“一起听”消息的处理方式详见 [隐私政策](PRIVACY.md)。
+</details>
 
-本地构建 Android 包（Windows）：
+## 构建与开发
+
+参与开发前请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+### 环境要求
+
+- Flutter（CI 当前使用 Flutter 3.50.3）与 Dart SDK `^3.11.4`
+- Android：JDK 17、Android SDK 36、NDK 28.2.13676358（CI 配置）
+- iOS：macOS、Xcode 与 CocoaPods
+
+### 本地命令
+
+```bash
+flutter pub get
+flutter test
+flutter run -d <device>
+flutter build apk --release
+```
+
+Windows 下也可以使用仓库内的 APK 构建脚本：
 
 ```bash
 pwsh -ExecutionPolicy Bypass -File toolchain/build_apk.ps1
 ```
 
-推送版本 tag 后，GitHub Actions 会自动构建 Android APK 与 iOS 未签名 IPA，并发布到 Releases：
+### 发布流程
+
+推送 `v*` 标签后，GitHub Actions 会自动构建 Android APK 与 iOS 未签名 IPA，并发布到 Releases：
 
 ```bash
-git tag vX.Y.Z && git push gh vX.Y.Z
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
-- `android`：Ubuntu + JDK 17 + Flutter → `Lume-X.Y.Z-Android.apk`
-- `ios`：macOS + Xcode → `flutter build ios --no-codesign` → `Lume-X.Y.Z-ios.ipa`
-
-未签名 IPA 可通过 AltStore / SideStore 自签安装；有开发者账号时可把证书接入 CI 生成签名包。
-
-日常开发：
-
-```bash
-flutter pub get
-flutter run -d <device>
-flutter build apk --release
-```
-
-构建细节与踩坑记录见 [docs/BUILD.md](docs/BUILD.md)。CI 与本机共用插件补丁：
-`toolchain/ci_patch_pubcache.py`（Linux/macOS）、`toolchain/patch_pubcache.ps1`（Windows）。
+完整的构建与打包说明见 [docs/BUILD.md](docs/BUILD.md)。
 
 ### 目录速查
 
 ```text
-lib/features/together/        一起听（协议 / 控制器 / 局域网与 MQTT 传输 / 页面）
-lib/features/lume_sources/    源规则引擎、镜像同步、聚合与歌词兜底
 lib/features/player/          播放器、队列、歌词解析与渲染
-assets/lume_sources/          内置初始源规则
-server/lume-relay/            中继服务与烟测脚本
+lib/features/together/        一起听协议、控制器、传输与页面
+lib/features/lume_sources/    规则引擎、镜像同步、聚合与歌词兜底
+lib/features/lume_daily/      可选的平台账号推荐
+assets/lume_sources/          内置示例源规则
 docs/lume-sources/            可 fork 的规则镜像
-docs/BUILD.md                 构建与打包全流程
-toolchain/                    构建辅助与插件补丁
+server/lume-relay/            自建一起听中继服务
+toolchain/                    本地构建辅助脚本
 ```
 
----
+## 贡献
 
-## 七、许可
+欢迎提交 Issue 和 Pull Request。提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，并遵守其中的规则与 AI 辅助贡献说明。
 
-- 主体基于 [Mint-Music](https://github.com/kingmuchen/Mint-Music)（MIT）。
-- 规则与一起听玩法参考 [Kazumi](https://github.com/Predidit/Kazumi)（仅参考思路）、
-  [MusicFree](https://github.com/maotoumao/MusicFree)、[LX Music](https://github.com/lyswhut/lx-music-desktop)。
-- 一起听协议参考 Syncplay / Kazumi syncplay；歌词渲染使用 AMLL。
+- 提交 Bug 反馈或功能建议时，请使用仓库的 [Issue 模板](https://github.com/XiaoC-pro/lume/issues/new/choose)。
+- 涉及安全问题或隐私问题，请阅读 [SECURITY.md](SECURITY.md)，避免在公开 Issue 中披露敏感细节。
+- 提交贡献即表示你确认自己有权提交相关内容，并同意你的贡献按本仓库的 MIT 许可分发；第三方素材或代码需要保留其原有许可与署名。
 
-App 本体按上游 MIT 许可分发；规则与品牌资源随仓库。
+## 美术与第三方资源
+
+- **应用图标与界面截图**：仓库中的 Lume 图标与截图用于展示本项目；截图内出现的专辑封面、艺人图片、平台标识和其他第三方素材，其著作权与商标权归各自权利人所有。
+- **字体**：`assets/fonts` 与 `assets/amll` 中包含的字体文件（包括 `PingFangSC-Semibold.woff2`、`lyricfont.ttf` 等）来自上游项目或公开分发文件，其版权归原作者/权利人所有，不因本仓库的 MIT 许可而改变。若你是权利人并认为相关文件的再分发不妥，请通过 Issue 与我们联系。
+- **第三方依赖与歌词渲染**：Flutter、just_audio、audio_service、media_kit、AMLL 等依赖遵循其各自的开源许可，具体版本见 `pubspec.lock` 及各上游仓库。
+
+## 免责声明
+
+1. 本软件按“现状”提供，不附带任何明示或默示的保证，包括但不限于对适销性、特定用途适用性、持续可用性或非侵权性的保证。
+2. 本项目仅提供本地音乐播放、自定义规则引擎与一起听等功能，不托管、不存储、不上传、不分发任何音频、视频、歌词、封面或其他媒体内容。软件中的规则仅描述如何向用户指定的第三方服务发起请求；第三方内容的合法性、准确性、可用性与稳定性由相关服务提供者及使用者负责。
+3. 使用者应遵守所在地法律法规、第三方平台的服务条款与知识产权规则，尊重著作权及相关权利。请勿使用本项目获取、传播未经授权的内容，或规避技术保护措施。
+4. 示例规则与相关文档仅用于技术研究与学习，不构成对任何第三方服务的认可、授权或背书。若权利人认为仓库中的规则、图标、字体、截图或其他内容侵犯其合法权益，请通过 Issue 说明并提供必要信息，项目会评估并采取移除或替换等措施。
+5. Lume 与 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、咪咕音乐、Apple Music 等第三方平台及本项目致谢中提到的其他开源项目之间，不存在隶属、合作、赞助或背书关系；相关名称、商标与内容的权利归各自权利人所有。
+6. 在适用法律允许的最大范围内，项目维护者及贡献者不对使用或依赖本软件产生的任何直接或间接损失承担责任。
+
+## 隐私政策
+
+完整的隐私说明见 [PRIVACY.md](PRIVACY.md)。要点如下：
+
+- 开发者不运营用于接收用户数据的云端服务，项目中未接入统计、广告或崩溃上报 SDK。
+- 播放记录、歌单、设置、搜索历史、下载任务与歌词缓存保存在本机应用数据目录中。
+- 第三方平台账号登录为可选功能：登录通过内嵌网页由平台完成，应用仅在本地保存完成功能所需的登录会话；可在应用内退出登录并清除本地会话。
+- “一起听”的昵称、房间号、成员状态、聊天、曲目与播放控制信息会在房间参与者之间传输；局域网模式下数据仅在本地网络中传递，跨网模式经过你选择的 MQTT 服务器或中继服务。请勿发送敏感个人信息。
+- 音乐、歌词、封面、规则镜像与平台账号相关请求会直接发往对应第三方服务；这些服务可能收到常规网络请求信息并按其自身隐私政策处理数据。
+- 自定义规则与插件可能执行脚本、访问网络或读写应用数据，请仅启用可信来源。卸载应用或在系统设置中清除应用数据可移除本地数据。
+
+## 代码签名策略
+
+- 官方 Android 安装包由本仓库的 GitHub Actions 构建，使用固定的 CI 签名材料签名，以保证通过本仓库 Releases 发布的版本可以覆盖升级。构建流程与签名配置见 [`.github/workflows/build.yml`](.github/workflows/build.yml)。
+- 官方 iOS 产物为未签名 IPA，不包含任何发布证书、描述文件或配置描述；用户需自行签名。
+- 只有本仓库 Releases 页面中的产物属于官方发布。第三方重新打包、修改或分发的安装包与本项目无关，请自行评估其来源与完整性。
+
+## 许可与致谢
+
+本仓库中由项目贡献者创作的代码与文档按 [MIT License](LICENSE) 分发（`Copyright (c) 2026 kingmuchen`）。第三方依赖、字体、商标、专辑封面、截图中的第三方内容等不因本仓库的 MIT 许可而改变其原有权利归属，详见[美术与第三方资源](#美术与第三方资源)。
+
+Lume 的播放器底座与界面基础来自 [Mint-Music](https://github.com/kingmuchen/Mint-Music)（MIT）；源规则与镜像思路参考了 [Kazumi](https://github.com/Predidit/Kazumi)，并参考 [MusicFree](https://github.com/maotoumao/MusicFree)、[LX Music](https://github.com/lyswhut/lx-music-desktop) 的数据模型设计；歌词渲染使用 [AMLL](https://github.com/amll-dev/applemusic-like-lyrics)。同时感谢一起听协议设计与同步播放领域的开源项目，以及所有 Flutter 依赖包的作者。
