@@ -18,15 +18,8 @@ import UIKit
     MediaScannerHandler.register(with: messenger)
     TagWriterHandler.register(with: messenger)
     AudioEffectsHandler.register(with: messenger)
-    if #available(iOS 16.2, *) {
-      DynamicIslandLyricHandler.register(with: messenger)
+    if #available(iOS 16.0, *) {
+      PictureInPictureLyricHandler.register(with: messenger)
     }
-  }
-
-  override func applicationWillTerminate(_ application: UIApplication) {
-    if #available(iOS 16.2, *) {
-      DynamicIslandLyricHandler.endAllImmediately()
-    }
-    super.applicationWillTerminate(application)
   }
 }

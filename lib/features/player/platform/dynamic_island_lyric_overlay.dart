@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import '../domain/models/dynamic_island_lyric_settings.dart';
 import '../domain/models/lyric_line.dart';
 
-/// 灵动岛歌词的原生通道封装。
+/// 灵动岛 / 画中画歌词的原生通道封装。
 ///
 /// Android：`DynamicIslandLyricOverlayHandler.kt`（顶部胶囊悬浮窗）。
-/// iOS：`DynamicIslandLyricHandler.swift` + ActivityKit Live Activity。
+/// iOS：`PictureInPictureLyricHandler.swift` + 原生采样缓冲画中画。
 class DynamicIslandLyricOverlay {
-  DynamicIslandLyricOverlay._();
+  DynamicIslandLyricOverlay._() {
+    _channel.setMethodCallHandler(_handleNativeCall);
+  }
 
   static final DynamicIslandLyricOverlay instance =
       DynamicIslandLyricOverlay._();
@@ -19,11 +21,27 @@ class DynamicIslandLyricOverlay {
     'com.mintmusic/dynamic_island_lyric',
   );
 
-  /// 2025 年以后的设备均支持灵动岛 / 适配布局；仅移动端提供。
+  /// 仅移动端提供；iOS 端实际可用性由原生 `checkPermission` 根据系统能力返回。
   bool get supported => Platform.isAndroid || Platform.isIOS;
 
-  /// iOS 的 Live Activity 由 Dart 侧计算当前歌词行；Android 由原生时钟自行推进。
-  bool get usesDartClock => Platform.isIOS;
+  /// 兼容旧调用方：Android 胶囊与 iOS 画中画现在都由原生时钟推进。
+  bool get usesDartClock => false;
+
+  /// Android 需要悬浮窗授权；iOS 画中画由系统能力决定是否可用，没有额外权限页。
+  bool get requiresPermission => Platform.isAndroid;
+
+  /// 画中画窗口中的播放 / 暂停按钮回调。
+  void Function(bool playing)? onPlaybackRequested;
+
+  Future<Object?> _handleNativeCall(MethodCall call) async {
+    if (call.method == 'onPlaybackRequested') {
+      final args = call.arguments;
+      if (args is Map) {
+        onPlaybackRequested?.call(args['playing'] == true);
+      }
+    }
+    return null;
+  }
 
   Future<bool> checkPermission() async {
     if (!supported) return false;
@@ -132,12 +150,18 @@ class DynamicIslandLyricOverlay {
   Future<void> setPlayState({
     required int positionMs,
     required bool isPlaying,
+    double playbackRate = 1.0,
+    int durationMs = 0,
+    bool discontinuous = false,
   }) async {
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('setPlayState', {
         'positionMs': positionMs,
         'isPlaying': isPlaying,
+        'playbackRate': playbackRate,
+        'durationMs': durationMs,
+        'discontinuous': discontinuous,
       });
     } on PlatformException {
       // 忽略

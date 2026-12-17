@@ -1040,33 +1040,40 @@ abstract final class _AppearanceSections {
     ) => updateDynamicIslandLyricSettings(ref.read, fn);
 
     final isIOS = Platform.isIOS;
+    final unavailable = isIOS && !status.supported;
     final permissionHint = needPermission
-        ? (isIOS
-              ? '需要开启系统「实时活动」，开启时会跳转到系统设置'
-              : '需要「在其他应用上层显示」权限，开启时会跳转到授权页')
-        : '开启后在灵动岛或顶部胶囊中实时显示歌词';
+        ? (isIOS ? '当前设备暂不支持画中画歌词' : '需要「在其他应用上层显示」权限，开启时会跳转到授权页')
+        : (isIOS
+              ? (unavailable
+                    ? '当前设备不支持画中画歌词（需要 iOS 16 及以上）'
+                    : '开启后在系统画中画窗口中实时显示歌词，可边使用其他应用边查看')
+              : '开启后在灵动岛或顶部胶囊中实时显示歌词');
 
     return _SettingGroup(
-      title: '灵动岛歌词',
+      title: isIOS ? '画中画歌词' : '灵动岛歌词',
       subtitle: isIOS
-          ? '在系统灵动岛和锁屏实时活动中显示歌词；iOS 仅在前台持续刷新（系统限制）'
+          ? '离开 Lume 后也能在系统画中画窗口中查看同步歌词；窗口由系统管理，保持在屏幕上即可'
           : '在屏幕顶部居中的灵动胶囊中显示歌词，点击可展开查看多行',
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.music_note,
-          title: '启用灵动岛歌词',
+          title: isIOS ? '启用画中画歌词' : '启用灵动岛歌词',
           subtitle: permissionHint,
           trailing: Switch(
-            value: s.enable,
-            onChanged: (v) {
-              final sync = ref.read(dynamicIslandLyricSyncProvider.notifier);
-              if (v) {
-                unawaited(sync.enableDynamicIslandLyric());
-              } else {
-                unawaited(sync.disableDynamicIslandLyric());
-              }
-            },
+            value: unavailable ? false : s.enable,
+            onChanged: unavailable
+                ? null
+                : (v) {
+                    final sync = ref.read(
+                      dynamicIslandLyricSyncProvider.notifier,
+                    );
+                    if (v) {
+                      unawaited(sync.enableDynamicIslandLyric());
+                    } else {
+                      unawaited(sync.disableDynamicIslandLyric());
+                    }
+                  },
             activeTrackColor: colors.primary.withValues(alpha: 0.3),
             activeThumbColor: colors.primary,
           ),
@@ -1079,8 +1086,7 @@ abstract final class _AppearanceSections {
           subtitle: '在当前歌词下方显示翻译',
           trailing: Switch(
             value: s.showTranslation,
-            onChanged: (v) =>
-                update((cur) => cur.copyWith(showTranslation: v)),
+            onChanged: (v) => update((cur) => cur.copyWith(showTranslation: v)),
             activeTrackColor: colors.primary.withValues(alpha: 0.3),
             activeThumbColor: colors.primary,
           ),
@@ -1089,8 +1095,8 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.format_list_numbered,
-          title: '展开显示行数',
-          subtitle: '点击灵动岛/胶囊展开后最多显示的行数',
+          title: isIOS ? '画中画显示行数' : '展开显示行数',
+          subtitle: isIOS ? '画中画窗口中最多同时显示的行数（1-3）' : '点击灵动岛/胶囊展开后最多显示的行数',
           value: s.maxLineNum.toDouble(),
           min: 1,
           max: 3,
@@ -1104,7 +1110,7 @@ abstract final class _AppearanceSections {
         _SettingSlider(
           icon: Icons.format_size,
           title: '字体大小',
-          subtitle: '灵动胶囊内歌词字号（iOS 灵动岛字号由系统控制）',
+          subtitle: isIOS ? '画中画歌词字号（12-22，行数较多时自动适配窗口高度）' : '灵动胶囊内歌词字号',
           value: s.fontSize,
           min: 12,
           max: 22,
@@ -1117,7 +1123,7 @@ abstract final class _AppearanceSections {
         _SettingSlider(
           icon: Icons.opacity,
           title: '背景不透明度',
-          subtitle: '灵动胶囊黑色背景的不透明度',
+          subtitle: isIOS ? '画中画歌词黑色背景的不透明度' : '灵动胶囊黑色背景的不透明度',
           value: s.opacityPercent.toDouble(),
           min: 40,
           max: 100,
@@ -1131,7 +1137,7 @@ abstract final class _AppearanceSections {
         _SettingRow(
           icon: Icons.colorize,
           title: '已播放颜色',
-          subtitle: '当前歌词行的颜色（iOS 由系统样式控制）',
+          subtitle: '当前歌词行的颜色',
           trailing: _colorSwatch(s.playedColor, colors),
           colors: colors,
           onTap: () => _showDynamicIslandColorPicker(
@@ -1147,7 +1153,7 @@ abstract final class _AppearanceSections {
         _SettingRow(
           icon: Icons.text_fields,
           title: '未播放颜色',
-          subtitle: '非当前歌词行的颜色（iOS 由系统样式控制）',
+          subtitle: '非当前歌词行的颜色',
           trailing: _colorSwatch(s.unplayColor, colors),
           colors: colors,
           onTap: () => _showDynamicIslandColorPicker(

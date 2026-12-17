@@ -15,11 +15,8 @@
 		AB12CD34EF56000000000003 /* MediaScannerHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56000000000001 /* MediaScannerHandler.swift */; };
 		AB12CD34EF56000000000004 /* TagWriterHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56000000000002 /* TagWriterHandler.swift */; };
 		AB12CD34EF56000000000007 /* AudioEffectsHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56000000000005 /* AudioEffectsHandler.swift */; };
-		AC12CD34EF56000000000002 /* DynamicIslandLyricAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC12CD34EF56000000000001 /* DynamicIslandLyricAttributes.swift */; };
-		AC12CD34EF56000000000003 /* DynamicIslandLyricAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC12CD34EF56000000000001 /* DynamicIslandLyricAttributes.swift */; };
-		AC12CD34EF56000000000005 /* DynamicIslandLyricWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC12CD34EF56000000000004 /* DynamicIslandLyricWidget.swift */; };
-		AC12CD34EF56000000000008 /* DynamicIslandLyricWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AC12CD34EF56000000000007 /* DynamicIslandLyricWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		AC12CD34EF56000000000022 /* DynamicIslandLyricHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC12CD34EF56000000000021 /* DynamicIslandLyricHandler.swift */; };
+		AB12CD34EF56000000000211 /* PictureInPictureLyricHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56000000000201 /* PictureInPictureLyricHandler.swift */; };
+		AB12CD34EF56000000000212 /* PictureInPictureLyricRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB12CD34EF56000000000202 /* PictureInPictureLyricRenderer.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
@@ -33,13 +30,6 @@
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
 		};
-		AC12CD34EF5600000000001C /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = AC12CD34EF56000000000010;
-			remoteInfo = DynamicIslandLyricWidgetExtension;
-		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -51,17 +41,6 @@
 			files = (
 			);
 			name = "Embed Frameworks";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		AC12CD34EF5600000000001A /* Embed App Extensions */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				AC12CD34EF56000000000008 /* DynamicIslandLyricWidgetExtension.appex in Embed App Extensions */,
-			);
-			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -78,11 +57,8 @@
 		AB12CD34EF56000000000001 /* MediaScannerHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaScannerHandler.swift; sourceTree = "<group>"; };
 		AB12CD34EF56000000000002 /* TagWriterHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagWriterHandler.swift; sourceTree = "<group>"; };
 		AB12CD34EF56000000000005 /* AudioEffectsHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEffectsHandler.swift; sourceTree = "<group>"; };
-		AC12CD34EF56000000000001 /* DynamicIslandLyricAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicIslandLyricAttributes.swift; sourceTree = "<group>"; };
-		AC12CD34EF56000000000004 /* DynamicIslandLyricWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicIslandLyricWidget.swift; sourceTree = "<group>"; };
-		AC12CD34EF56000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		AC12CD34EF56000000000007 /* DynamicIslandLyricWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DynamicIslandLyricWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		AC12CD34EF56000000000021 /* DynamicIslandLyricHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DynamicIslandLyricHandler.swift; sourceTree = "<group>"; };
+		AB12CD34EF56000000000201 /* PictureInPictureLyricHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureInPictureLyricHandler.swift; sourceTree = "<group>"; };
+		AB12CD34EF56000000000202 /* PictureInPictureLyricRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureInPictureLyricRenderer.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -95,13 +71,6 @@
 
 /* Begin PBXFrameworksBuildPhase section */
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		AC12CD34EF56000000000012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -135,8 +104,6 @@
 			children = (
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
-				AC12CD34EF56000000000019 /* Shared */,
-				AC12CD34EF56000000000018 /* DynamicIslandLyricWidget */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
@@ -147,7 +114,6 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
-				AC12CD34EF56000000000007 /* DynamicIslandLyricWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -164,29 +130,13 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				AB12CD34EF56000000000001 /* MediaScannerHandler.swift */,
-					AB12CD34EF56000000000002 /* TagWriterHandler.swift */,
-					AB12CD34EF56000000000005 /* AudioEffectsHandler.swift */,
-				AC12CD34EF56000000000021 /* DynamicIslandLyricHandler.swift */,
+				AB12CD34EF56000000000002 /* TagWriterHandler.swift */,
+				AB12CD34EF56000000000005 /* AudioEffectsHandler.swift */,
+				AB12CD34EF56000000000201 /* PictureInPictureLyricHandler.swift */,
+				AB12CD34EF56000000000202 /* PictureInPictureLyricRenderer.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
-			sourceTree = "<group>";
-		};
-		AC12CD34EF56000000000019 /* Shared */ = {
-			isa = PBXGroup;
-			children = (
-				AC12CD34EF56000000000001 /* DynamicIslandLyricAttributes.swift */,
-			);
-			path = Shared;
-			sourceTree = "<group>";
-		};
-		AC12CD34EF56000000000018 /* DynamicIslandLyricWidget */ = {
-			isa = PBXGroup;
-			children = (
-				AC12CD34EF56000000000004 /* DynamicIslandLyricWidget.swift */,
-				AC12CD34EF56000000000006 /* Info.plist */,
-			);
-			path = DynamicIslandLyricWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -218,35 +168,16 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
-				AC12CD34EF5600000000001A /* Embed App Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				AC12CD34EF5600000000001B /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
-		};
-		AC12CD34EF56000000000010 /* DynamicIslandLyricWidgetExtension */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = AC12CD34EF56000000000014 /* Build configuration list for PBXNativeTarget "DynamicIslandLyricWidgetExtension" */;
-			buildPhases = (
-				AC12CD34EF56000000000011 /* Sources */,
-				AC12CD34EF56000000000012 /* Frameworks */,
-				AC12CD34EF56000000000013 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = DynamicIslandLyricWidgetExtension;
-			productName = DynamicIslandLyricWidgetExtension;
-			productReference = AC12CD34EF56000000000007 /* DynamicIslandLyricWidgetExtension.appex */;
-			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -266,10 +197,6 @@
 						CreatedOnToolsVersion = 7.3.1;
 						LastSwiftMigration = 1100;
 					};
-					AC12CD34EF56000000000010 = {
-						CreatedOnToolsVersion = 15.0;
-						ProvisioningStyle = Automatic;
-					};
 				};
 			};
 			buildConfigurationList = 97C146E91CF9000F007C117D /* Build configuration list for PBXProject "Runner" */;
@@ -287,7 +214,6 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
-				AC12CD34EF56000000000010 /* DynamicIslandLyricWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -308,13 +234,6 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		AC12CD34EF56000000000013 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -373,17 +292,8 @@
 				AB12CD34EF56000000000003 /* MediaScannerHandler.swift in Sources */,
 				AB12CD34EF56000000000004 /* TagWriterHandler.swift in Sources */,
 				AB12CD34EF56000000000007 /* AudioEffectsHandler.swift in Sources */,
-				AC12CD34EF56000000000022 /* DynamicIslandLyricHandler.swift in Sources */,
-				AC12CD34EF56000000000002 /* DynamicIslandLyricAttributes.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		AC12CD34EF56000000000011 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				AC12CD34EF56000000000005 /* DynamicIslandLyricWidget.swift in Sources */,
-				AC12CD34EF56000000000003 /* DynamicIslandLyricAttributes.swift in Sources */,
+				AB12CD34EF56000000000211 /* PictureInPictureLyricHandler.swift in Sources */,
+				AB12CD34EF56000000000212 /* PictureInPictureLyricRenderer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -394,11 +304,6 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
-		};
-		AC12CD34EF5600000000001B /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = AC12CD34EF56000000000010 /* DynamicIslandLyricWidgetExtension */;
-			targetProxy = AC12CD34EF5600000000001C /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -696,78 +601,10 @@
 			};
 			name = Release;
 		};
-		AC12CD34EF56000000000015 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = DynamicIslandLyricWidget/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = com.kingmc.mintmusic.mintmusic.DynamicIslandLyricWidget;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
 			name = Debug;
 		};
-		AC12CD34EF56000000000016 /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = DynamicIslandLyricWidget/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = com.kingmc.mintmusic.mintmusic.DynamicIslandLyricWidget;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
 			name = Release;
 		};
-		AC12CD34EF56000000000017 /* Profile */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = DynamicIslandLyricWidget/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@executable_path/../../Frameworks",
-				);
-				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = com.kingmc.mintmusic.mintmusic.DynamicIslandLyricWidget;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
 			name = Profile;
 		};
 /* End XCBuildConfiguration section */
@@ -799,16 +636,6 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		AC12CD34EF56000000000014 /* Build configuration list for PBXNativeTarget "DynamicIslandLyricWidgetExtension" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				AC12CD34EF56000000000015 /* Debug */,
-				AC12CD34EF56000000000016 /* Release */,
-				AC12CD34EF56000000000017 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

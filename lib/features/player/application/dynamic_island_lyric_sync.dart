@@ -41,24 +41,32 @@ class DynamicIslandLyricStatus {
   }
 }
 
-/// 把「设置 + 播放状态 + 歌词」同步到 Android 悬浮胶囊 / iOS Live Activity。
+/// 把「设置 + 播放状态 + 歌词」同步到 Android 悬浮胶囊 / iOS 画中画歌词。
 class DynamicIslandLyricSyncController
     extends StateNotifier<DynamicIslandLyricStatus>
     with WidgetsBindingObserver {
   DynamicIslandLyricSyncController(this._ref)
     : super(const DynamicIslandLyricStatus()) {
+    _overlay.onPlaybackRequested = _nativePlaybackHandler;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_bootstrap());
   }
 
   final Ref _ref;
   final DynamicIslandLyricOverlay _overlay = DynamicIslandLyricOverlay.instance;
+  late final void Function(bool playing) _nativePlaybackHandler =
+      _handleNativePlaybackRequest;
 
   String? _lastLyricSignature;
   int _lastPushedIndex = -1;
   bool _pendingEnable = false;
   Timer? _syncTimer;
   int _lastObservedPositionMs = -1;
+  bool? _lastObservedIsPlaying;
+  double? _lastObservedRate;
+  int? _lastObservedDurationMs;
+  int? _lastPositionSampleMs;
+  DateTime? _lastPositionSampleAt;
   String? _lyricLoadingSongId;
   DateTime? _lyricLoadingSince;
   bool _syncing = false;
@@ -74,8 +82,27 @@ class DynamicIslandLyricSyncController
   @override
   void dispose() {
     _stopSyncTimer();
+    if (_overlay.onPlaybackRequested == _nativePlaybackHandler) {
+      _overlay.onPlaybackRequested = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  double _currentPlaybackRate() {
+    return _ref.read(playbackSpeedProvider).clamp(0.1, 4.0).toDouble();
+  }
+
+  void _handleNativePlaybackRequest(bool playing) {
+    if (!mounted) return;
+    final playback = _ref.read(playbackControllerProvider);
+    if (playback.isPlaying == playing) return;
+    final notifier = _ref.read(playbackControllerProvider.notifier);
+    if (playing) {
+      unawaited(notifier.play());
+    } else {
+      unawaited(notifier.pause());
+    }
   }
 
   @override
@@ -89,6 +116,19 @@ class DynamicIslandLyricSyncController
     if (!_overlay.supported) return;
     final granted = await _overlay.checkPermission();
     if (!mounted) return;
+    if (!granted && !_overlay.requiresPermission) {
+      // iOS：checkPermission 返回的是系统画中画能力，而不是待授权状态。
+      await _overlay.hide();
+      _stopSyncTimer();
+      if (mounted) {
+        state = state.copyWith(
+          supported: false,
+          permissionGranted: false,
+          overlayShowing: false,
+        );
+      }
+      return;
+    }
     state = state.copyWith(supported: true, permissionGranted: granted);
     if (!granted) {
       await _overlay.hide();
@@ -111,10 +151,15 @@ class DynamicIslandLyricSyncController
       _setEnable(true);
       return;
     }
-    if (await _overlay.checkPermission()) {
-      if (!mounted) return;
+    final granted = await _overlay.checkPermission();
+    if (!mounted) return;
+    if (granted) {
       state = state.copyWith(supported: true, permissionGranted: true);
       _setEnable(true);
+      return;
+    }
+    if (!_overlay.requiresPermission) {
+      state = state.copyWith(supported: false, permissionGranted: false);
       return;
     }
     _pendingEnable = true;
@@ -162,6 +207,11 @@ class DynamicIslandLyricSyncController
     _lastLyricSignature = null;
     _lastPushedIndex = -1;
     _lastObservedPositionMs = -1;
+    _lastObservedIsPlaying = null;
+    _lastObservedRate = null;
+    _lastObservedDurationMs = null;
+    _lastPositionSampleMs = null;
+    _lastPositionSampleAt = null;
     ensureLyricsLoaded();
     unawaited(syncVisibility());
   }
@@ -171,10 +221,36 @@ class DynamicIslandLyricSyncController
     unawaited(pushLyric(force: true));
   }
 
-  /// iOS 的 Live Activity 当前行由 Dart 侧计算，行变化时立刻刷新。
+  /// 旧版 iOS Live Activity 的钩子；画中画歌词由原生时钟自行推进并高亮当前行。
   void onActiveLineChanged() {
     if (!state.usingNativeOverlay || !_overlay.usesDartClock) return;
     unawaited(pushLyric(force: true));
+  }
+
+  /// 检测进度条拖动、循环回到开头等不连续跳变并立即校时。
+  void onPlaybackPositionChanged() {
+    if (!state.usingNativeOverlay) return;
+    final playback = _ref.read(playbackControllerProvider);
+    final positionMs = playback.position.inMilliseconds;
+    final now = DateTime.now();
+    final previousMs = _lastPositionSampleMs;
+    final previousAt = _lastPositionSampleAt;
+    _lastPositionSampleMs = positionMs;
+    _lastPositionSampleAt = now;
+    if (previousMs == null || previousAt == null) return;
+
+    final deltaMs = positionMs - previousMs;
+    final elapsedMs = now.difference(previousAt).inMilliseconds;
+    final advancing = playback.isPlaying && !playback.isLoading;
+    final expectedDeltaMs = advancing
+        ? elapsedMs * _currentPlaybackRate()
+        : 0.0;
+    final driftMs = (deltaMs - expectedDeltaMs).abs();
+    final seekedWhilePlaying = advancing && driftMs > 450;
+    final pausedPositionChanged = !playback.isPlaying && deltaMs != 0;
+    if (seekedWhilePlaying || pausedPositionChanged) {
+      unawaited(pushPlayState(force: true, discontinuous: true));
+    }
   }
 
   void ensureLyricsLoaded() {
@@ -237,19 +313,37 @@ class DynamicIslandLyricSyncController
 
     await _overlay.updateConfig(settings);
     await pushLyric(force: true);
-    await pushPlayState(force: true);
+    await pushPlayState(force: true, discontinuous: true);
     _startSyncTimer();
   }
 
-  Future<void> pushPlayState({bool force = false}) async {
+  Future<void> pushPlayState({
+    bool force = false,
+    bool discontinuous = false,
+  }) async {
     if (!state.usingNativeOverlay) return;
     final playback = _ref.read(playbackControllerProvider);
     final positionMs = playback.position.inMilliseconds;
-    if (!force && positionMs == _lastObservedPositionMs) return;
+    final isPlaying = playback.isPlaying;
+    final playbackRate = _currentPlaybackRate();
+    final durationMs = playback.duration.inMilliseconds;
+    if (!force &&
+        positionMs == _lastObservedPositionMs &&
+        isPlaying == _lastObservedIsPlaying &&
+        playbackRate == _lastObservedRate &&
+        durationMs == _lastObservedDurationMs) {
+      return;
+    }
     _lastObservedPositionMs = positionMs;
+    _lastObservedIsPlaying = isPlaying;
+    _lastObservedRate = playbackRate;
+    _lastObservedDurationMs = durationMs;
     await _overlay.setPlayState(
       positionMs: positionMs,
-      isPlaying: playback.isPlaying,
+      isPlaying: isPlaying,
+      playbackRate: playbackRate,
+      durationMs: durationMs,
+      discontinuous: discontinuous,
     );
   }
 
@@ -351,6 +445,12 @@ final dynamicIslandLyricSyncProvider =
         controller.onActiveLineChanged();
       });
       ref.listen(playbackControllerProvider.select((s) => s.isPlaying), (_, _) {
+        unawaited(controller.pushPlayState(force: true));
+      });
+      ref.listen(playbackControllerProvider.select((s) => s.position), (_, _) {
+        controller.onPlaybackPositionChanged();
+      });
+      ref.listen(playbackSpeedProvider, (_, _) {
         unawaited(controller.pushPlayState(force: true));
       });
       return controller;
