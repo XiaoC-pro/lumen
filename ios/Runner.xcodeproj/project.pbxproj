@@ -130,8 +130,8 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				AB12CD34EF56000000000001 /* MediaScannerHandler.swift */,
-				AB12CD34EF56000000000002 /* TagWriterHandler.swift */,
-				AB12CD34EF56000000000005 /* AudioEffectsHandler.swift */,
+					AB12CD34EF56000000000002 /* TagWriterHandler.swift */,
+					AB12CD34EF56000000000005 /* AudioEffectsHandler.swift */,
 				AB12CD34EF56000000000201 /* PictureInPictureLyricHandler.swift */,
 				AB12CD34EF56000000000202 /* PictureInPictureLyricRenderer.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
@@ -600,12 +600,6 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
-		};
-			name = Debug;
-		};
-			name = Release;
-		};
-			name = Profile;
 		};
 /* End XCBuildConfiguration section */
 
