@@ -63,9 +63,9 @@ final class PictureInPictureLyricHandler: NSObject {
 
         var createdTimebase: CMTimebase?
         let status = CMTimebaseCreateWithSourceClock(
-            kCFAllocatorDefault,
-            CMClockGetHostTimeClock(),
-            &createdTimebase
+            allocator: kCFAllocatorDefault,
+            sourceClock: CMClockGetHostTimeClock(),
+            timebaseOut: &createdTimebase
         )
         if status == noErr, let created = createdTimebase {
             timebase = created
@@ -346,9 +346,10 @@ final class PictureInPictureLyricHandler: NSObject {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         let window = scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first
-        guard let hostView = window?.rootViewController?.view, let hostLayer = hostView.layer else {
+        guard let hostView = window?.rootViewController?.view else {
             return false
         }
+        let hostLayer = hostView.layer
         displayLayer.frame = CGRect(x: 0, y: 0, width: 96, height: 32)
         displayLayer.masksToBounds = true
         hostLayer.insertSublayer(displayLayer, at: 0)
@@ -404,7 +405,16 @@ final class PictureInPictureLyricHandler: NSObject {
         _ = attachDisplayLayer()
         redrawPending = true
         tick()
-        if controller.isPictureInPicturePossible && displayLayer.isReadyForDisplay {
+        let isReady: Bool
+        if #available(iOS 17.4, *) {
+            isReady = displayLayer.isReadyForDisplay
+        } else {
+            // isReadyForDisplay is unavailable before iOS 17.4. The queued
+            // sample-buffer renderer reports .rendering once its first frame
+            // has been submitted successfully.
+            isReady = displayLayer.status == .rendering
+        }
+        if controller.isPictureInPicturePossible && isReady {
             controller.startPictureInPicture()
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
                 guard let self = self, self.activating else { return }
