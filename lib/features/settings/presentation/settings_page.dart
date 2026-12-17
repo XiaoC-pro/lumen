@@ -1083,7 +1083,7 @@ abstract final class _AppearanceSections {
         _SettingRow(
           icon: Icons.translate,
           title: '显示翻译',
-          subtitle: '在当前歌词下方显示翻译',
+          subtitle: isIOS ? '在当前歌词下方显示翻译（每条译文另占一行，窗口随实际内容自适应）' : '在当前歌词下方显示翻译',
           trailing: Switch(
             value: s.showTranslation,
             onChanged: (v) => update((cur) => cur.copyWith(showTranslation: v)),
@@ -1096,7 +1096,9 @@ abstract final class _AppearanceSections {
         _SettingSlider(
           icon: Icons.format_list_numbered,
           title: isIOS ? '画中画显示行数' : '展开显示行数',
-          subtitle: isIOS ? '画中画窗口中最多同时显示的行数（1-3）' : '点击灵动岛/胶囊展开后最多显示的行数',
+          subtitle: isIOS
+              ? '画中画最多显示的主歌词行数（1-3）；开启翻译时每条译文另占一行，窗口随可见内容紧凑收缩'
+              : '点击灵动岛/胶囊展开后最多显示的行数',
           value: s.maxLineNum.toDouble(),
           min: 1,
           max: 3,
@@ -1106,25 +1108,27 @@ abstract final class _AppearanceSections {
           onChanged: (v) =>
               update((cur) => cur.copyWith(maxLineNum: v.round())),
         ),
-        _SettingDivider(colors: colors),
-        _SettingSlider(
-          icon: Icons.format_size,
-          title: '字体大小',
-          subtitle: isIOS ? '画中画歌词字号（12-22，行数较多时自动适配窗口高度）' : '灵动胶囊内歌词字号',
-          value: s.fontSize,
-          min: 12,
-          max: 22,
-          divisions: 10,
-          valueLabel: '${s.fontSize.round()}',
-          colors: colors,
-          onChanged: (v) => update((cur) => cur.copyWith(fontSize: v)),
-        ),
+        if (!isIOS) ...[
+          _SettingDivider(colors: colors),
+          _SettingSlider(
+            icon: Icons.format_size,
+            title: '字体大小',
+            subtitle: '灵动胶囊内歌词字号',
+            value: s.fontSize,
+            min: 12,
+            max: 22,
+            divisions: 10,
+            valueLabel: '${s.fontSize.round()}',
+            colors: colors,
+            onChanged: (v) => update((cur) => cur.copyWith(fontSize: v)),
+          ),
+        ],
         if (isIOS) ...[
           _SettingDivider(colors: colors),
           _SettingSlider(
             icon: Icons.aspect_ratio,
             title: '画框大小',
-            subtitle: '调节画中画歌词窗口的大小；非 100% 时由视频通话画中画承载，系统不显示播放控制键',
+            subtitle: '实时调节画中画窗口与文字大小（60%-120%）；窗口随可见行数和文字长度自适应',
             value: s.windowScalePercent.toDouble(),
             min: 60,
             max: 120,
@@ -1140,12 +1144,12 @@ abstract final class _AppearanceSections {
           icon: Icons.opacity,
           title: '背景不透明度',
           subtitle: isIOS
-              ? '画中画歌词背景的不透明度，0% 为完全透明（实际底色由系统合成）'
+              ? '从纯黑（100%）到完全透明（0%），按 1% 调节；画中画窗口由系统合成'
               : '灵动胶囊黑色背景的不透明度',
           value: s.opacityPercent.toDouble(),
           min: 0,
           max: 100,
-          divisions: 20,
+          divisions: 100,
           valueLabel: '${s.opacityPercent}%',
           colors: colors,
           onChanged: (v) =>

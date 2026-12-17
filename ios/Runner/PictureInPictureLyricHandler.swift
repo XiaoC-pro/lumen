@@ -5,14 +5,30 @@ import CoreMedia
 import QuartzCore
 import Flutter
 
+/// Content host for the video-call PiP window. Auto Layout keeps this view
+/// pinned to the system-managed controller view; layoutSubviews synchronizes
+/// the sample-buffer layer whenever iOS changes the PiP window's bounds.
+@available(iOS 16.0, *)
+private final class PictureInPictureLyricContentView: UIView {
+    weak var renderedLayer: CALayer?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let renderedLayer = renderedLayer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        renderedLayer.frame = bounds
+        CATransaction.commit()
+    }
+}
+
 /// iOS 16+ picture-in-picture lyric overlay.
 ///
-/// At the original 100% frame size the overlay uses
-/// `AVSampleBufferDisplayLayer`, which keeps the system play/pause controls.
-/// A custom frame size is hosted by `AVPictureInPictureVideoCallViewController`
-/// because that controller accepts `preferredContentSize`; the system does not
-/// draw transport controls in that mode. Both routes share the same native
-/// renderer, timeline, and Flutter channel.
+/// All frame sizes use `AVPictureInPictureVideoCallViewController`: it accepts
+/// `preferredContentSize`, and unlike the standard sample-buffer player route
+/// it lets the floating window follow the lyric renderer's content size while
+/// PiP is running. The same native renderer, timeline and Flutter channel are
+/// shared with Android's separate capsule implementation.
 @available(iOS 16.0, *)
 final class PictureInPictureLyricHandler: NSObject {
     private static let channelName = "com.mintmusic/dynamic_island_lyric"
@@ -30,6 +46,7 @@ final class PictureInPictureLyricHandler: NSObject {
     private var sampleBufferController: AVPictureInPictureController!
     private var videoCallController: AVPictureInPictureController!
     private let videoCallContentController = AVPictureInPictureVideoCallViewController()
+    private let videoCallContentView = PictureInPictureLyricContentView()
 
     // Both hosts live in the window *below* the opaque Flutter root view. The
     // renderer therefore stays ready while PiP is being prepared, but never
@@ -39,6 +56,8 @@ final class PictureInPictureLyricHandler: NSObject {
     private let sampleSourceHost = UIView()
     private let videoCallSourceHost = UIView()
     private weak var attachedWindow: UIWindow?
+    private var sourceWidthConstraint: NSLayoutConstraint?
+    private var sourceHeightConstraint: NSLayoutConstraint?
 
     private var lines: [PictureInPictureLyricRenderer.LyricLine] = []
     private var activeIndex = 0
@@ -46,9 +65,9 @@ final class PictureInPictureLyricHandler: NSObject {
     private var artist = ""
     private var showTranslation = true
     private var maxLineNum = 2
-    private var fontSize = 16
     private var opacityPercent = 80
     private var windowScalePercent = 100
+    private var layoutWindowSize = CGSize(width: 300, height: 100)
     private var playedColor: UInt32 = 0xFFFFFFFF
     private var unplayColor: UInt32 = 0xFF8E8E93
 
@@ -79,7 +98,6 @@ final class PictureInPictureLyricHandler: NSObject {
             self?.handle(call, result: result)
         }
 
-        configureHost(sampleSourceHost)
         configureHost(videoCallSourceHost)
 
         displayLayer.videoGravity = .resizeAspect
@@ -117,6 +135,19 @@ final class PictureInPictureLyricHandler: NSObject {
         contentView.layer.backgroundColor = UIColor.clear.cgColor
         contentView.layer.isOpaque = false
         videoCallContentController.preferredContentSize = windowSize
+        videoCallContentView.backgroundColor = .clear
+        videoCallContentView.isOpaque = false
+        videoCallContentView.clipsToBounds = true
+        videoCallContentView.isUserInteractionEnabled = false
+        videoCallContentView.renderedLayer = displayLayer
+        videoCallContentView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(videoCallContentView)
+        NSLayoutConstraint.activate([
+            videoCallContentView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            videoCallContentView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            videoCallContentView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            videoCallContentView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+        ])
 
         let callSource = AVPictureInPictureController.ContentSource(
             activeVideoCallSourceView: videoCallSourceHost,
@@ -134,6 +165,7 @@ final class PictureInPictureLyricHandler: NSObject {
         host.isOpaque = false
         host.clipsToBounds = true
         host.isUserInteractionEnabled = false
+        host.translatesAutoresizingMaskIntoConstraints = false
     }
 
     private var isSupported: Bool {
@@ -141,12 +173,14 @@ final class PictureInPictureLyricHandler: NSObject {
     }
 
     private var windowSize: CGSize {
-        let scale = CGFloat(max(60, min(120, windowScalePercent))) / 100.0
-        return CGSize(width: 300.0 * scale, height: 100.0 * scale)
+        return layoutWindowSize
     }
 
     private var desiredRoute: Route {
-        return windowScalePercent == 100 ? .sampleBuffer : .videoCall
+        // The video-call PiP is the only system route that accepts a live
+        // preferredContentSize, including at 100%. The sample-buffer controller
+        // is kept idle so this is a single-route lifecycle with no restart gap.
+        return .videoCall
     }
 
     private var liveController: AVPictureInPictureController? {
@@ -211,22 +245,14 @@ final class PictureInPictureLyricHandler: NSObject {
     // MARK: - Flutter state
 
     private func applyConfig(_ args: [String: Any]) {
-        var scaleChanged = false
         if let value = args["maxLineNum"] as? NSNumber {
             maxLineNum = max(1, min(3, value.intValue))
-        }
-        if let value = args["fontSize"] as? NSNumber {
-            fontSize = max(12, min(22, value.intValue))
         }
         if let value = args["opacityPercent"] as? NSNumber {
             opacityPercent = max(0, min(100, value.intValue))
         }
         if let value = args["windowScalePercent"] as? NSNumber {
-            let clamped = max(60, min(120, value.intValue))
-            if clamped != windowScalePercent {
-                windowScalePercent = clamped
-                scaleChanged = true
-            }
+            windowScalePercent = max(60, min(120, value.intValue))
         }
         if let value = args["playedColor"] as? NSNumber {
             playedColor = UInt32(truncatingIfNeeded: value.uint64Value)
@@ -238,9 +264,7 @@ final class PictureInPictureLyricHandler: NSObject {
             showTranslation = value
         }
         redrawPending = true
-        if scaleChanged {
-            applyWindowSize()
-        }
+        tick()
     }
 
     private func applyLyric(_ args: [String: Any]) {
@@ -408,19 +432,24 @@ final class PictureInPictureLyricHandler: NSObject {
         let placeholder = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             ? "Lume 画中画歌词"
             : title
-        guard let sampleBuffer = renderer.makeSampleBuffer(
+        guard let frame = renderer.makeFrame(
             presentationTime: presentationTime,
             lines: lines,
             activeIndex: activeIndex,
             maxLineNum: maxLineNum,
-            fontSize: fontSize,
             opacityPercent: opacityPercent,
             playedColor: playedColor,
             unplayColor: unplayColor,
             showTranslation: showTranslation,
-            placeholder: placeholder
+            placeholder: placeholder,
+            windowScalePercent: windowScalePercent
         ) else { return }
-        displayLayer.enqueue(sampleBuffer)
+        if abs(frame.windowSize.width - layoutWindowSize.width) > 0.01 ||
+            abs(frame.windowSize.height - layoutWindowSize.height) > 0.01 {
+            layoutWindowSize = frame.windowSize
+            applyWindowSize(layoutWindowSize)
+        }
+        displayLayer.enqueue(frame.sampleBuffer)
         lastPresentationTime = presentationTime
         redrawPending = false
     }
@@ -448,17 +477,30 @@ final class PictureInPictureLyricHandler: NSObject {
     private func attachSourceHostsIfNeeded() -> Bool {
         guard let window = activeWindow() else { return false }
         attachedWindow = window
-        let frame = centeredFrame(for: windowSize, in: window)
-        for host in [sampleSourceHost, videoCallSourceHost] {
-            if host.superview !== window {
-                host.removeFromSuperview()
-                host.frame = frame
-                // Behind the opaque Flutter root view: never visible inline.
-                window.insertSubview(host, at: 0)
-            } else {
-                host.frame = frame
-            }
+        if videoCallSourceHost.superview !== window {
+            sourceWidthConstraint?.isActive = false
+            sourceHeightConstraint?.isActive = false
+            videoCallSourceHost.removeFromSuperview()
+            // Behind the opaque Flutter root view: never visible inline.
+            window.insertSubview(videoCallSourceHost, at: 0)
+            let width = videoCallSourceHost.widthAnchor.constraint(
+                equalToConstant: windowSize.width
+            )
+            let height = videoCallSourceHost.heightAnchor.constraint(
+                equalToConstant: windowSize.height
+            )
+            NSLayoutConstraint.activate([
+                videoCallSourceHost.centerXAnchor.constraint(equalTo: window.centerXAnchor),
+                videoCallSourceHost.centerYAnchor.constraint(equalTo: window.centerYAnchor),
+                width,
+                height,
+            ])
+            sourceWidthConstraint = width
+            sourceHeightConstraint = height
         }
+        sourceWidthConstraint?.constant = windowSize.width
+        sourceHeightConstraint?.constant = windowSize.height
+        window.layoutIfNeeded()
         return true
     }
 
@@ -472,7 +514,8 @@ final class PictureInPictureLyricHandler: NSObject {
         case .videoCall:
             let view = videoCallContentController.view!
             view.layoutIfNeeded()
-            displayLayer.frame = view.bounds
+            videoCallContentView.layoutIfNeeded()
+            displayLayer.frame = videoCallContentView.bounds
         }
         CATransaction.commit()
     }
@@ -480,7 +523,7 @@ final class PictureInPictureLyricHandler: NSObject {
     private func attachDisplayLayer(for route: Route) {
         let targetLayer: CALayer = route == .sampleBuffer
             ? sampleSourceHost.layer
-            : videoCallContentController.view!.layer
+            : videoCallContentView.layer
         if displayLayer.superlayer !== targetLayer {
             displayLayer.removeFromSuperlayer()
             displayLayer.opacity = 1
@@ -515,27 +558,26 @@ final class PictureInPictureLyricHandler: NSObject {
         CATransaction.flush()
     }
 
-    private func applyWindowSize() {
-        let size = windowSize
+    private func applyWindowSize(_ size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
         videoCallContentController.preferredContentSize = size
-        let contentView = videoCallContentController.view!
-        if !videoCallController.isPictureInPictureActive {
-            contentView.frame = CGRect(origin: .zero, size: size)
-        }
-        contentView.setNeedsLayout()
-        contentView.layoutIfNeeded()
-        if let window = attachedWindow {
-            sampleSourceHost.frame = centeredFrame(for: size, in: window)
-            videoCallSourceHost.frame = centeredFrame(for: size, in: window)
+        sourceWidthConstraint?.constant = size.width
+        sourceHeightConstraint?.constant = size.height
+        UIView.performWithoutAnimation {
+            let contentView = videoCallContentController.view!
+            if !videoCallController.isPictureInPictureActive {
+                contentView.frame = CGRect(origin: .zero, size: size)
+            }
+            if let window = attachedWindow, videoCallSourceHost.superview === window {
+                window.layoutIfNeeded()
+            }
+            contentView.setNeedsLayout()
+            contentView.layoutIfNeeded()
+            videoCallContentView.setNeedsLayout()
+            videoCallContentView.layoutIfNeeded()
         }
         if let route = activeRoute {
             layoutDisplayLayer(for: route)
-        }
-        if activeRoute == .sampleBuffer && desiredRoute == .videoCall {
-            pendingRouteRestart = true
-            if !activating {
-                restartActiveSessionIfNeeded()
-            }
         }
     }
 

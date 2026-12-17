@@ -21,12 +21,13 @@ class DynamicIslandLyricSettings {
   final bool enable;
   final bool showTranslation;
 
-  /// 点击灵动岛/胶囊展开后最多显示的行数（1-3）。
+  /// Android 为点击灵动岛/胶囊展开后最多显示的主歌词行数（1-3）；
+  /// iOS 画中画为主歌词行数上限，开启翻译时每条译文额外占一行。
   final int maxLineNum;
   final double fontSize;
   final int opacityPercent;
 
-  /// 画中画画框大小（60-120），100 为原始尺寸。
+  /// iOS 画中画画框大小（60-120），同时缩放窗口与字号，100 为基准尺寸。
   final int windowScalePercent;
 
   /// 当前歌词行颜色（ARGB）。

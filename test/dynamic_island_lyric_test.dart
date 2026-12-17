@@ -52,6 +52,23 @@ void main() {
       expect(decoded.copyWith(opacityPercent: -5).opacityPercent, 0);
     });
 
+    test('fine grained opacity and full frame range survive persistence', () {
+      const custom = DynamicIslandLyricSettings(
+        opacityPercent: 1,
+        windowScalePercent: 119,
+        maxLineNum: 1,
+        showTranslation: true,
+      );
+      final decoded = DynamicIslandLyricSettings.decode(custom.encode());
+      expect(decoded, custom);
+      expect(decoded.opacity, closeTo(0.01, 0.000001));
+      expect(decoded.opacityPercent, 1);
+      expect(decoded.windowScalePercent, 119);
+      expect(decoded.copyWith(opacityPercent: 100).opacity, 1);
+      expect(decoded.copyWith(windowScalePercent: 120).windowScalePercent, 120);
+      expect(decoded.copyWith(windowScalePercent: 60).windowScalePercent, 60);
+    });
+
     test('legacy showRoman field is ignored and no longer persisted', () {
       final decoded = DynamicIslandLyricSettings.decode(
         '{"enable":true,"showTranslation":false,"showRoman":true}',
