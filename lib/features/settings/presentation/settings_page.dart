@@ -1119,15 +1119,33 @@ abstract final class _AppearanceSections {
           colors: colors,
           onChanged: (v) => update((cur) => cur.copyWith(fontSize: v)),
         ),
+        if (isIOS) ...[
+          _SettingDivider(colors: colors),
+          _SettingSlider(
+            icon: Icons.aspect_ratio,
+            title: '画框大小',
+            subtitle: '调节画中画歌词窗口的大小；非 100% 时由视频通话画中画承载，系统不显示播放控制键',
+            value: s.windowScalePercent.toDouble(),
+            min: 60,
+            max: 120,
+            divisions: 12,
+            valueLabel: '${s.windowScalePercent}%',
+            colors: colors,
+            onChanged: (v) =>
+                update((cur) => cur.copyWith(windowScalePercent: v.round())),
+          ),
+        ],
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.opacity,
           title: '背景不透明度',
-          subtitle: isIOS ? '画中画歌词黑色背景的不透明度' : '灵动胶囊黑色背景的不透明度',
+          subtitle: isIOS
+              ? '画中画歌词背景的不透明度，0% 为完全透明（实际底色由系统合成）'
+              : '灵动胶囊黑色背景的不透明度',
           value: s.opacityPercent.toDouble(),
-          min: 40,
+          min: 0,
           max: 100,
-          divisions: 12,
+          divisions: 20,
           valueLabel: '${s.opacityPercent}%',
           colors: colors,
           onChanged: (v) =>

@@ -10,6 +10,7 @@ class DynamicIslandLyricSettings {
     this.maxLineNum = 2,
     this.fontSize = 15,
     this.opacityPercent = 92,
+    this.windowScalePercent = 100,
     this.playedColor = 0xFFFFFFFF,
     this.unplayColor = 0xFF8E8E93,
   });
@@ -25,13 +26,16 @@ class DynamicIslandLyricSettings {
   final double fontSize;
   final int opacityPercent;
 
+  /// 画中画画框大小（60-120），100 为原始尺寸。
+  final int windowScalePercent;
+
   /// 当前歌词行颜色（ARGB）。
   final int playedColor;
 
   /// 非当前歌词行颜色（ARGB）。
   final int unplayColor;
 
-  double get opacity => (opacityPercent / 100).clamp(0.4, 1.0);
+  double get opacity => (opacityPercent / 100).clamp(0.0, 1.0);
 
   DynamicIslandLyricSettings copyWith({
     bool? enable,
@@ -39,6 +43,7 @@ class DynamicIslandLyricSettings {
     int? maxLineNum,
     double? fontSize,
     int? opacityPercent,
+    int? windowScalePercent,
     int? playedColor,
     int? unplayColor,
   }) {
@@ -47,7 +52,11 @@ class DynamicIslandLyricSettings {
       showTranslation: showTranslation ?? this.showTranslation,
       maxLineNum: (maxLineNum ?? this.maxLineNum).clamp(1, 3),
       fontSize: (fontSize ?? this.fontSize).clamp(12.0, 22.0),
-      opacityPercent: (opacityPercent ?? this.opacityPercent).clamp(40, 100),
+      opacityPercent: (opacityPercent ?? this.opacityPercent).clamp(0, 100),
+      windowScalePercent: (windowScalePercent ?? this.windowScalePercent).clamp(
+        60,
+        120,
+      ),
       playedColor: playedColor ?? this.playedColor,
       unplayColor: unplayColor ?? this.unplayColor,
     );
@@ -59,6 +68,7 @@ class DynamicIslandLyricSettings {
     'maxLineNum': maxLineNum,
     'fontSize': fontSize,
     'opacityPercent': opacityPercent,
+    'windowScalePercent': windowScalePercent,
     'playedColor': playedColor,
     'unplayColor': unplayColor,
   };
@@ -68,6 +78,7 @@ class DynamicIslandLyricSettings {
     final maxLine = (json['maxLineNum'] as num?)?.toInt();
     final font = (json['fontSize'] as num?)?.toDouble();
     final opacity = (json['opacityPercent'] as num?)?.toInt();
+    final windowScale = (json['windowScalePercent'] as num?)?.toInt();
     final played = (json['playedColor'] as num?)?.toInt();
     final unplay = (json['unplayColor'] as num?)?.toInt();
     return DynamicIslandLyricSettings(
@@ -77,7 +88,8 @@ class DynamicIslandLyricSettings {
           : d.showTranslation,
       maxLineNum: (maxLine ?? d.maxLineNum).clamp(1, 3),
       fontSize: (font ?? d.fontSize).clamp(12.0, 22.0),
-      opacityPercent: (opacity ?? d.opacityPercent).clamp(40, 100),
+      opacityPercent: (opacity ?? d.opacityPercent).clamp(0, 100),
+      windowScalePercent: (windowScale ?? d.windowScalePercent).clamp(60, 120),
       playedColor: played ?? d.playedColor,
       unplayColor: unplay ?? d.unplayColor,
     );
@@ -106,6 +118,7 @@ class DynamicIslandLyricSettings {
         other.maxLineNum == maxLineNum &&
         other.fontSize == fontSize &&
         other.opacityPercent == opacityPercent &&
+        other.windowScalePercent == windowScalePercent &&
         other.playedColor == playedColor &&
         other.unplayColor == unplayColor;
   }
@@ -117,6 +130,7 @@ class DynamicIslandLyricSettings {
     maxLineNum,
     fontSize,
     opacityPercent,
+    windowScalePercent,
     playedColor,
     unplayColor,
   );

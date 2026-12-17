@@ -114,7 +114,7 @@ final class PictureInPictureLyricRenderer {
         format.opaque = false
         let renderer = UIGraphicsImageRenderer(size: size, format: format)
 
-        let backgroundAlpha = CGFloat(max(40, min(100, opacityPercent))) / 100.0
+        let backgroundAlpha = CGFloat(max(0, min(100, opacityPercent))) / 100.0
         let basePointSize = CGFloat(max(12, min(22, fontSize))) * 3.2
         let played = Self.color(fromARGB: playedColor)
         let unplayed = Self.color(fromARGB: unplayColor)
@@ -206,11 +206,13 @@ final class PictureInPictureLyricRenderer {
         let translationGap = max(1, 3 * chosenScale)
 
         let uiImage = renderer.image { _ in
-            UIColor.black.withAlphaComponent(backgroundAlpha).setFill()
-            UIBezierPath(
-                roundedRect: CGRect(x: 3, y: 3, width: width - 6, height: height - 6),
-                cornerRadius: 34
-            ).fill()
+            if backgroundAlpha > 0 {
+                UIColor.black.withAlphaComponent(backgroundAlpha).setFill()
+                UIBezierPath(
+                    roundedRect: CGRect(x: 3, y: 3, width: width - 6, height: height - 6),
+                    cornerRadius: 34
+                ).fill()
+            }
 
             var y = (height - built.totalHeight) / 2
             let textRectX = horizontalInset

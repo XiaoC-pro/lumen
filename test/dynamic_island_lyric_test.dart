@@ -22,6 +22,7 @@ void main() {
       expect(s.maxLineNum, 2);
       expect(s.fontSize, 15);
       expect(s.opacityPercent, 92);
+      expect(s.windowScalePercent, 100);
 
       final decoded = DynamicIslandLyricSettings.decode(s.encode());
       expect(decoded, s);
@@ -29,13 +30,26 @@ void main() {
 
     test('copyWith and decode clamp invalid values', () {
       final decoded = DynamicIslandLyricSettings.decode(
-        '{"enable":true,"maxLineNum":99,"fontSize":1,"opacityPercent":500}',
+        '{"enable":true,"maxLineNum":99,"fontSize":1,"opacityPercent":500,"windowScalePercent":999}',
       );
       expect(decoded.enable, isTrue);
       expect(decoded.maxLineNum, 3);
       expect(decoded.fontSize, 12);
       expect(decoded.opacityPercent, 100);
+      expect(decoded.windowScalePercent, 120);
       expect(decoded.copyWith(maxLineNum: 1).maxLineNum, 1);
+    });
+
+    test('transparent background and smaller frame survive persistence', () {
+      final decoded = DynamicIslandLyricSettings.decode(
+        '{"opacityPercent":0,"windowScalePercent":60}',
+      );
+      expect(decoded.opacityPercent, 0);
+      expect(decoded.opacity, 0);
+      expect(decoded.windowScalePercent, 60);
+      expect(DynamicIslandLyricSettings.decode(decoded.encode()), decoded);
+      expect(decoded.copyWith(windowScalePercent: 10).windowScalePercent, 60);
+      expect(decoded.copyWith(opacityPercent: -5).opacityPercent, 0);
     });
 
     test('legacy showRoman field is ignored and no longer persisted', () {

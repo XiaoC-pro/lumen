@@ -105,6 +105,7 @@ class DynamicIslandLyricOverlay {
         'maxLineNum': settings.maxLineNum,
         'fontSize': settings.fontSize,
         'opacityPercent': settings.opacityPercent,
+        'windowScalePercent': settings.windowScalePercent,
         'playedColor': settings.playedColor,
         'unplayColor': settings.unplayColor,
         'showTranslation': settings.showTranslation,

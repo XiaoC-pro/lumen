@@ -7,19 +7,38 @@ import Flutter
 
 /// iOS 16+ picture-in-picture lyric overlay.
 ///
-/// A sample-buffer display layer is rendered natively at 30 fps and handed to
-/// AVPictureInPictureController. Audio keeps playing through the existing
-/// just_audio pipeline; no silent player, Live Activity, or extra server is used.
+/// At the original 100% frame size the overlay uses
+/// `AVSampleBufferDisplayLayer`, which keeps the system play/pause controls.
+/// A custom frame size is hosted by `AVPictureInPictureVideoCallViewController`
+/// because that controller accepts `preferredContentSize`; the system does not
+/// draw transport controls in that mode. Both routes share the same native
+/// renderer, timeline, and Flutter channel.
 @available(iOS 16.0, *)
 final class PictureInPictureLyricHandler: NSObject {
     private static let channelName = "com.mintmusic/dynamic_island_lyric"
     private static var shared: PictureInPictureLyricHandler?
 
+    private enum Route {
+        case sampleBuffer
+        case videoCall
+    }
+
     private let channel: FlutterMethodChannel
     private let displayLayer = AVSampleBufferDisplayLayer()
     private let renderer = PictureInPictureLyricRenderer()
     private var timebase: CMTimebase?
-    private var pipController: AVPictureInPictureController?
+    private var sampleBufferController: AVPictureInPictureController!
+    private var videoCallController: AVPictureInPictureController!
+    private let videoCallContentController = AVPictureInPictureVideoCallViewController()
+
+    // Both hosts live in the window *below* the opaque Flutter root view. The
+    // renderer therefore stays ready while PiP is being prepared, but never
+    // paints a stray inline thumbnail at the top-left of the app. When PiP
+    // stops, the system returns the layer here instead of leaving it on the
+    // Flutter view; didStop additionally flushes and detaches it.
+    private let sampleSourceHost = UIView()
+    private let videoCallSourceHost = UIView()
+    private weak var attachedWindow: UIWindow?
 
     private var lines: [PictureInPictureLyricRenderer.LyricLine] = []
     private var activeIndex = 0
@@ -29,6 +48,7 @@ final class PictureInPictureLyricHandler: NSObject {
     private var maxLineNum = 2
     private var fontSize = 16
     private var opacityPercent = 80
+    private var windowScalePercent = 100
     private var playedColor: UInt32 = 0xFFFFFFFF
     private var unplayColor: UInt32 = 0xFF8E8E93
 
@@ -41,6 +61,8 @@ final class PictureInPictureLyricHandler: NSObject {
     private var frameTimer: Timer?
     private var sessionRequested = false
     private var activating = false
+    private var activeRoute: Route?
+    private var pendingRouteRestart = false
     private var pendingShowCompletions: [(Bool, String?) -> Void] = []
     private var lastPresentationTime = CMTime.invalid
     private var redrawPending = true
@@ -57,9 +79,13 @@ final class PictureInPictureLyricHandler: NSObject {
             self?.handle(call, result: result)
         }
 
+        configureHost(sampleSourceHost)
+        configureHost(videoCallSourceHost)
+
         displayLayer.videoGravity = .resizeAspect
         displayLayer.isOpaque = false
         displayLayer.backgroundColor = UIColor.clear.cgColor
+        displayLayer.opacity = 0
 
         var createdTimebase: CMTimebase?
         let status = CMTimebaseCreateWithSourceClock(
@@ -74,19 +100,67 @@ final class PictureInPictureLyricHandler: NSObject {
             displayLayer.controlTimebase = created
         }
 
-        let source = AVPictureInPictureController.ContentSource(
+        let sampleSource = AVPictureInPictureController.ContentSource(
             sampleBufferDisplayLayer: displayLayer,
             playbackDelegate: self
         )
-        let controller = AVPictureInPictureController(contentSource: source)
-        controller.delegate = self
-        controller.requiresLinearPlayback = true
-        controller.canStartPictureInPictureAutomaticallyFromInline = false
-        pipController = controller
+        let sampleController = AVPictureInPictureController(contentSource: sampleSource)
+        sampleController.delegate = self
+        sampleController.requiresLinearPlayback = true
+        sampleController.canStartPictureInPictureAutomaticallyFromInline = false
+        sampleBufferController = sampleController
+
+        let contentView = videoCallContentController.view!
+        contentView.backgroundColor = .clear
+        contentView.isOpaque = false
+        contentView.clipsToBounds = true
+        contentView.layer.backgroundColor = UIColor.clear.cgColor
+        contentView.layer.isOpaque = false
+        videoCallContentController.preferredContentSize = windowSize
+
+        let callSource = AVPictureInPictureController.ContentSource(
+            activeVideoCallSourceView: videoCallSourceHost,
+            contentViewController: videoCallContentController
+        )
+        let callController = AVPictureInPictureController(contentSource: callSource)
+        callController.delegate = self
+        callController.requiresLinearPlayback = true
+        callController.canStartPictureInPictureAutomaticallyFromInline = false
+        videoCallController = callController
+    }
+
+    private func configureHost(_ host: UIView) {
+        host.backgroundColor = .clear
+        host.isOpaque = false
+        host.clipsToBounds = true
+        host.isUserInteractionEnabled = false
     }
 
     private var isSupported: Bool {
         AVPictureInPictureController.isPictureInPictureSupported() && timebase != nil
+    }
+
+    private var windowSize: CGSize {
+        let scale = CGFloat(max(60, min(120, windowScalePercent))) / 100.0
+        return CGSize(width: 300.0 * scale, height: 100.0 * scale)
+    }
+
+    private var desiredRoute: Route {
+        return windowScalePercent == 100 ? .sampleBuffer : .videoCall
+    }
+
+    private var liveController: AVPictureInPictureController? {
+        if sampleBufferController?.isPictureInPictureActive == true {
+            return sampleBufferController
+        }
+        if videoCallController?.isPictureInPictureActive == true {
+            return videoCallController
+        }
+        return nil
+    }
+
+    private func controller(for route: Route) -> AVPictureInPictureController {
+        return route == .sampleBuffer ? sampleBufferController : videoCallController
     }
 
     private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -102,7 +176,7 @@ final class PictureInPictureLyricHandler: NSObject {
             case "openPermissionSettings":
                 result(nil)
             case "isShowing":
-                result(self.pipController?.isPictureInPictureActive == true)
+                result(self.liveController != nil)
             case "show":
                 if !self.isSupported {
                     result(false)
@@ -137,6 +211,7 @@ final class PictureInPictureLyricHandler: NSObject {
     // MARK: - Flutter state
 
     private func applyConfig(_ args: [String: Any]) {
+        var scaleChanged = false
         if let value = args["maxLineNum"] as? NSNumber {
             maxLineNum = max(1, min(3, value.intValue))
         }
@@ -144,7 +219,14 @@ final class PictureInPictureLyricHandler: NSObject {
             fontSize = max(12, min(22, value.intValue))
         }
         if let value = args["opacityPercent"] as? NSNumber {
-            opacityPercent = max(40, min(100, value.intValue))
+            opacityPercent = max(0, min(100, value.intValue))
+        }
+        if let value = args["windowScalePercent"] as? NSNumber {
+            let clamped = max(60, min(120, value.intValue))
+            if clamped != windowScalePercent {
+                windowScalePercent = clamped
+                scaleChanged = true
+            }
         }
         if let value = args["playedColor"] as? NSNumber {
             playedColor = UInt32(truncatingIfNeeded: value.uint64Value)
@@ -156,6 +238,9 @@ final class PictureInPictureLyricHandler: NSObject {
             showTranslation = value
         }
         redrawPending = true
+        if scaleChanged {
+            applyWindowSize()
+        }
     }
 
     private func applyLyric(_ args: [String: Any]) {
@@ -221,7 +306,7 @@ final class PictureInPictureLyricHandler: NSObject {
             flushForDiscontinuity()
         }
         if durationChanged {
-            pipController?.invalidatePlaybackState()
+            sampleBufferController?.invalidatePlaybackState()
             redrawPending = true
         }
         if shouldReanchor {
@@ -241,7 +326,7 @@ final class PictureInPictureLyricHandler: NSObject {
         displayLayer.flush()
         lastPresentationTime = .invalid
         redrawPending = true
-        pipController?.invalidatePlaybackState()
+        sampleBufferController?.invalidatePlaybackState()
     }
 
     private func currentPositionMs(at hostTime: CFTimeInterval) -> Double {
@@ -285,7 +370,8 @@ final class PictureInPictureLyricHandler: NSObject {
     }
 
     private func tick() {
-        guard sessionRequested || pipController?.isPictureInPictureActive == true else { return }
+        guard sessionRequested || liveController != nil else { return }
+        guard displayLayer.opacity > 0 else { return }
         guard let timebase = timebase else { return }
         let now = CACurrentMediaTime()
         if isPlaying {
@@ -339,29 +425,128 @@ final class PictureInPictureLyricHandler: NSObject {
         redrawPending = false
     }
 
-    // MARK: - Picture-in-picture lifecycle
+    // MARK: - Source hosts and visual lifecycle
 
-    private func attachDisplayLayer() -> Bool {
-        if displayLayer.superlayer != nil { return true }
+    private func activeWindow() -> UIWindow? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        let window = scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first
-        guard let hostView = window?.rootViewController?.view else {
-            return false
+        return scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first
+    }
+
+    private func centeredFrame(for size: CGSize, in window: UIWindow) -> CGRect {
+        let bounds = window.bounds
+        return CGRect(
+            x: bounds.midX - size.width / 2,
+            y: bounds.midY - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    /// Returns false only when there is no window to host the PiP source.
+    @discardableResult
+    private func attachSourceHostsIfNeeded() -> Bool {
+        guard let window = activeWindow() else { return false }
+        attachedWindow = window
+        let frame = centeredFrame(for: windowSize, in: window)
+        for host in [sampleSourceHost, videoCallSourceHost] {
+            if host.superview !== window {
+                host.removeFromSuperview()
+                host.frame = frame
+                // Behind the opaque Flutter root view: never visible inline.
+                window.insertSubview(host, at: 0)
+            } else {
+                host.frame = frame
+            }
         }
-        let hostLayer = hostView.layer
-        displayLayer.frame = CGRect(x: 0, y: 0, width: 96, height: 32)
-        displayLayer.masksToBounds = true
-        hostLayer.insertSublayer(displayLayer, at: 0)
         return true
     }
 
+    private func layoutDisplayLayer(for route: Route) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        switch route {
+        case .sampleBuffer:
+            sampleSourceHost.bounds = CGRect(origin: .zero, size: windowSize)
+            displayLayer.frame = sampleSourceHost.bounds
+        case .videoCall:
+            let view = videoCallContentController.view!
+            view.layoutIfNeeded()
+            displayLayer.frame = view.bounds
+        }
+        CATransaction.commit()
+    }
+
+    private func attachDisplayLayer(for route: Route) {
+        let targetLayer: CALayer = route == .sampleBuffer
+            ? sampleSourceHost.layer
+            : videoCallContentController.view!.layer
+        if displayLayer.superlayer !== targetLayer {
+            displayLayer.removeFromSuperlayer()
+            displayLayer.opacity = 1
+            layoutDisplayLayer(for: route)
+            targetLayer.addSublayer(displayLayer)
+        } else {
+            displayLayer.opacity = 1
+            layoutDisplayLayer(for: route)
+        }
+    }
+
+    /// Blanks the layer before the system allocates its close animation
+    /// snapshot, so no frozen lyric thumbnail lingers while shrinking away.
+    private func prepareDisplayLayerForClosing() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        displayLayer.opacity = 0
+        displayLayer.flushAndRemoveImage()
+        CATransaction.commit()
+        CATransaction.flush()
+    }
+
+    /// Removes the layer from whatever host the system returned it to. The
+    /// layer is re-attached on the next start; a stopped PiP is never inline.
+    private func detachAndClearDisplayLayer() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        displayLayer.opacity = 0
+        displayLayer.flushAndRemoveImage()
+        displayLayer.removeFromSuperlayer()
+        CATransaction.commit()
+        CATransaction.flush()
+    }
+
+    private func applyWindowSize() {
+        let size = windowSize
+        videoCallContentController.preferredContentSize = size
+        let contentView = videoCallContentController.view!
+        if !videoCallController.isPictureInPictureActive {
+            contentView.frame = CGRect(origin: .zero, size: size)
+        }
+        contentView.setNeedsLayout()
+        contentView.layoutIfNeeded()
+        if let window = attachedWindow {
+            sampleSourceHost.frame = centeredFrame(for: size, in: window)
+            videoCallSourceHost.frame = centeredFrame(for: size, in: window)
+        }
+        if let route = activeRoute {
+            layoutDisplayLayer(for: route)
+        }
+        if activeRoute == .sampleBuffer && desiredRoute == .videoCall {
+            pendingRouteRestart = true
+            if !activating {
+                restartActiveSessionIfNeeded()
+            }
+        }
+    }
+
+    // MARK: - Picture-in-picture lifecycle
+
     private func show(completion: @escaping (Bool, String?) -> Void) {
-        guard let controller = pipController else {
-            completion(false, "画中画控制器不可用")
+        guard isSupported else {
+            completion(false, "当前设备不支持画中画")
             return
         }
-        if controller.isPictureInPictureActive {
+        if liveController != nil {
             sessionRequested = true
             redrawPending = true
             startTimer()
@@ -369,40 +554,43 @@ final class PictureInPictureLyricHandler: NSObject {
             completion(true, nil)
             return
         }
-        if activating || !pendingShowCompletions.isEmpty {
+        if activating {
             pendingShowCompletions.append(completion)
             return
         }
-        guard attachDisplayLayer() else {
+        guard attachSourceHostsIfNeeded() else {
             completion(false, "找不到可用于画中画的窗口")
             return
         }
         sessionRequested = true
-        activating = true
-        pendingShowCompletions = [completion]
+        pendingShowCompletions.append(completion)
         redrawPending = true
+        beginStart(route: desiredRoute)
+    }
+
+    private func beginStart(route: Route) {
+        activeRoute = route
+        activating = true
+        pendingRouteRestart = false
+        attachDisplayLayer(for: route)
+        redrawPending = true
+        lastPresentationTime = .invalid
         startTimer()
         attemptStart(attempt: 0)
     }
 
     private func attemptStart(attempt: Int) {
-        guard !pendingShowCompletions.isEmpty, sessionRequested else {
-            activating = false
-            return
-        }
-        guard let controller = pipController else {
-            completeStart(false, "画中画控制器不可用")
-            return
-        }
-        if controller.isPictureInPictureActive {
+        guard activating, sessionRequested, let route = activeRoute else { return }
+        let active = controller(for: route)
+        if active.isPictureInPictureActive {
             completeStart(true, nil)
             return
         }
-        if attempt >= 30 {
+        if attempt >= 60 {
             completeStart(false, "画中画启动超时，请确认系统支持画中画且音频正在播放")
             return
         }
-        _ = attachDisplayLayer()
+        _ = attachSourceHostsIfNeeded()
         redrawPending = true
         tick()
         let isReady: Bool
@@ -414,11 +602,11 @@ final class PictureInPictureLyricHandler: NSObject {
             // has been submitted successfully.
             isReady = displayLayer.status == .rendering
         }
-        if controller.isPictureInPicturePossible && isReady {
-            controller.startPictureInPicture()
+        if active.isPictureInPicturePossible && isReady {
+            active.startPictureInPicture()
             DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-                guard let self = self, self.activating else { return }
-                if self.pipController?.isPictureInPictureActive == true {
+                guard let self = self, self.activating, self.activeRoute == route else { return }
+                if self.controller(for: route).isPictureInPictureActive {
                     self.completeStart(true, nil)
                 } else {
                     self.completeStart(false, "画中画启动超时")
@@ -427,7 +615,8 @@ final class PictureInPictureLyricHandler: NSObject {
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-            self?.attemptStart(attempt: attempt + 1)
+            guard let self = self, self.activating, self.activeRoute == route else { return }
+            self.attemptStart(attempt: attempt + 1)
         }
     }
 
@@ -437,22 +626,41 @@ final class PictureInPictureLyricHandler: NSObject {
         activating = false
         if success {
             startTimer()
+            redrawPending = true
         } else {
             sessionRequested = false
+            pendingRouteRestart = false
             stopTimer()
+            detachAndClearDisplayLayer()
+            activeRoute = nil
         }
         completions.forEach { $0(success, message) }
+        if success && pendingRouteRestart {
+            restartActiveSessionIfNeeded()
+        }
+    }
+
+    private func restartActiveSessionIfNeeded() {
+        guard pendingRouteRestart, let live = liveController else { return }
+        stopTimer()
+        prepareDisplayLayerForClosing()
+        live.stopPictureInPicture()
     }
 
     private func hide() {
         sessionRequested = false
+        pendingRouteRestart = false
         if activating || !pendingShowCompletions.isEmpty {
             completeStart(false, "画中画启动已取消")
         }
-        if pipController?.isPictureInPictureActive == true {
-            pipController?.stopPictureInPicture()
+        if let live = liveController {
+            stopTimer()
+            prepareDisplayLayerForClosing()
+            live.stopPictureInPicture()
         } else {
             stopTimer()
+            detachAndClearDisplayLayer()
+            activeRoute = nil
         }
     }
 
@@ -471,7 +679,9 @@ extension PictureInPictureLyricHandler: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         sessionRequested = true
         redrawPending = true
-        completeStart(true, nil)
+        if activating {
+            completeStart(true, nil)
+        }
         tick()
     }
 
@@ -479,17 +689,41 @@ extension PictureInPictureLyricHandler: AVPictureInPictureControllerDelegate {
         _ pictureInPictureController: AVPictureInPictureController,
         failedToStartPictureInPictureWithError error: Error
     ) {
-        sessionRequested = false
-        stopTimer()
         completeStart(false, error.localizedDescription)
     }
 
-    func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
-        sessionRequested = false
-        stopTimer()
-        if activating || !pendingShowCompletions.isEmpty {
-            completeStart(false, "画中画启动已停止")
+    func pictureInPictureControllerWillStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        // A route restart keeps the logical session alive; a user/system stop
+        // ends it. Blank the layer in both cases before the close snapshot.
+        if !pendingRouteRestart {
+            sessionRequested = false
         }
+        stopTimer()
+        prepareDisplayLayerForClosing()
+    }
+
+    func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        stopTimer()
+        let shouldRestart = pendingRouteRestart && sessionRequested
+        pendingRouteRestart = false
+        detachAndClearDisplayLayer()
+        if shouldRestart {
+            activateAfterRouteRestart()
+            return
+        }
+        sessionRequested = false
+        activeRoute = nil
+        activating = false
+        if !pendingShowCompletions.isEmpty {
+            let completions = pendingShowCompletions
+            pendingShowCompletions.removeAll()
+            completions.forEach { $0(false, "画中画启动已停止") }
+        }
+    }
+
+    private func activateAfterRouteRestart() {
+        sessionRequested = true
+        beginStart(route: desiredRoute)
     }
 
     func pictureInPictureController(
