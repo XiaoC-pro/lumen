@@ -1,7 +1,7 @@
 {
-  "version": 19,
+  "version": 20,
   "name": "Lumen 官方源规则",
-  "description": "Lumen 音乐源仓库：音频、搜索、歌词、推荐榜单、歌手页五类源分别添加、分别更新。音频源支持网易云、QQ音乐、酷狗、酷我、咪咕，以及 GD Studio、Wikimedia Commons 等第三方/自由录音无损补充；重复歌曲在聚合器内按版本安全的规则去重，解析失败自动换源。",
+  "description": "Lumen 音乐源仓库：音频、搜索、歌词、推荐榜单、歌手页五类源分别添加、分别更新。音频源支持网易云、QQ音乐、酷狗、酷我、咪咕，以及祈杰 Meting、GD Studio、Wikimedia Commons 等第三方/自由录音无损补充；重复歌曲在聚合器内按版本安全的规则去重，解析失败自动换源。",
   "updatedAt": "2026-12-18",
   "author": "XiaoC-pro",
   "sources": [
@@ -118,6 +118,15 @@
       "name": "Internet Archive（自由录音 · FLAC）",
       "url": "internet-archive-flac.json",
       "description": "Internet Archive 公开高级搜索与下载页，无 key；只添加 opensource_audio 合集中实际有 .flac 原文件的开放录音。覆盖现场、器乐与独立音乐，作为低权重第三方无损补充。",
+      "version": 1,
+      "author": "lumen",
+      "category": "audio"
+    },
+    {
+      "id": "qijieya-meting",
+      "name": "网易云音乐（祈杰无损解析）",
+      "url": "qijieya-meting.json",
+      "description": "网易云公开搜索 + 祈杰 Meting 公共解析，免账号、免 Token，支持 320K 与无损 FLAC。",
       "version": 1,
       "author": "lumen",
       "category": "audio"
