@@ -78,78 +78,93 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
         bottom: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  CodaGlassIconButton(
-                    icon: Icons.arrow_back_ios_new_rounded,
-                    size: 40,
-                    onTap: () => Navigator.of(context).maybePop(),
-                    tooltip: '返回',
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '音乐源规则',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: theme.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  CodaGlassIconButton(
-                    icon: Icons.cloud_sync_outlined,
-                    size: 38,
-                    onTap: _busy ? null : _updateAll,
-                    tooltip: '一键更新：把本地源全部升到仓库最新版',
-                  ),
-                  const SizedBox(width: 8),
-                  CodaGlassIconButton(
-                    icon: Icons.add_link_rounded,
-                    size: 38,
-                    onTap: _busy ? null : () => _addFromUrl(context),
-                    tooltip: '从链接添加规则',
-                  ),
-                  const SizedBox(width: 8),
-                  CodaGlassIconButton(
-                    icon: Icons.more_horiz_rounded,
-                    size: 38,
-                    onTap: _busy
-                        ? null
-                        : () => _showMoreActions(context, notifier),
-                    tooltip: '更多操作',
-                  ),
-                ],
+            // 标题与分类选项共用一整块下沉式毛玻璃底板。它占据 Column 的
+            // 独立高度，下方列表从底板之后开始布局，不会出现悬浮重叠。
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(28),
               ),
-            ),
-            SizedBox(
-              height: 44,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (var i = 0; i < _categoryLabels.length; i++)
+              child: CodaGlassPanel(
+                borderRadius: 0,
+                blurSigma: 24,
+                child: Column(
+                  children: [
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _categoryPill(
-                        theme,
-                        _categoryLabels[i],
-                        _tabIndex == i,
-                        () {
-                          _tab.animateTo(i);
-                          setState(() => _tabIndex = i);
-                        },
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Row(
+                        children: [
+                          CodaGlassIconButton(
+                            icon: Icons.arrow_back_ios_new_rounded,
+                            size: 40,
+                            onTap: () => Navigator.of(context).maybePop(),
+                            tooltip: '返回',
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '音乐源规则',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          CodaGlassIconButton(
+                            icon: Icons.cloud_sync_outlined,
+                            size: 38,
+                            onTap: _busy ? null : _updateAll,
+                            tooltip: '一键更新：刷新全部已安装的仓库源',
+                          ),
+                          const SizedBox(width: 8),
+                          CodaGlassIconButton(
+                            icon: Icons.add_link_rounded,
+                            size: 38,
+                            onTap: _busy ? null : () => _addFromUrl(context),
+                            tooltip: '从链接添加规则',
+                          ),
+                          const SizedBox(width: 8),
+                          CodaGlassIconButton(
+                            icon: Icons.more_horiz_rounded,
+                            size: 38,
+                            onTap: _busy
+                                ? null
+                                : () => _showMoreActions(context, notifier),
+                            tooltip: '更多操作',
+                          ),
+                        ],
                       ),
                     ),
-                ],
+                    SizedBox(
+                      height: 44,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
+                          for (var i = 0; i < _categoryLabels.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _categoryPill(
+                                theme,
+                                _categoryLabels[i],
+                                _tabIndex == i,
+                                () {
+                                  _tab.animateTo(i);
+                                  setState(() => _tabIndex = i);
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 8),
             Expanded(
               child: ListView(
                 padding: EdgeInsets.fromLTRB(
@@ -502,19 +517,21 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     return null;
   }
 
-  /// 本地源落后于仓库时显示「更新」角标按钮。
+  /// 仓库来源的规则始终提供「更新」，与版本号是否落后无关。
+  ///
+  /// 自建规则显式标记为 false，不显示更新；旧版持久化的 null 规则
+  /// 在在线目录中命中的视为仓库源，完成无痛迁移。
   Widget? _updateBadge(
     LumeSourceRule rule,
     AsyncValue<List<LumeCatalogEntry>> entriesAsync,
   ) {
-    final entries = entriesAsync.valueOrNull;
-    if (entries == null) return null;
+    final entries = entriesAsync.valueOrNull ?? const <LumeCatalogEntry>[];
     final entry = _remoteEntryFor(rule, entries);
-    if (entry == null || entry.id.isEmpty || entry.version <= rule.version) {
-      return null;
-    }
+    final managed =
+        rule.fromCatalog == true || (rule.fromCatalog == null && entry != null);
+    if (!managed) return null;
     return TextButton(
-      onPressed: _busy ? null : () => _updateOne(entry),
+      onPressed: _busy || entry == null ? null : () => _updateOne(entry),
       child: const Text('更新'),
     );
   }
@@ -583,7 +600,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                     : () => _run(() async {
                         await ref
                             .read(lumeSourcesProvider.notifier)
-                            .addFromUrl(entry.url);
+                            .addFromUrl(entry.url, fromCatalog: true);
                         return '已添加 ${entry.name}';
                       }),
                 child: const Text('添加'),
@@ -603,7 +620,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     });
   }
 
-  /// 一键更新：遍历仓库条目，把所有本地落后（或缺失）的源升到最新。
+  /// 一键更新：遍历仓库条目，把全部已安装的仓库源重新拉取为当前发布版本。
   Future<void> _updateAll() async {
     await _run(() async {
       final notifier = ref.read(lumeSourcesProvider.notifier);
@@ -620,7 +637,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
         if (entry.id.isEmpty) continue; // 老索引没 id，没法对账，交给「同步目录」
         final old = local[entry.id];
         if (old == null) continue; // 新源走下面的「仓库可添加」
-        if (entry.version <= old.version) continue;
+        if (old.fromCatalog == false) continue; // 自建规则不参与仓库更新
         try {
           final result = await notifier.updateEntry(entry);
           if (result != null) updated += 1;
@@ -629,7 +646,9 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
         }
       }
       final note = failed.isEmpty ? '' : '，失败：${failed.join('、')}';
-      return updated == 0 ? '所有源都已是最新$note' : '已更新 $updated 个源$note';
+      return updated == 0
+          ? (failed.isEmpty ? '还没有安装可更新的仓库源' : '仓库源更新失败$note')
+          : '已更新 $updated 个仓库源$note';
     });
   }
 

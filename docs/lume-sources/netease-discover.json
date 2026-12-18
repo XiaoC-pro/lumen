@@ -2,7 +2,7 @@
   "id": "netease-discover",
   "name": "网易云音乐（榜单/歌手）",
   "description": "镜像网易云网页版的榜单、歌手与搜索数据：首页推荐榜单、歌手页的热度/最新排序都走这里。网易云免费歌曲（fee=0/8）通过官方外链直接播放全曲；VIP 歌曲外链只返回 404，聚合器体检拦截后自动换其他源。",
-  "version": 2,
+  "version": 3,
   "author": "lume",
   "kind": "api",
   "weight": 40,
@@ -17,7 +17,7 @@
     "fields": {
       "id": "id",
       "title": "name",
-      "artist": "artists[0].name",
+      "artist": "artists[*].name",
       "album": "album.name",
       "cover": "album.picUrl",
       "duration": "duration"
@@ -37,7 +37,7 @@
       "fields": {
         "id": "id",
         "title": "name",
-        "artist": "artists[0].name",
+        "artist": "artists[*].name",
         "album": "album.name",
         "cover": "album.picUrl",
         "duration": "duration"
@@ -51,7 +51,7 @@
       "fields": {
         "id": "id",
         "title": "name",
-        "artist": "artists[0].name",
+        "artist": "artists[*].name",
         "album": "album.name",
         "cover": "album.picUrl",
         "duration": "duration"
@@ -65,7 +65,7 @@
       "fields": {
         "id": "id",
         "title": "name",
-        "artist": "artists[0].name",
+        "artist": "artists[*].name",
         "album": "album.name",
         "cover": "album.picUrl",
         "duration": "duration"
@@ -79,7 +79,7 @@
       "fields": {
         "id": "id",
         "title": "name",
-        "artist": "artists[0].name",
+        "artist": "artists[*].name",
         "album": "album.name",
         "cover": "album.picUrl",
         "duration": "duration"

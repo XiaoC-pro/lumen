@@ -44,7 +44,9 @@ class LumeSourceEngine {
           Dio(
             BaseOptions(
               connectTimeout: const Duration(seconds: 12),
-              receiveTimeout: const Duration(seconds: 15),
+              // GD Studio 等公共解析镜像在高峰时仅拿一条直链就可能要十几秒；
+              // 15 秒会把已经成功返回的结果误判成超时并静默换源。
+              receiveTimeout: const Duration(seconds: 34),
               followRedirects: true,
               validateStatus: (status) => status != null && status < 500,
             ),
@@ -190,7 +192,8 @@ class LumeSourceEngine {
     for (final item in items.take(limit)) {
       if (item is! Map) continue;
       final map = Map<String, dynamic>.from(item);
-      final title = _field(map, rule.search.fields['title'] ?? 'name');
+      final rawTitle = _field(map, rule.search.fields['title'] ?? 'name');
+      final title = _displayTitle(rule, rawTitle);
       if (title.isEmpty) continue;
       final id = _field(map, rule.search.fields['id'] ?? 'id');
       final cover = _field(map, rule.search.fields['cover'] ?? 'cover');
@@ -446,23 +449,74 @@ class LumeSourceEngine {
       'User-Agent': defaultUserAgent,
       ...headers,
     };
-    final response = await _dio.request<String>(
-      url,
-      data: method == 'GET' ? null : body,
-      options: Options(
-        method: method,
-        headers: finalHeaders,
-        responseType: ResponseType.plain,
-        followRedirects: true,
-      ),
-    );
-    final data = response.data;
-    return data ?? '';
+    final canRetry = method == 'GET';
+    for (var attempt = 0; ; attempt++) {
+      try {
+        final response = await _dio.request<String>(
+          url,
+          data: method == 'GET' ? null : body,
+          options: Options(
+            method: method,
+            headers: finalHeaders,
+            responseType: ResponseType.plain,
+            followRedirects: true,
+          ),
+        );
+        final data = response.data ?? '';
+        // 部分公开 API（如 Wikimedia 的 CirrusSearch）会用 HTTP 200 返回
+        // 临时繁忙错误。它不是空曲库，稍候重试同一请求通常就能拿到结果。
+        if (canRetry && attempt < 2 && _isTransientApiBusy(data)) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 450 * (attempt + 1)),
+          );
+          continue;
+        }
+        return data;
+      } on DioException catch (error) {
+        // 公共镜像会瞬时返回 503/429，或把连接直接掐断。GET 是可重放的，
+        // 退避后最多再试两次；超时不叠加重试，避免把一首歌的等待拖到分钟级。
+        final status = error.response?.statusCode ?? 0;
+        final transientStatus =
+            status == 429 ||
+            status == 500 ||
+            status == 502 ||
+            status == 503 ||
+            status == 504;
+        final droppedConnection =
+            error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.connectionTimeout;
+        if (!canRetry ||
+            attempt >= 2 ||
+            !(transientStatus || droppedConnection)) {
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(milliseconds: 450 * (attempt + 1)));
+      }
+    }
   }
 
   bool _looksLikeJson(String raw) {
     final trimmed = raw.trimLeft();
     return trimmed.startsWith('{') || trimmed.startsWith('[');
+  }
+
+  bool _isTransientApiBusy(String raw) {
+    final text = raw.toLowerCase();
+    return text.contains('cirrussearch-too-busy-error') ||
+        text.contains('cirrussearch-too-many-requests');
+  }
+
+  /// Wikimedia Commons 搜索结果是文件名（`File:xxx.flac`）。去掉命名空间和
+  /// 扩展名只影响界面标题/匹配，原始 pageid 仍用于解析 imageinfo 直链。
+  String _displayTitle(LumeSourceRule rule, String title) {
+    if (rule.id != 'wikimedia-commons-flac') return title;
+    var cleaned = title.trim();
+    if (cleaned.startsWith('File:')) cleaned = cleaned.substring(5).trim();
+    cleaned = cleaned.replaceFirst(
+      RegExp(r'\.(flac|wav|oga|ogg)$', caseSensitive: false),
+      '',
+    );
+    return cleaned.trim();
   }
 
   /// 模板变量替换：`{keyword}` 会做 URL 编码，其余原样（调用方自己编码 id）。
@@ -480,6 +534,27 @@ class LumeSourceEngine {
 
   String _field(Map<String, dynamic> map, String path) {
     if (path.isEmpty) return '';
+    // 对象数组投影：`artists[*].name` 按接口顺序拼接全部歌手。
+    const wildcard = '[*]';
+    final mark = path.indexOf(wildcard);
+    if (mark >= 0) {
+      final head = path.substring(0, mark);
+      final tail = path.substring(mark + wildcard.length);
+      final values = _readPath(map, head);
+      if (values is! List || tail.isEmpty) return '';
+      return _cleanText(
+        values
+            .whereType<Map>()
+            .map(
+              (item) => _field(
+                Map<String, dynamic>.from(item),
+                tail.startsWith('.') ? tail.substring(1) : tail,
+              ),
+            )
+            .where((item) => item.isNotEmpty)
+            .join(' / '),
+      );
+    }
     final value = _readPath(map, path);
     if (value == null) return '';
     // 很多接口把 artist 给成数组（`["周杰伦","李玖哲"]`），拼起来更符合直觉。
@@ -543,7 +618,7 @@ class LumeSourceEngine {
   }
 
   String _coverUrl(LumeSourceRule rule, String cover, String id) {
-    if (rule.coverTemplate.isEmpty) return cover;
+    if (rule.coverTemplate.isEmpty) return _secureNeteaseCover(cover);
     // 模板里引用了字段但接口没给（例如 QQ 智能联想没有 albummid），
     // 直接拼会得到 T002R300x300M000.jpg 这种坏封面，宁可留空让上层补。
     if (rule.coverTemplate.contains('{cover}') && cover.isEmpty) return '';
@@ -554,7 +629,18 @@ class LumeSourceEngine {
     for (final entry in rule.vars.entries) {
       result = result.replaceAll('{${entry.key}}', entry.value);
     }
-    return result;
+    return _secureNeteaseCover(result);
+  }
+
+  /// 网易云经典接口的封面可能是 http；官方 CDN 同时支持 https。
+  String _secureNeteaseCover(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'http') return url;
+    final host = uri.host.toLowerCase();
+    if (host != 'music.126.net' && !host.endsWith('.music.126.net')) {
+      return url;
+    }
+    return uri.replace(scheme: 'https').toString();
   }
 
   int _parseDuration(String raw) {

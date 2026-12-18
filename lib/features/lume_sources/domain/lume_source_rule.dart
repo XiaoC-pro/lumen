@@ -36,6 +36,7 @@ class LumeSourceRule {
     this.jsonLoose = false,
     this.qualityMap = const {},
     this.lyric = const RuleLyric(),
+    this.fromCatalog,
   });
 
   /// 所有 Lume 规则源的 sourceId 都以这个前缀开头，避免和 LX/Ceru 插件撞车。
@@ -89,6 +90,12 @@ class LumeSourceRule {
   /// 原文（lrc）与翻译（tlyric）分别在响应的哪个字段。
   /// 老规则没有这段时为空。
   final RuleLyric lyric;
+
+  /// 规则来源（仅本地状态，不写进对外导出的规则 JSON）：
+  /// * `true`  —— 从仓库安装/更新，允许「更新」；
+  /// * `false` —— 用户手动通过链接或 JSON 添加，重命名为「规则N」，不参与更新；
+  /// * `null`  —— 旧版本持久化的规则，首次在线匹配目录时按仓库来源迁移。
+  final bool? fromCatalog;
 
   String get sourceId => '$idPrefix$id';
 
@@ -150,10 +157,13 @@ class LumeSourceRule {
       lyric: json['lyric'] is Map
           ? RuleLyric.fromJson(Map<String, dynamic>.from(json['lyric'] as Map))
           : const RuleLyric(),
+      fromCatalog: json['_fromCatalog'] is bool
+          ? json['_fromCatalog'] as bool
+          : null,
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeLocalState = true}) => {
     'id': id,
     'name': name,
     if (description.isNotEmpty) 'description': description,
@@ -175,11 +185,18 @@ class LumeSourceRule {
     'enabled': enabled,
     'search': search.toJson(),
     'play': play.toJson(),
+    if (includeLocalState && fromCatalog != null) '_fromCatalog': fromCatalog,
   };
 
-  LumeSourceRule copyWith({bool? enabled, LumeSourceCategory? category}) => LumeSourceRule(
-    id: id,
-    name: name,
+  LumeSourceRule copyWith({
+    String? id,
+    String? name,
+    bool? enabled,
+    LumeSourceCategory? category,
+    bool? fromCatalog,
+  }) => LumeSourceRule(
+    id: id ?? this.id,
+    name: name ?? this.name,
     description: description,
     version: version,
     author: author,
@@ -198,6 +215,7 @@ class LumeSourceRule {
     jsonLoose: jsonLoose,
     qualityMap: qualityMap,
     lyric: lyric,
+    fromCatalog: fromCatalog ?? this.fromCatalog,
   );
 
   static Map<String, String> _stringMap(Object? raw) {

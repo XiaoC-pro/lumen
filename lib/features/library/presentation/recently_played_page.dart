@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/coda_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/music_cover_image.dart';
 import '../../../shared/widgets/coda_glass.dart';
 import '../application/recently_played_providers.dart';
 import '../../player/application/playback_controller.dart';
 import '../../player/domain/models/song.dart';
+import '../../player/presentation/mini_player.dart';
 
 class RecentlyPlayedPage extends ConsumerWidget {
   const RecentlyPlayedPage({super.key});
@@ -17,26 +19,57 @@ class RecentlyPlayedPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(themeColorsProvider);
     final historyAsync = ref.watch(recentlyPlayedProvider);
+    final hasMiniPlayer =
+        ref.watch(audioServiceReadyProvider) &&
+        ref.watch(
+          playbackControllerProvider.select((s) => s.currentSong != null),
+        );
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    // 独立路由没有 AppShell 的悬浮 chrome；这里补齐同样的底部播放条和
+    // 内容净空，避免历史记录最后几项被播放胶囊覆盖。
+    final miniPlayerClearance = hasMiniPlayer
+        ? CodaLayout.miniPlayerHeight + 24
+        : 0.0;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(context, colors, ref),
-            Expanded(
-              child: historyAsync.when(
-                data: (history) => history.isEmpty
-                    ? _buildEmptyState(context, colors)
-                    : _buildHistoryList(context, ref, colors, history),
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, __) => Center(
-                  child: Text(context.tr('加载失败'), style: TextStyle(color: colors.textHint)),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: miniPlayerClearance),
+                child: Column(
+                  children: [
+                    _buildHeader(context, colors, ref),
+                    Expanded(
+                      child: historyAsync.when(
+                        data: (history) => history.isEmpty
+                            ? _buildEmptyState(context, colors)
+                            : _buildHistoryList(context, ref, colors, history),
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (_, __) => Center(
+                          child: Text(
+                            context.tr('加载失败'),
+                            style: TextStyle(color: colors.textHint),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          if (hasMiniPlayer)
+            Positioned(
+              left: CodaLayout.chromeHorizontalMargin,
+              right: CodaLayout.chromeHorizontalMargin,
+              bottom: bottomInset + CodaLayout.chromeBottomMargin,
+              child: const RepaintBoundary(child: MiniPlayer()),
+            ),
+        ],
       ),
     );
   }
@@ -77,7 +110,11 @@ class RecentlyPlayedPage extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.history, size: 64, color: colors.textHint.withValues(alpha: 0.3)),
+          Icon(
+            Icons.history,
+            size: 64,
+            color: colors.textHint.withValues(alpha: 0.3),
+          ),
           const SizedBox(height: AppSpacing.md),
           Text(
             context.tr('暂无播放记录'),
@@ -86,7 +123,10 @@ class RecentlyPlayedPage extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             context.tr('播放歌曲后将自动记录'),
-            style: TextStyle(fontSize: 13, color: colors.textHint.withValues(alpha: 0.6)),
+            style: TextStyle(
+              fontSize: 13,
+              color: colors.textHint.withValues(alpha: 0.6),
+            ),
           ),
         ],
       ),
@@ -120,7 +160,9 @@ class RecentlyPlayedPage extends ConsumerWidget {
             child: Icon(Icons.delete, color: colors.textOnPrimary),
           ),
           onDismissed: (_) {
-            ref.read(recentlyPlayedProvider.notifier).removeFromHistory(song.id);
+            ref
+                .read(recentlyPlayedProvider.notifier)
+                .removeFromHistory(song.id);
           },
           child: ListTile(
             leading: Container(
@@ -136,8 +178,11 @@ class RecentlyPlayedPage extends ConsumerWidget {
                       child: MusicCoverImage(
                         url: song.coverUrl,
                         fit: BoxFit.cover,
-                        errorWidget:
-                            Icon(Icons.music_note, size: 20, color: colors.primary),
+                        errorWidget: Icon(
+                          Icons.music_note,
+                          size: 20,
+                          color: colors.primary,
+                        ),
                       ),
                     )
                   : Icon(Icons.music_note, size: 20, color: colors.primary),
@@ -198,7 +243,10 @@ class RecentlyPlayedPage extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('清除记录'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('清除记录'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Text(
           context.tr('确定要清除所有播放记录吗？'),
           style: TextStyle(color: colors.textSecondary),
@@ -206,14 +254,20 @@ class RecentlyPlayedPage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
               ref.read(recentlyPlayedProvider.notifier).clearHistory();
               Navigator.pop(ctx);
             },
-            child: Text(context.tr('清除'), style: TextStyle(color: colors.error)),
+            child: Text(
+              context.tr('清除'),
+              style: TextStyle(color: colors.error),
+            ),
           ),
         ],
       ),

@@ -72,8 +72,11 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
               context.tr('下载管理'),
               style: TextStyle(
                 fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
+                height: 1.2,
+                // 系统中文回退字体没有独立 800 字重，负字距叠加合成粗体
+                // 会让「管」等笔画密集的字出现重影；用稳定的 700 + 零字距。
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
                 color: colors.textPrimary,
               ),
             ),

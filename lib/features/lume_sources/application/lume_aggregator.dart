@@ -827,7 +827,9 @@ class LumeAggregator {
     try {
       final url = await _runtime.engine
           .resolvePlayUrl(rule, candidate.toTrack(), quality: quality)
-          .timeout(const Duration(seconds: 12));
+          // 公共镜像的解析接口实测需要 12–18 秒（而且偶尔先回一次 503）。
+          // 这里要比引擎的单次接收超时略长，给退避重试和 CDN 直链返回留出余量。
+          .timeout(const Duration(seconds: 36));
       watch.stop();
       if (url == null || url.isEmpty) return null;
       // 解析出来只是第一步：vkeys 的 VIP 曲、网易云外链的 404 页都会走到这里，

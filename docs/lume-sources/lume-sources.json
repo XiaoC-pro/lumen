@@ -1,16 +1,25 @@
 {
-  "version": 15,
+  "version": 17,
   "name": "Lumen 官方源规则",
-  "description": "Lumen 音乐源仓库：音频、搜索、歌词、推荐榜单、歌手页五类源分别添加、分别更新。音频源支持网易云、QQ音乐、酷狗、酷我、咪咕与第三方无损镜像；重复歌曲在聚合器内按版本安全的规则去重，解析失败自动换源。",
+  "description": "Lumen 音乐源仓库：音频、搜索、歌词、推荐榜单、歌手页五类源分别添加、分别更新。音频源支持网易云、QQ音乐、酷狗、酷我、咪咕，以及 GD Studio、Wikimedia Commons 等第三方/自由录音无损补充；重复歌曲在聚合器内按版本安全的规则去重，解析失败自动换源。",
   "updatedAt": "2026-12-18",
   "author": "XiaoC-pro",
   "sources": [
+    {
+      "id": "netease-charts",
+      "name": "网易云音乐（官方榜单）",
+      "url": "netease-charts.json",
+      "description": "直连网易云官方公开榜单：热歌、新歌、飙升、原创、电音、ACG、古典、中文说唱、欧美热歌共 9 榜。提供真实排行与全部歌手、专辑、封面、时长；播放时由其它已启用音源匹配。",
+      "version": 2,
+      "author": "lumen",
+      "category": "chart"
+    },
     {
       "id": "netease-discover",
       "name": "网易云音乐（榜单/歌手）",
       "url": "netease-discover.json",
       "description": "镜像网易云网页版的榜单、歌手与搜索数据：首页推荐榜单、歌手页的热度/最新排序都走这里。网易云免费歌曲（fee=0/8）通过官方外链直接播放全曲；VIP 歌曲外链只返回 404，聚合器体检拦截后自动换其他源。",
-      "version": 2,
+      "version": 3,
       "author": "lume",
       "category": "chart"
     },
@@ -81,8 +90,8 @@
       "id": "gd-netease",
       "name": "网易云",
       "url": "gd-netease.json",
-      "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k / FLAC 无损直链，免费无 key。",
-      "version": 5,
+      "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k / FLAC 无损直链，免费无 key；高峰期解析较慢，请保持此源为最新规则。",
+      "version": 6,
       "author": "lume",
       "category": "audio"
     },
@@ -93,6 +102,15 @@
       "description": "GD Studio 公开镜像接口（JOOX），支持搜索与直链解析，免费无 key。",
       "version": 5,
       "author": "lume",
+      "category": "audio"
+    },
+    {
+      "id": "wikimedia-commons-flac",
+      "name": "Wikimedia Commons（自由录音 · FLAC）",
+      "url": "wikimedia-commons-flac.json",
+      "description": "Wikimedia Commons 公开 MediaWiki 接口，无 key；只添加自由许可/公版的 FLAC 原文件，覆盖古典、器乐、口述与自然声等长尾录音。作为低权重第三方无损补充，公共接口偶发繁忙会自动重试。",
+      "version": 1,
+      "author": "lumen",
       "category": "audio"
     },
     {

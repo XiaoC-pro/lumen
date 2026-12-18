@@ -57,8 +57,13 @@ class LumeSourcesNotifier
         final old = existing[rule.id];
         // 后台只更新用户已经添加的仓库源；不把新源静默塞进列表。
         // 这样用户删除某个源后，它也不会在下次同步时自己回来。
-        if (old != null && rule.version > old.version) {
-          existing[rule.id] = rule.copyWith(enabled: old.enabled);
+        if (old != null &&
+            old.fromCatalog != false &&
+            rule.version > old.version) {
+          existing[rule.id] = rule.copyWith(
+            enabled: old.enabled,
+            fromCatalog: true,
+          );
           changed = true;
         }
       }
@@ -96,13 +101,19 @@ class LumeSourcesNotifier
   }
 
   /// 从一条链接装（GitHub 网页链接也能直接贴，会自动转 raw）。
-  Future<LumeSourceRule> addFromUrl(String url) async {
+  Future<LumeSourceRule> addFromUrl(
+    String url, {
+    bool fromCatalog = false,
+  }) async {
     final rule = await _catalog.fetchRuleFromUrl(url);
     if (rule == null) throw Exception('链接内容不是合法的 Lume 规则 JSON');
     final runtime = await LumeRuleRuntime.ensure();
-    await runtime.store.upsert(rule);
+    final installed = fromCatalog
+        ? rule.copyWith(fromCatalog: true)
+        : _asCustomRule(rule, runtime.store.rules);
+    await runtime.store.upsert(installed);
     await refresh();
-    return rule;
+    return installed;
   }
 
   /// 直接粘 JSON。
@@ -110,9 +121,33 @@ class LumeSourcesNotifier
     final rule = LumeSourceRule.tryParse(raw);
     if (rule == null) throw Exception('不是合法的 Lume 规则 JSON');
     final runtime = await LumeRuleRuntime.ensure();
-    await runtime.store.upsert(rule);
+    final custom = _asCustomRule(rule, runtime.store.rules);
+    await runtime.store.upsert(custom);
     await refresh();
-    return rule;
+    return custom;
+  }
+
+  /// 自建规则的名称与 id 全部由本机分配：连续编号「规则1」「规则2」…，
+  /// 并把 id 换成 custom- 前缀，避免与仓库规则撞 id 后被误当成可更新源。
+  LumeSourceRule _asCustomRule(
+    LumeSourceRule parsed,
+    List<LumeSourceRule> rules,
+  ) {
+    final pattern = RegExp(r'^规则(\d+)$');
+    var maxIndex = 0;
+    for (final rule in rules) {
+      final match = pattern.firstMatch(rule.name);
+      if (match == null) continue;
+      final index = int.tryParse(match.group(1) ?? '') ?? 0;
+      if (index > maxIndex) maxIndex = index;
+    }
+    final next = maxIndex + 1;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    return parsed.copyWith(
+      id: 'custom-$stamp-$next',
+      name: '规则$next',
+      fromCatalog: false,
+    );
   }
 
   /// 从镜像拉整份目录并合并。
@@ -129,9 +164,12 @@ class LumeSourcesNotifier
       final old = existing[rule.id];
       if (old == null) {
         added += 1;
-        existing[rule.id] = rule;
-      } else if (rule.version >= old.version) {
-        existing[rule.id] = rule.copyWith(enabled: old.enabled);
+        existing[rule.id] = rule.copyWith(fromCatalog: true);
+      } else if (old.fromCatalog != false && rule.version >= old.version) {
+        existing[rule.id] = rule.copyWith(
+          enabled: old.enabled,
+          fromCatalog: true,
+        );
         added += 1;
       }
     }
@@ -156,11 +194,12 @@ class LumeSourcesNotifier
       final old = existing[rule.id];
       if (old == null) {
         added += 1;
-        existing[rule.id] = rule;
-      } else if (rule.version >= old.version) {
+        existing[rule.id] = rule.copyWith(fromCatalog: true);
+      } else if (old.fromCatalog != false && rule.version >= old.version) {
         existing[rule.id] = rule.copyWith(
           enabled: old.enabled,
           category: rule.category,
+          fromCatalog: true,
         );
         added += 1;
       }
@@ -170,27 +209,33 @@ class LumeSourcesNotifier
     return (added: added, mirror: index.mirror);
   }
 
-  /// 从仓库条目拉最新版本并覆盖本地同名源（版本不比本地新就跳过）。
-  /// 返回 null 表示本地已是最新。
+  /// 从仓库条目拉当前发布的规则并覆盖本地同名源。
+  ///
+  /// 这是用户显式点击的「更新」：即使版本号没变也重新拉取并覆盖，
+  /// 这样仓库同版本修订（热修规则）也能生效；保留本地启用开关。
   Future<LumeSourceRule?> updateEntry(LumeCatalogEntry entry) async {
     final rule = await _catalog.fetchRuleFromUrl(entry.url);
     if (rule == null) throw Exception('拉取 ${entry.name} 失败');
     final runtime = await LumeRuleRuntime.ensure();
     final old = runtime.store.byId(rule.id);
-    if (old != null && rule.version <= old.version) return null;
-    await runtime.store.upsert(
-      rule.copyWith(enabled: old?.enabled ?? true, category: rule.category),
+    final refreshed = rule.copyWith(
+      enabled: old?.enabled ?? true,
+      category: rule.category,
+      fromCatalog: true,
     );
+    await runtime.store.upsert(refreshed);
     await refresh();
-    return rule;
+    return refreshed;
   }
 
   /// 导出当前规则，方便自己建镜像仓库。
   String exportJson() {
     final list = state.valueOrNull ?? const <LumeSourceRule>[];
-    return const JsonEncoder.withIndent(
-      '  ',
-    ).convert(list.map((rule) => rule.toJson()).toList(growable: false));
+    return const JsonEncoder.withIndent('  ').convert(
+      list
+          .map((rule) => rule.toJson(includeLocalState: false))
+          .toList(growable: false),
+    );
   }
 }
 

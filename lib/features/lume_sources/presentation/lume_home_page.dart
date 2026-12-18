@@ -155,10 +155,10 @@ class LumeHomePage extends ConsumerWidget {
     }
     return [
       const SliverToBoxAdapter(child: SizedBox(height: 6)),
-      // Coda 三段式：专属精选推荐 → 听歌模式 → 榜单集结。
+      // 专属精选推荐 → 听歌模式 → 多榜单推荐；精选卡已承担榜单入口，
+      // 不再重复渲染「榜单集结」。
       ..._buildPromoSection(context, colors, shelves, showLumeDaily),
-      ..._buildModeSection(context, colors, showLumeDaily),
-      ..._buildChartIndexSection(context, colors, shelves),
+      ..._buildModeSection(context, colors),
       SliverToBoxAdapter(
         child: CodaSectionHeader(title: sectionTitle, colors: colors),
       ),
@@ -218,7 +218,7 @@ class LumeHomePage extends ConsumerWidget {
       ),
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 200,
+          height: 150,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -263,21 +263,10 @@ class LumeHomePage extends ConsumerWidget {
     ];
   }
 
-  /// 「听歌模式」：真实功能入口的渐变图块墙。
-  List<Widget> _buildModeSection(
-    BuildContext context,
-    ThemeColors colors,
-    bool showLumeDaily,
-  ) {
+  /// 「听歌模式」：只保留三个发现类入口，等分整行呈现为圆角矩形。
+  List<Widget> _buildModeSection(BuildContext context, ThemeColors colors) {
     final tiles =
         <({String label, IconData icon, String route, int colorIndex})>[
-          if (showLumeDaily)
-            (
-              label: 'Lumen推荐',
-              icon: Icons.auto_awesome_rounded,
-              route: AppRoutes.lumeDaily,
-              colorIndex: 0,
-            ),
           (
             label: '识曲',
             icon: Icons.graphic_eq_rounded,
@@ -291,34 +280,10 @@ class LumeHomePage extends ConsumerWidget {
             colorIndex: 1,
           ),
           (
-            label: '本地音乐',
-            icon: Icons.library_music_rounded,
-            route: AppRoutes.local,
-            colorIndex: 3,
-          ),
-          (
-            label: '下载管理',
-            icon: Icons.download_rounded,
-            route: AppRoutes.download,
-            colorIndex: 5,
-          ),
-          (
             label: '最近播放',
             icon: Icons.history_rounded,
             route: AppRoutes.recentlyPlayed,
             colorIndex: 4,
-          ),
-          (
-            label: '我的音乐库',
-            icon: Icons.queue_music_rounded,
-            route: AppRoutes.library,
-            colorIndex: 6,
-          ),
-          (
-            label: '音源管理',
-            icon: Icons.extension_rounded,
-            route: AppRoutes.lumeSources,
-            colorIndex: 8,
           ),
         ];
     return [
@@ -326,59 +291,24 @@ class LumeHomePage extends ConsumerWidget {
         child: CodaSectionHeader(title: '听歌模式', colors: colors),
       ),
       SliverToBoxAdapter(
-        child: SizedBox(
-          height: 84,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: tiles.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final tile = tiles[index];
-              return CodaModeTile(
-                gradient: CodaGradients.forTile(tile.colorIndex),
-                icon: tile.icon,
-                label: tile.label,
-                colors: colors,
-                onTap: () => context.push(tile.route),
-              );
-            },
-          ),
-        ),
-      ),
-    ];
-  }
-
-  /// 「榜单集结」：每个榜单一行品牌渐变行。
-  List<Widget> _buildChartIndexSection(
-    BuildContext context,
-    ThemeColors colors,
-    List<LumeChartShelf> shelves,
-  ) {
-    return [
-      SliverToBoxAdapter(
-        child: CodaSectionHeader(title: '榜单集结', colors: colors),
-      ),
-      SliverToBoxAdapter(
-        child: Column(
-          children: [
-            for (var i = 0; i < shelves.length; i++)
-              CodaSourceRow(
-                gradient: CodaGradients.forSource(shelves[i].title, i),
-                title: shelves[i].title,
-                subtitle: shelves[i].songs.isEmpty
-                    ? '点击查看完整榜单'
-                    : shelves[i].songs
-                          .take(2)
-                          .map((s) => '${s.title} - ${s.artist}')
-                          .join(' / '),
-                onTap: () => context.push(
-                  '${AppRoutes.lumeChart}?rule=${Uri.encodeComponent(shelves[i].ruleId)}'
-                  '&chart=${Uri.encodeComponent(shelves[i].chartId)}'
-                  '&title=${Uri.encodeComponent(shelves[i].title)}',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              for (final (index, tile) in tiles.indexed) ...[
+                if (index > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: CodaModeTile(
+                    gradient: CodaGradients.forTile(tile.colorIndex),
+                    icon: tile.icon,
+                    label: tile.label,
+                    colors: colors,
+                    onTap: () => context.push(tile.route),
+                  ),
                 ),
-              ),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     ];

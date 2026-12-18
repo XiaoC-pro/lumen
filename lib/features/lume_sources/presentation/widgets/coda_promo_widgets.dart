@@ -121,9 +121,9 @@ class CodaSectionHeader extends StatelessWidget {
   }
 }
 
-/// 专属精选推荐渐变大卡（对应 Coda 首页每日推荐卡）。
-/// 尺寸 150×200，圆角 22（Coda cover radius），左上角音源名、
-/// 居中大标题、底部两行简介。
+/// 专属精选推荐渐变方卡（对应 Coda 首页每日推荐卡）。
+/// 尺寸 150×150，圆角 22（Coda cover radius），左上角音源名、
+/// 居中大标题、底部两行简介。方形画幅减少标题周围的无效留白。
 class CodaPromoCard extends StatelessWidget {
   const CodaPromoCard({
     required this.gradient,
@@ -146,7 +146,7 @@ class CodaPromoCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: 150,
-        height: 200,
+        height: 150,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           gradient: LinearGradient(
@@ -165,11 +165,11 @@ class CodaPromoCard extends StatelessWidget {
         child: Stack(
           children: [
             Positioned(
-              right: -14,
-              bottom: -18,
+              right: -10,
+              bottom: -12,
               child: Icon(
                 Icons.music_note_rounded,
-                size: 96,
+                size: 80,
                 color: Colors.white.withValues(alpha: 0.14),
               ),
             ),
@@ -214,9 +214,9 @@ class CodaPromoCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   SizedBox(
-                    height: 30,
+                    height: 24,
                     child: Text(
                       description ?? '',
                       maxLines: 2,
@@ -238,7 +238,7 @@ class CodaPromoCard extends StatelessWidget {
   }
 }
 
-/// 听歌模式渐变图块（56×56 圆角 18 + 下方标签）。
+/// 听歌模式渐变胶囊卡：由外层等分宽度，图标与标签收在圆角矩形内部。
 class CodaModeTile extends StatelessWidget {
   const CodaModeTile({
     required this.gradient,
@@ -260,43 +260,48 @@ class CodaModeTile extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 64,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: gradient,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: gradient.last.withValues(alpha: 0.3),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Icon(icon, size: 26, color: Colors.white),
-            ),
-            const SizedBox(height: 6),
-            SizedBox(
-              width: 64,
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 10, color: colors.textSecondary),
-              ),
+      child: Container(
+        height: 68,
+        constraints: const BoxConstraints(minWidth: 0),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: gradient,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: gradient.last.withValues(alpha: 0.32),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
           ],
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 24, color: Colors.white),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -357,9 +362,13 @@ class CodaSourceRow extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.92),
                 ),
                 child: Center(
-                  child: leadingAsset ??
-                      Icon(leadingIcon ?? Icons.queue_music_rounded,
-                          size: 20, color: gradient.last),
+                  child:
+                      leadingAsset ??
+                      Icon(
+                        leadingIcon ?? Icons.queue_music_rounded,
+                        size: 20,
+                        color: gradient.last,
+                      ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -392,8 +401,7 @@ class CodaSourceRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.chevron_right,
-                  size: 20, color: Colors.white),
+              const Icon(Icons.chevron_right, size: 20, color: Colors.white),
             ],
           ),
         ),

@@ -1,0 +1,30 @@
+{
+  "id": "wikimedia-commons-flac",
+  "name": "Wikimedia Commons（自由录音 · FLAC）",
+  "description": "Wikimedia Commons 公开 MediaWiki 接口，无 key，只检索 audio/flac 原文件。适合作为古典、器乐、口述与自然声等自由许可/公版长尾录音的第三方无损补充，不是流行曲库；曲目由社区上传，请保留页面上的作品名与来源信息。公共检索可能临时繁忙，客户端会自动退避重试。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 8,
+  "qualityMap": {
+    "flac": "original"
+  },
+  "headers": {
+    "User-Agent": "Lumen/1.0 (music client; +https://github.com/XiaoC-pro/lumen)"
+  },
+  "search": {
+    "url": "https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=filemime:audio/flac%20{keyword}&srnamespace=6&srlimit={limit}&sroffset={offset}&format=json&formatversion=2",
+    "items": "query.search",
+    "fields": {
+      "id": "pageid",
+      "title": "title"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://commons.wikimedia.org/w/api.php?action=query&pageids={id}&prop=imageinfo&iiprop=url%7Cmime%7Csize&format=json&formatversion=2",
+    "fields": {
+      "url": "query.pages[0].imageinfo[0].url"
+    }
+  }
+}

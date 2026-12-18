@@ -24,7 +24,7 @@ void main() {
     return rule!;
   }
 
-  test('netease-discover：可播放 + 四个榜单 + 和 assets 里那份一致', () {
+  test('netease-discover：可播放 + 四个榜单 + 聚合全部歌手', () {
     final rule = load('netease-discover.json');
     expect(rule.id, 'netease-discover');
     expect(rule.metadataOnly, isFalse);
@@ -40,8 +40,8 @@ void main() {
       expect(chart.items, 'result.tracks');
       expect(
         chart.fields['artist'],
-        'artists[0].name',
-        reason: 'playlist/detail 的曲目用的是 artists[]，不是 top/song 的 ar[]',
+        'artists[*].name',
+        reason: 'playlist/detail 的曲目用 artists[]，应保留全部歌手署名',
       );
     }
 
@@ -50,17 +50,20 @@ void main() {
     expect(mirror.existsSync(), isTrue, reason: '镜像规则缺失');
     final fromMirror = jsonDecode(mirror.readAsStringSync()) as Map;
     expect(fromMirror['id'], 'netease-discover');
-    expect(fromMirror['version'], 2);
+    expect(fromMirror['version'], 3);
   });
 
-  test('索引：version 15，netease-discover/qq-discover 在前且文件都在', () {
+  test('索引：netease-charts 在前、各规则文件齐全且版本持续递增', () {
     final index = File('docs/lume-sources/lume-sources.json');
     final decoded =
         jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
-    expect(decoded['version'], 15);
+    expect(decoded['version'], greaterThanOrEqualTo(16));
     final sources = (decoded['sources'] as List).cast<Map>();
-    expect(sources.first['url'], 'netease-discover.json');
-    expect(sources[1]['url'], 'qq-discover.json');
+    expect(sources.first['url'], 'netease-charts.json');
+    expect(
+      sources.map((source) => source['url']),
+      containsAll(['netease-discover.json', 'qq-discover.json']),
+    );
     // v12 起每条索引带 id 与 category：管理页按它对账出「更新」角标。
     for (final source in sources) {
       expect(source['id'], isNotEmpty, reason: '${source['url']} 缺 id');
@@ -75,7 +78,7 @@ void main() {
       expect(file.existsSync(), isTrue, reason: '索引里的 ${source['url']} 不存在');
       // App 不再内置规则，只要求镜像文件齐全。
     }
-    expect(sources.length, 25);
+    expect(sources.length, greaterThanOrEqualTo(26));
     // 官方直链源已经移出默认目录，听歌走非官方音源。
     expect(decoded.toString().contains('netease-open.json'), isFalse);
     expect(decoded.toString().contains('itunes-cn.json'), isFalse);
