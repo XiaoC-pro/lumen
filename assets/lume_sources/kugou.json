@@ -1,0 +1,42 @@
+{
+  "id": "kugou",
+  "name": "酷狗音乐",
+  "version": 1,
+  "weight": 45,
+  "url": "https://www.kugou.com",
+  "note": "酷狗移动端免签名接口：能搜全曲库，付费/无版权曲目接口不给直链，Lume 会自动换下一个源。",
+  "search": {
+    "url": "http://mobilecdn.kugou.com/api/v3/search/song?keyword={keyword}&page={page}&pagesize={limit}&format=json&showtype=1",
+    "items": "data.info",
+    "fields": {
+      "id": "hash",
+      "title": "songname",
+      "artist": "singername",
+      "album": "album_name",
+      "duration": "duration"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash={id}",
+    "referer": "https://m.kugou.com/",
+    "fields": {
+      "url": "url"
+    }
+  },
+  "charts": [
+    {
+      "id": "kugou-soar",
+      "title": "酷狗飙升榜",
+      "url": "http://mobilecdn.kugou.com/api/v3/rank/song?rankid=8888&page=1&pagesize=20&format=json",
+      "items": "data.info",
+      "fields": {
+        "id": "hash",
+        "title": "songname",
+        "artist": "singername",
+        "album": "album_name",
+        "duration": "duration"
+      }
+    }
+  ]
+}

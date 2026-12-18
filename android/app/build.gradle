@@ -1,0 +1,81 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // Flutter 的 Gradle 插件必须放在 Android / Kotlin 插件之后
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    namespace "com.kingmc.mintmusic.mintmusic"
+    compileSdk flutter.compileSdkVersion
+    // App 本身没有 native 代码，NDK 交给 Flutter 默认值即可
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+applicationId "app.lumen.music"
+        minSdkVersion flutter.minSdkVersion
+        targetSdkVersion flutter.targetSdkVersion
+        versionCode flutter.versionCode
+        versionName flutter.versionName
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/DEPENDENCIES",
+            ]
+        }
+    }
+
+    signingConfigs {
+        release {
+            // 本机默认用仓库里的 keystore；CI（GitHub Actions）用环境变量注入临时证书。
+def ksPath = System.getenv('LUME_KEYSTORE') ?: file('../../../toolchain/lumen-ci.jks').absolutePath
+            def ksFile = file(ksPath)
+            if (ksFile.exists()) {
+                storeFile ksFile
+storePassword System.getenv('LUME_KEYSTORE_PASSWORD') ?: 'lumen2024'
+keyAlias System.getenv('LUME_KEY_ALIAS') ?: 'lumen'
+keyPassword System.getenv('LUME_KEY_PASSWORD') ?: 'lumen2024'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // 使用本仓库 keystore（toolchain/keystore/lume-release.jks）签名。
+            // 上架/正式分发时换成自己的证书即可。
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+dependencies {
+    implementation files("libs/jaudiotagger-android.jar")
+}
+
+flutter {
+    source '../..'
+}

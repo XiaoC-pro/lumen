@@ -1,0 +1,163 @@
+name: build
+
+# 推 tag（v*）自动出包并发布 Release（APK + 未签名 IPA）；也可以手动跑一次拿产物。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  APP_VERSION_NAME: '1.0.0'
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 装 Android SDK 组件
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" \
+                        "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+          echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub get
+        run: flutter pub get
+
+      - name: 打插件补丁（AGP 9 兼容）
+        run: python3 toolchain/ci_patch_pubcache.py
+
+      # 仓库内置固定 keystore：每次构建签名一致，用户可以直接覆盖安装升级
+      - name: 检查签名证书
+        run: ls -l toolchain/lumen-ci.jks
+
+      - name: 缓存 Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: 预热 Gradle wrapper（重试，防网络抖动）
+        working-directory: android
+        run: |
+          for i in 1 2 3; do
+            if sh ./gradlew --version; then break; fi
+            echo "第 $i 次预热失败，清掉半截 dist 重试…"
+            rm -rf ~/.gradle/wrapper/dists/gradle-9.5.0-bin
+            sleep 10
+          done
+
+      - name: 构建 release APK
+        env:
+          LUME_KEYSTORE: ${{ github.workspace }}/toolchain/lumen-ci.jks
+          LUME_KEYSTORE_PASSWORD: lume2024
+          LUME_KEY_ALIAS: lume
+          LUME_KEY_PASSWORD: lume2024
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release \
+              --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}" && break
+            echo "第 $i 次失败，重试…"; sleep 15
+          done
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Lumen-${APP_VERSION_NAME}-Android.apk"
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/Lumen-*-Android.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS unsigned IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: pub get
+        run: flutter pub get
+
+      - name: 打插件补丁
+        run: python3 toolchain/ci_patch_pubcache.py
+
+      - name: CocoaPods
+        working-directory: ios
+        run: |
+          pod repo update || true
+          pod install
+
+      - name: 关掉代码签名
+        run: |
+          printf '#include "Generated.xcconfig"\nCODE_SIGNING_ALLOWED=NO\nCODE_SIGNING_REQUIRED=NO\nCODE_SIGN_IDENTITY=""\nCODE_SIGN_STYLE=Manual\nDEVELOPMENT_TEAM=""\nPROVISIONING_PROFILE=""\n' > ios/Flutter/NoCodesign.xcconfig
+          echo '#include "NoCodesign.xcconfig"' > ios/Flutter/Debug.xcconfig
+          echo '#include "NoCodesign.xcconfig"' > ios/Flutter/Release.xcconfig
+
+      - name: 构建 iOS archive
+        run: |
+          flutter build ipa --release --no-codesign \
+            --build-name="$APP_VERSION_NAME" --build-number="${{ github.run_number }}"
+
+      - name: 打包未签名 ipa
+        run: |
+          mkdir -p dist build/ios/ipa/Payload
+          APP_PATH=$(find build/ios/archive/Runner.xcarchive/Products -name "Runner.app" -type d | head -1)
+          test -n "$APP_PATH" || { echo "Runner.app 没找到"; exit 1; }
+          cp -R "$APP_PATH" build/ios/ipa/Payload/
+          ( cd build/ios/ipa && zip -qry "$GITHUB_WORKSPACE/dist/Lumen-${APP_VERSION_NAME}-ios.ipa" Payload )
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: dist/Lumen-*-ios.ipa
+          if-no-files-found: error
+
+  release:
+    name: 发布 Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - run: ls -la dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Lumen ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            dist/Lumen-*-Android.apk
+            dist/Lumen-*-ios.ipa

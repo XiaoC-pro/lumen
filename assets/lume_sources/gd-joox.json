@@ -1,0 +1,35 @@
+{
+  "id": "gd-joox",
+  "name": "JOOX",
+  "description": "GD Studio 公开镜像接口（JOOX），支持搜索与直链解析，免费无 key。",
+  "version": 5,
+  "author": "lume",
+  "kind": "api",
+  "weight": 20,
+  "qualityMap": {
+    "128k": "128",
+    "320k": "320",
+    "flac": "999"
+  },
+  "vars": {
+    "source": "joox"
+  },
+  "cover": "https://music-api.gdstudio.xyz/api.php?types=pic&source={source}&id={cover}&size=500",
+  "search": {
+    "url": "https://music-api.gdstudio.xyz/api.php?types=search&source={source}&name={keyword}&count={limit}&pages={page}",
+    "fields": {
+      "id": "url_id",
+      "title": "name",
+      "artist": "artist",
+      "album": "album",
+      "cover": "pic_id"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://music-api.gdstudio.xyz/api.php?types=url&source={source}&id={id}&br={quality}",
+    "fields": {
+      "url": "url"
+    }
+  }
+}

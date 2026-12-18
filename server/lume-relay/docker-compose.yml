@@ -1,0 +1,11 @@
+services:
+  lume-relay:
+    build: .
+    image: lume-relay:latest
+    container_name: lume-relay
+    restart: unless-stopped
+    ports:
+      - "47830:47830"
+    environment:
+      - TZ=Asia/Shanghai
+    # 中继只转发文本消息，不需要挂盘、不需要数据库

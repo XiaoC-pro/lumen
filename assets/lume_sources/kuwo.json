@@ -1,0 +1,58 @@
+{
+  "id": "kuwo",
+  "name": "酷我音乐",
+  "description": "酷我公开搜索接口 + anti.s 直链转换，免费曲目给的是完整 128kbps mp3（不是试听片段）。接口返回单引号伪 JSON，所以开了 jsonLoose。",
+  "version": 2,
+  "author": "lume",
+  "kind": "api",
+  "weight": 40,
+  "jsonLoose": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://www.kuwo.cn/"
+  },
+  "search": {
+    "url": "https://search.kuwo.cn/r.s?all={keyword}&ft=music&itemset=web_2013&client=kt&pn={page0}&rn={limit}&rformat=json&encoding=utf8",
+    "items": "abslist",
+    "fields": {
+      "id": "DC_TARGETID",
+      "title": "NAME",
+      "artist": "ARTIST",
+      "album": "ALBUM",
+      "duration": "DURATION"
+    }
+  },
+  "play": {
+    "kind": "api",
+    "url": "https://antiserver.kuwo.cn/anti.s?type=convert_url&format=mp3&response=url&rid=MUSIC_{id}",
+    "referer": "https://www.kuwo.cn/"
+  },
+  "charts": [
+    {
+      "id": "kuwo-hot",
+      "title": "酷我热歌榜",
+      "url": "https://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=0&rn=20&type=bang&data=content&id=16&show_copyright_off=0&pcver=1",
+      "items": "musiclist",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artist",
+        "album": "album",
+        "duration": "songTimeMinutes"
+      }
+    },
+    {
+      "id": "kuwo-douyin",
+      "title": "短视频热歌榜",
+      "url": "https://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=0&rn=20&type=bang&data=content&id=158&show_copyright_off=0&pcver=1",
+      "items": "musiclist",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artist",
+        "album": "album",
+        "duration": "songTimeMinutes"
+      }
+    }
+  ]
+}

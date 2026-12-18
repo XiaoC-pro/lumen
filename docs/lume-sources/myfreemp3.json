@@ -1,0 +1,28 @@
+{
+  "id": "myfreemp3",
+  "name": "MyFreeMP3 曲库",
+  "description": "myfreemp3.com.cn 的曲库索引：能搜歌名/歌手/专辑，用来补别的源搜不到的冷门中文歌。它本身只给夸克网盘分享（还要下载口令），没有直链，所以标成 metadataOnly —— 播放交给别的源，播不了会明确提示。",
+  "version": 1,
+  "author": "lume",
+  "kind": "api",
+  "weight": 5,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://www.myfreemp3.com.cn/"
+  },
+  "search": {
+    "url": "https://www.myfreemp3.com.cn/api.php?action=songs&q={keyword}&page={page}",
+    "items": "items",
+    "fields": {
+      "id": "id",
+      "title": "name",
+      "artist": "artist",
+      "album": "album"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": "https://www.myfreemp3.com.cn/"
+  }
+}

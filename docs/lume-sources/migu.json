@@ -1,0 +1,26 @@
+{
+  "id": "migu",
+  "name": "咪咕音乐（曲库索引）",
+  "description": "中国移动咪咕曲库搜索，华语覆盖很全；本身不给音频直链，只当曲库索引用（metadataOnly），歌词也优先从这里取。",
+  "kind": "api",
+  "version": 1,
+  "author": "lume",
+  "enabled": true,
+  "weight": 60,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+  },
+  "search": {
+    "url": "https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/search_all.do?text={keyword}&pageNo={page}&pageSize={limit}&searchSwitch={\"song\":1}",
+    "items": "songResultData.result",
+    "fields": {
+      "id": "id",
+      "title": "name",
+      "artist": "singers[0].name",
+      "album": "albums[0].name",
+      "cover": "albumImgs[0].img"
+    }
+  },
+  "play": { "kind": "template", "url": "" }
+}

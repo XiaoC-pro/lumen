@@ -1,0 +1,104 @@
+{
+  "id": "qq-discover",
+  "name": "QQ音乐（推荐榜单）",
+  "description": "镜像 QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱）：首页推荐货架直接拉官方榜单接口，字段只取歌名、歌手、专辑和封面。metadataOnly 表示只出曲目信息不放音频，播放时由聚合器拿歌名+歌手去酷我/酷狗这些音源找整首直链，自动换到能放的那个。",
+  "version": 1,
+  "author": "lume",
+  "kind": "api",
+  "weight": 0,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://y.qq.com/"
+  },
+  "cover": "https://y.qq.com/music/photo_new/T002R300x300M000{cover}.jpg",
+  "search": {
+    "url": "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w={keyword}&format=json&cr=1&new_json=1&p=1&n={limit}&t=0",
+    "items": "data.song.list",
+    "fields": {
+      "id": "mid",
+      "title": "name",
+      "artist": "singer[0].name",
+      "album": "album.name",
+      "cover": "album.mid",
+      "duration": "interval"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": "",
+    "referer": "https://y.qq.com/"
+  },
+  "charts": [
+    {
+      "id": "qq-hot",
+      "title": "QQ音乐热歌榜",
+      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=26&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
+      "items": "songlist",
+      "fields": {
+        "id": "data.songmid",
+        "title": "data.songname",
+        "artist": "data.singer[0].name",
+        "album": "data.albumname",
+        "cover": "data.albummid",
+        "duration": "data.interval"
+      }
+    },
+    {
+      "id": "qq-new",
+      "title": "QQ音乐新歌榜",
+      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=27&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
+      "items": "songlist",
+      "fields": {
+        "id": "data.songmid",
+        "title": "data.songname",
+        "artist": "data.singer[0].name",
+        "album": "data.albumname",
+        "cover": "data.albummid",
+        "duration": "data.interval"
+      }
+    },
+    {
+      "id": "qq-soar",
+      "title": "QQ音乐飙升榜",
+      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=62&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
+      "items": "songlist",
+      "fields": {
+        "id": "data.songmid",
+        "title": "data.songname",
+        "artist": "data.singer[0].name",
+        "album": "data.albumname",
+        "cover": "data.albummid",
+        "duration": "data.interval"
+      }
+    },
+    {
+      "id": "qq-pop",
+      "title": "QQ音乐流行指数",
+      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=4&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
+      "items": "songlist",
+      "fields": {
+        "id": "data.songmid",
+        "title": "data.songname",
+        "artist": "data.singer[0].name",
+        "album": "data.albumname",
+        "cover": "data.albummid",
+        "duration": "data.interval"
+      }
+    },
+    {
+      "id": "qq-rap",
+      "title": "QQ音乐说唱榜",
+      "url": "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg?topid=58&num={limit}&format=json&page=detail&song_begin=0&song_num={limit}&tpl=3&inCharset=utf8&outCharset=utf-8",
+      "items": "songlist",
+      "fields": {
+        "id": "data.songmid",
+        "title": "data.songname",
+        "artist": "data.singer[0].name",
+        "album": "data.albumname",
+        "cover": "data.albummid",
+        "duration": "data.interval"
+      }
+    }
+  ]
+}

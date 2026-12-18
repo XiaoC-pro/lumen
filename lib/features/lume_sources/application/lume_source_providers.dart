@@ -1,0 +1,410 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/lume_artist_alias.dart';
+import '../data/lume_artist_catalog.dart';
+import '../data/lume_source_catalog.dart';
+import '../data/lume_source_repository.dart';
+import '../domain/lume_source_rule.dart';
+import '../../player/domain/models/song.dart';
+import '../../plugin/domain/plugin_types.dart';
+import 'lume_aggregator.dart';
+
+const String _mirrorPrefsKey = 'lume.sources.mirror.v1';
+const String _autoSyncKey = 'lume.sources.autosync.v1';
+
+/// 规则源列表 + 安装/删除/开关。
+class LumeSourcesNotifier extends StateNotifier<AsyncValue<List<LumeSourceRule>>> {
+  LumeSourcesNotifier() : super(const AsyncValue.loading()) {
+    _boot();
+  }
+
+  LumeSourceCatalog get _catalog => LumeSourceCatalog();
+
+  String mirror = '';
+
+  Future<void> _boot() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      mirror = prefs.getString(_mirrorPrefsKey) ?? '';
+      final runtime = await LumeRuleRuntime.ensure();
+      state = AsyncValue.data(runtime.store.rules);
+      unawaited(_autoUpdate(prefs));
+    } catch (error, stack) {
+      state = AsyncValue.error(error, stack);
+    }
+  }
+
+  /// 源自动更新：每 6 小时静默拉一次默认镜像（或用户填的镜像），失败不打扰。
+  Future<void> _autoUpdate(SharedPreferences prefs) async {
+    try {
+      final last = prefs.getInt(_autoSyncKey) ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - last < const Duration(hours: 6).inMilliseconds) return;
+      final index = await _catalog.fetchIndex(preferredMirror: mirror);
+      final rules = await _catalog.fetchRules(index.entries);
+      if (rules.isEmpty) return;
+      final runtime = await LumeRuleRuntime.ensure();
+      final existing = <String, LumeSourceRule>{
+        for (final rule in runtime.store.rules) rule.id: rule,
+      };
+      var changed = false;
+      for (final rule in rules) {
+        final old = existing[rule.id];
+        if (old == null) {
+          existing[rule.id] = rule;
+          changed = true;
+        } else if (rule.version > old.version) {
+          existing[rule.id] = rule.copyWith(enabled: old.enabled);
+          changed = true;
+        }
+      }
+      if (changed) {
+        await runtime.store.replaceAll(existing.values.toList(growable: false));
+        state = AsyncValue.data(runtime.store.rules);
+      }
+      await prefs.setInt(_autoSyncKey, now);
+    } catch (_) {
+      // 静默失败：离线或镜像不可达时保持当前规则。
+    }
+  }
+
+  Future<void> refresh() async {
+    final runtime = await LumeRuleRuntime.ensure();
+    state = AsyncValue.data(runtime.store.rules);
+  }
+
+  Future<void> setMirror(String value) async {
+    mirror = value.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_mirrorPrefsKey, mirror);
+  }
+
+  Future<void> setEnabled(LumeSourceRule rule, bool enabled) async {
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.setEnabled(rule.id, enabled);
+    await refresh();
+  }
+
+  Future<void> remove(String id) async {
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.remove(id);
+    await refresh();
+  }
+
+  /// 从一条链接装（GitHub 网页链接也能直接贴，会自动转 raw）。
+  Future<LumeSourceRule> addFromUrl(String url) async {
+    final rule = await _catalog.fetchRuleFromUrl(url);
+    if (rule == null) throw Exception('链接内容不是合法的 Lume 规则 JSON');
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.upsert(rule);
+    await refresh();
+    return rule;
+  }
+
+  /// 直接粘 JSON。
+  Future<LumeSourceRule> addFromText(String raw) async {
+    final rule = LumeSourceRule.tryParse(raw);
+    if (rule == null) throw Exception('不是合法的 Lume 规则 JSON');
+    final runtime = await LumeRuleRuntime.ensure();
+    await runtime.store.upsert(rule);
+    await refresh();
+    return rule;
+  }
+
+  /// 从镜像拉整份目录并合并。
+  Future<({int added, String mirror})> syncCatalog() async {
+    final index = await _catalog.fetchIndex(preferredMirror: mirror);
+    final rules = await _catalog.fetchRules(index.entries);
+    if (rules.isEmpty) throw Exception('镜像里没有可用规则');
+    final runtime = await LumeRuleRuntime.ensure();
+    final existing = <String, LumeSourceRule>{
+      for (final rule in runtime.store.rules) rule.id: rule,
+    };
+    var added = 0;
+    for (final rule in rules) {
+      final old = existing[rule.id];
+      if (old == null) {
+        added += 1;
+        existing[rule.id] = rule;
+      } else if (rule.version >= old.version) {
+        existing[rule.id] = rule.copyWith(enabled: old.enabled);
+        added += 1;
+      }
+    }
+    await runtime.store.replaceAll(existing.values.toList(growable: false));
+    await refresh();
+    return (added: added, mirror: index.mirror);
+  }
+
+  /// 按分类从镜像同步（只装某一个类别的源）。
+  Future<({int added, String mirror})> syncCatalogCategory(
+    LumeSourceCategory category,
+  ) async {
+    final index = await _catalog.fetchIndex(preferredMirror: mirror);
+    final rules = await _catalog.fetchRules(
+      index.entries,
+      category: category,
+    );
+    if (rules.isEmpty) throw Exception('镜像里没有这个分类的可用规则');
+    final runtime = await LumeRuleRuntime.ensure();
+    final existing = <String, LumeSourceRule>{
+      for (final rule in runtime.store.rules) rule.id: rule,
+    };
+    var added = 0;
+    for (final rule in rules) {
+      final old = existing[rule.id];
+      if (old == null) {
+        added += 1;
+        existing[rule.id] = rule;
+      } else if (rule.version >= old.version) {
+        existing[rule.id] = rule.copyWith(
+          enabled: old.enabled,
+          category: rule.category,
+        );
+        added += 1;
+      }
+    }
+    await runtime.store.replaceAll(existing.values.toList(growable: false));
+    await refresh();
+    return (added: added, mirror: index.mirror);
+  }
+
+  /// 从仓库条目拉最新版本并覆盖本地同名源（版本不比本地新就跳过）。
+  /// 返回 null 表示本地已是最新。
+  Future<LumeSourceRule?> updateEntry(LumeCatalogEntry entry) async {
+    final rule = await _catalog.fetchRuleFromUrl(entry.url);
+    if (rule == null) throw Exception('拉取 ${entry.name} 失败');
+    final runtime = await LumeRuleRuntime.ensure();
+    final old = runtime.store.byId(rule.id);
+    if (old != null && rule.version <= old.version) return null;
+    await runtime.store.upsert(
+      rule.copyWith(
+        enabled: old?.enabled ?? true,
+        category: rule.category,
+      ),
+    );
+    await refresh();
+    return rule;
+  }
+
+  /// 导出当前规则，方便自己建镜像仓库。
+  String exportJson() {
+    final list = state.valueOrNull ?? const <LumeSourceRule>[];
+    return const JsonEncoder.withIndent('  ')
+        .convert(list.map((rule) => rule.toJson()).toList(growable: false));
+  }
+}
+
+final lumeSourcesProvider =
+    StateNotifierProvider<LumeSourcesNotifier, AsyncValue<List<LumeSourceRule>>>(
+  (ref) => LumeSourcesNotifier(),
+);
+
+/// 已启用的规则源数量，搜索页用来决定要不要显示「Lume 源」入口。
+final lumeEnabledSourceCountProvider = Provider<int>((ref) {
+  final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+  return rules.where((rule) => rule.enabled).length;
+});
+
+/// 给音源选择器用的 `SourceInfo` 列表。
+///
+/// id 统一带 `lume:` 前缀，`MusicSourceManager` 靠这个前缀把请求路由到规则引擎，
+/// 不会和 LX 插件源的 id 撞车。
+/// 只有音频源会出现在音源选择器里：搜索/歌词/榜单/歌手页源在各自链路里生效。
+final lumeSourceInfosProvider = Provider<List<SourceInfo>>((ref) {
+  final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+  return [
+    for (final rule in rules)
+      if (rule.enabled && rule.category == LumeSourceCategory.audio)
+        SourceInfo(id: rule.sourceId, name: rule.name),
+  ];
+});
+
+/// 某个分类下的全部规则（管理页按类别分 Tab 展示）。
+final lumeSourcesByCategoryProvider =
+    Provider.family<List<LumeSourceRule>, LumeSourceCategory>((ref, category) {
+  final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+  return rules.where((rule) => rule.category == category).toList();
+});
+
+/// 远端仓库目录（管理页展示「可添加 / 可更新」用）。
+/// 拉取失败时返回空列表，页面显示离线提示。
+final lumeRemoteEntriesProvider =
+    FutureProvider.autoDispose<List<LumeCatalogEntry>>((ref) async {
+  final notifier = ref.watch(lumeSourcesProvider.notifier);
+  final index = await LumeSourceCatalog()
+      .fetchIndex(preferredMirror: notifier.mirror);
+  return index.entries;
+});
+
+/// 聚合器：搜索去重、自动换源、榜单。
+/// 单个源的体检结果。
+class LumeSourceHealth {
+  const LumeSourceHealth({
+    required this.ok,
+    required this.detail,
+    required this.millis,
+  });
+
+  final bool ok;
+  final String detail;
+  final int millis;
+}
+
+/// 给每个源跑一次真实请求（搜索 + 取播放地址），返回是否可用。
+///
+/// 公开的音乐接口三天两头挂，用户看到「源都在但都放不了」也没法自查。
+/// 这里就用「周杰伦」搜一首、顺手解析播放地址，能不能出直链一目了然。
+final lumeSourceHealthProvider =
+    FutureProvider.autoDispose.family<LumeSourceHealth, String>(
+  (ref, ruleId) async {
+    final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+    LumeSourceRule? rule;
+    for (final item in rules) {
+      if (item.id == ruleId) {
+        rule = item;
+        break;
+      }
+    }
+    if (rule == null) {
+      return const LumeSourceHealth(ok: false, detail: '规则不存在', millis: 0);
+    }
+    if (!rule.enabled) {
+      return const LumeSourceHealth(ok: false, detail: '已停用', millis: 0);
+    }
+    final watch = Stopwatch()..start();
+    try {
+      final engine = (await LumeRuleRuntime.ensure()).engine;
+      if (rule.category == LumeSourceCategory.lyric) {
+        final result = await engine.fetchLyric(rule, rule.lyric, '周杰伦 晴天');
+        if (result == null || (result.lrc.isEmpty && result.tlyric.isEmpty)) {
+          return LumeSourceHealth(
+            ok: false,
+            detail: '搜不到歌词',
+            millis: watch.elapsedMilliseconds,
+          );
+        }
+        return LumeSourceHealth(
+          ok: true,
+          detail: result.tlyric.isEmpty ? '歌词可用' : '歌词+翻译可用',
+          millis: watch.elapsedMilliseconds,
+        );
+      }
+      final tracks = await engine.search(rule, '周杰伦', limit: 3);
+      if (tracks.isEmpty) {
+        return LumeSourceHealth(
+          ok: false,
+          detail: '搜不到结果',
+          millis: watch.elapsedMilliseconds,
+        );
+      }
+      if (rule.metadataOnly) {
+        return LumeSourceHealth(
+          ok: true,
+          detail: '元数据可用（${tracks.length} 条）',
+          millis: watch.elapsedMilliseconds,
+        );
+      }
+      for (final track in tracks) {
+        final url = await engine.resolvePlayUrl(rule, track);
+        if (url != null && url.isNotEmpty) {
+          return LumeSourceHealth(
+            ok: true,
+            detail: '可播放（${track.title}）',
+            millis: watch.elapsedMilliseconds,
+          );
+        }
+      }
+      return LumeSourceHealth(
+        ok: false,
+        detail: '搜到歌但没有直链',
+        millis: watch.elapsedMilliseconds,
+      );
+    } catch (error) {
+      return LumeSourceHealth(
+        ok: false,
+        detail: '请求失败：$error',
+        millis: watch.elapsedMilliseconds,
+      );
+    }
+  },
+);
+
+final lumeAggregatorProvider = FutureProvider<LumeAggregator>((ref) async {
+  final runtime = await LumeRuleRuntime.ensure();
+  return runtime.aggregator;
+});
+
+/// 首页推荐货架。
+final lumeChartsProvider = FutureProvider<List<LumeChartShelf>>((ref) async {
+  // 规则增删/启停后会重建货架。
+  ref.watch(lumeSourcesProvider);
+  final aggregator = await ref.watch(lumeAggregatorProvider.future);
+  return aggregator.charts();
+});
+
+/// 歌手页曲目。
+/// 歌手页数据来源：优先镜像网易云（歌手信息 + 热度/最新两套排序），
+/// 网易云查不到这个歌手时退回多源聚合搜索（这样小众歌手也有歌可听）。
+final lumeArtistCatalogProvider = Provider<LumeArtistCatalog>((ref) {
+  return LumeArtistCatalog();
+});
+
+/// 歌手资料（头像、专辑数、歌曲数），拿不到就返回 null。
+final lumeArtistProfileProvider =
+    FutureProvider.family<LumeArtistProfile?, String>((ref, artist) async {
+  return ref
+      .watch(lumeArtistCatalogProvider)
+      .profile(LumeArtistAliases.canonical(artist));
+});
+
+/// 歌手页曲目。
+///
+/// 网易云这条链是「尽力而为」：搜索接口挂掉、返回空、或者艺人 id 失效，
+/// 都直接退回多源聚合，绝不让歌手页变成一片空白。
+final lumeArtistSongsProvider = FutureProvider.family<List<Song>,
+    ({String artist, bool byTime})>((ref, key) async {
+  final catalog = ref.watch(lumeArtistCatalogProvider);
+  LumeArtistProfile? profile;
+  try {
+    profile = await ref.watch(lumeArtistProfileProvider(key.artist).future);
+  } catch (_) {
+    profile = null;
+  }
+  if (profile != null && profile.hasId) {
+    try {
+      final songs = await catalog.songs(
+        key.artist,
+        order: key.byTime ? LumeArtistOrder.time : LumeArtistOrder.hot,
+        profile: profile,
+      );
+      if (songs.isNotEmpty) return songs;
+    } catch (_) {
+      // 走下面的聚合兜底。
+    }
+  }
+  final aggregator = await ref.watch(lumeAggregatorProvider.future);
+  final fallback = await aggregator.fillCovers(
+    await aggregator.artistSongs(
+      LumeArtistAliases.canonical(key.artist),
+    ),
+  );
+  if (!key.byTime) return fallback;
+  final list = [...fallback]
+    ..sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
+  return list;
+});
+
+/// 单条榜单货架详情。
+final lumeChartShelfProvider = FutureProvider.autoDispose
+    .family<LumeChartShelf?, ({String ruleId, String chartId})>((
+  ref,
+  key,
+) async {
+  final aggregator = await ref.watch(lumeAggregatorProvider.future);
+  return aggregator.chart(key.ruleId, key.chartId);
+});
