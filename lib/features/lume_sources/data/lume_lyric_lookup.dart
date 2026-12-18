@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:mintmusic/features/player/domain/models/song.dart';
@@ -6,7 +6,7 @@ import 'package:mintmusic/features/player/domain/models/song.dart';
 import '../domain/lume_source_rule.dart';
 import 'lume_source_repository.dart';
 
-/// 一次歌词兜底查询的结果：原文 + 网易云翻译（有则带）。
+/// 涓€娆℃瓕璇嶅厹搴曟煡璇㈢殑缁撴灉锛氬師鏂?+ 缃戞槗浜戠炕璇戯紙鏈夊垯甯︼級銆?
 class LumeLyricBundle {
   const LumeLyricBundle({this.lrc, this.tlyric});
 
@@ -14,15 +14,15 @@ class LumeLyricBundle {
   final String? tlyric;
 }
 
-/// 给「我们自己的源」补歌词。
+/// 缁欍€屾垜浠嚜宸辩殑婧愩€嶈ˉ姝岃瘝銆?
 ///
-/// 聚合出来的歌（`lx['lumeRuleId']` 有值）id 是各站点自己的编号，
-/// 原版歌词链路按 id 去查会全部落空，表现就是「大部分歌没歌词」。
-/// 这里改成**按歌名 + 歌手**去几家歌词库并发查找，按优先级取结果：
-/// 网易云（带翻译）→ 咪咕 → 酷狗 → QQ 音乐 → LRCLIB。
+/// 鑱氬悎鍑烘潵鐨勬瓕锛坄lx['lumeRuleId']` 鏈夊€硷級id 鏄悇绔欑偣鑷繁鐨勭紪鍙凤紝
+/// 鍘熺増姝岃瘝閾捐矾鎸?id 鍘绘煡浼氬叏閮ㄨ惤绌猴紝琛ㄧ幇灏辨槸銆屽ぇ閮ㄥ垎姝屾病姝岃瘝銆嶃€?
+/// 杩欓噷鏀规垚**鎸夋瓕鍚?+ 姝屾墜**鍘诲嚑瀹舵瓕璇嶅簱骞跺彂鏌ユ壘锛屾寜浼樺厛绾у彇缁撴灉锛?
+/// 缃戞槗浜戯紙甯︾炕璇戯級鈫?鍜挄 鈫?閰风嫍 鈫?QQ 闊充箰 鈫?LRCLIB銆?
 ///
-/// 匹配规则故意收紧：歌名要对得上、歌手也要对得上（≥3 分）才算命中，
-/// 否则「告白气球」会被别人翻唱的歌词顶掉。
+/// 鍖归厤瑙勫垯鏁呮剰鏀剁揣锛氭瓕鍚嶈瀵瑰緱涓娿€佹瓕鎵嬩篃瑕佸寰椾笂锛堚墺3 鍒嗭級鎵嶇畻鍛戒腑锛?
+/// 鍚﹀垯銆屽憡鐧芥皵鐞冦€嶄細琚埆浜虹炕鍞辩殑姝岃瘝椤舵帀銆?
 class LumeLyricLookup {
   LumeLyricLookup({
     http.Client? client,
@@ -32,14 +32,14 @@ class LumeLyricLookup {
   final http.Client _client;
   final Duration timeout;
 
-  /// 命中所需最低分（歌名一致 2 分 + 歌手一致 2 分 / 部分一致 1 分）。
+  /// 鍛戒腑鎵€闇€鏈€浣庡垎锛堟瓕鍚嶄竴鑷?2 鍒?+ 姝屾墜涓€鑷?2 鍒?/ 閮ㄥ垎涓€鑷?1 鍒嗭級銆?
   static const int _minScore = 3;
 
-  /// 短于这个长度的「歌词」基本都是纯音乐占位，宁可当没有。
+  /// 鐭簬杩欎釜闀垮害鐨勩€屾瓕璇嶃€嶅熀鏈兘鏄函闊充箰鍗犱綅锛屽畞鍙綋娌℃湁銆?
   static const int _minChars = 60;
 
-  /// 歌词版本与音频时长允许的误差（毫秒）：同一首歌的歌词候选常来自
-  /// 不同版本（原版 / 剪辑 / Live），时长差太大就说明不是同一版。
+  /// 姝岃瘝鐗堟湰涓庨煶棰戞椂闀垮厑璁哥殑璇樊锛堟绉掞級锛氬悓涓€棣栨瓕鐨勬瓕璇嶅€欓€夊父鏉ヨ嚜
+  /// 涓嶅悓鐗堟湰锛堝師鐗?/ 鍓緫 / Live锛夛紝鏃堕暱宸お澶у氨璇存槑涓嶆槸鍚屼竴鐗堛€?
   static const int _durationToleranceMs = 5000;
 
   static const Map<String, String> _neteaseHeaders = {
@@ -68,10 +68,10 @@ class LumeLyricLookup {
   };
 
   static const Map<String, String> _lrclibHeaders = {
-    'User-Agent': 'Lumen/1.0.0 (https://github.com/XiaoC-pro/lumen)',
+    'User-Agent': 'Lumen/1.0.0 (https://github.com/XiaoC-pro/lume)',
   };
 
-  /// 是否该由本类兜底：只有聚合源的歌才需要。
+  /// 鏄惁璇ョ敱鏈被鍏滃簳锛氬彧鏈夎仛鍚堟簮鐨勬瓕鎵嶉渶瑕併€?
   static bool appliesTo(Song song) {
     final source = song.source?.toLowerCase() ?? '';
     if (source.startsWith('lume:')) return true;
@@ -82,24 +82,24 @@ class LumeLyricLookup {
     return lx['lumeChart'] == true;
   }
 
-  /// 返回 LRC 文本，拿不到就 null。
+  /// 杩斿洖 LRC 鏂囨湰锛屾嬁涓嶅埌灏?null銆?
   Future<String?> lrcFor(Song song) async {
     final bundle = await lyricsFor(song);
     return bundle?.lrc;
   }
 
-  /// 返回歌词（含网易云翻译），拿不到就 null。
+  /// 杩斿洖姝岃瘝锛堝惈缃戞槗浜戠炕璇戯級锛屾嬁涓嶅埌灏?null銆?
   Future<LumeLyricBundle?> lyricsFor(Song song) async {
     final title = song.title.trim();
     if (title.isEmpty) return null;
 
-    // 播放解析后，歌曲已经记录了实际命中的音频平台与曲目 id。先用这个
-    // 真实身份取对应平台的歌词（网易云 / QQ），拿到就返回，避免同名不同
-    // 版本（原版 / Live / 精选）的歌词被搜索结果混用。取不到时照旧走下面的
-    // 搜索兜底，保持原有行为。
+    // 鎾斁瑙ｆ瀽鍚庯紝姝屾洸宸茬粡璁板綍浜嗗疄闄呭懡涓殑闊抽骞冲彴涓庢洸鐩?id銆傚厛鐢ㄨ繖涓?
+    // 鐪熷疄韬唤鍙栧搴斿钩鍙扮殑姝岃瘝锛堢綉鏄撲簯 / QQ锛夛紝鎷垮埌灏辫繑鍥烇紝閬垮厤鍚屽悕涓嶅悓
+    // 鐗堟湰锛堝師鐗?/ Live / 绮鹃€夛級鐨勬瓕璇嶈鎼滅储缁撴灉娣风敤銆傚彇涓嶅埌鏃剁収鏃ц蛋涓嬮潰鐨?
+    // 鎼滅储鍏滃簳锛屼繚鎸佸師鏈夎涓恒€?
     final boundFuture = _guard(() => _fromBoundSource(song));
-    // 所有源并发发出请求，按优先级取第一个命中的：网易云优先，但不会被
-    // 慢源拖到超时（外面 lyric_controller 总超时 12s）。
+    // 鎵€鏈夋簮骞跺彂鍙戝嚭璇锋眰锛屾寜浼樺厛绾у彇绗竴涓懡涓殑锛氱綉鏄撲簯浼樺厛锛屼絾涓嶄細琚?
+    // 鎱㈡簮鎷栧埌瓒呮椂锛堝闈?lyric_controller 鎬昏秴鏃?12s锛夈€?
     final neteaseFuture = _guard(() => _fromNetease(song, title));
     final others = <Future<LumeLyricBundle?>>[
       _guard(() => _fromMigu(song, title)),
@@ -120,10 +120,10 @@ class LumeLyricLookup {
     if (neteaseLrc != null) {
       return LumeLyricBundle(lrc: neteaseLrc, tlyric: translation);
     }
-    // 用户添加的歌词源排在内置源前面：它们是用户自己挑的第三方词库，
-    // 命中了就用；没命中再落到内置的咪咕/酷狗/QQ/LRCLIB。
+    // 鐢ㄦ埛娣诲姞鐨勬瓕璇嶆簮鎺掑湪鍐呯疆婧愬墠闈細瀹冧滑鏄敤鎴疯嚜宸辨寫鐨勭涓夋柟璇嶅簱锛?
+    // 鍛戒腑浜嗗氨鐢紱娌″懡涓啀钀藉埌鍐呯疆鐨勫挭鍜?閰风嫍/QQ/LRCLIB銆?
     final artist = song.artist.trim();
-    final keyword = artist.isEmpty || artist == '未知歌手'
+    final keyword = artist.isEmpty || artist == '鏈煡姝屾墜'
         ? title
         : '$title $artist';
     final fromRules = await _guard(() => _fromRuleSources(keyword));
@@ -140,8 +140,8 @@ class LumeLyricLookup {
     return null;
   }
 
-  /// 逐个尝试「歌词源」分类下的已启用规则：按「歌名 歌手」搜词，
-  /// 哪条先给出非空歌词就用哪条。
+  /// 閫愪釜灏濊瘯銆屾瓕璇嶆簮銆嶅垎绫讳笅鐨勫凡鍚敤瑙勫垯锛氭寜銆屾瓕鍚?姝屾墜銆嶆悳璇嶏紝
+  /// 鍝潯鍏堢粰鍑洪潪绌烘瓕璇嶅氨鐢ㄥ摢鏉°€?
   Future<LumeLyricBundle?> _fromRuleSources(String keyword) async {
     final runtime = await LumeRuleRuntime.ensure();
     final rules = runtime.store
@@ -178,8 +178,8 @@ class LumeLyricLookup {
     'gd-netease',
   };
 
-  /// 按播放解析后的真实平台曲目 id 精确取词；只支持能稳定直连歌词的
-  /// 平台，取不到或歌词太短就返回 null，交给搜索兜底。
+  /// 鎸夋挱鏀捐В鏋愬悗鐨勭湡瀹炲钩鍙版洸鐩?id 绮剧‘鍙栬瘝锛涘彧鏀寔鑳界ǔ瀹氱洿杩炴瓕璇嶇殑
+  /// 骞冲彴锛屽彇涓嶅埌鎴栨瓕璇嶅お鐭氨杩斿洖 null锛屼氦缁欐悳绱㈠厹搴曘€?
   Future<LumeLyricBundle?> _fromBoundSource(Song song) async {
     final lx = song.lx;
     if (lx == null) return null;
@@ -208,7 +208,7 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
-  // 网易云（带翻译 tlyric）
+  // 缃戞槗浜戯紙甯︾炕璇?tlyric锛?
   // ---------------------------------------------------------------------------
 
   Future<LumeLyricBundle?> _fetchNeteaseLyric(String id) async {
@@ -248,7 +248,7 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
-  // 咪咕（搜索接口直接给 lyricUrl，一步到位）
+  // 鍜挄锛堟悳绱㈡帴鍙ｇ洿鎺ョ粰 lyricUrl锛屼竴姝ュ埌浣嶏級
   // ---------------------------------------------------------------------------
 
   Future<LumeLyricBundle?> _fromMigu(Song song, String title) async {
@@ -277,7 +277,7 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
-  // 酷狗（两跳：search → download，content 是 base64）
+  // 閰风嫍锛堜袱璺筹細search 鈫?download锛宑ontent 鏄?base64锛?
   // ---------------------------------------------------------------------------
 
   Future<LumeLyricBundle?> _fromKugou(Song song, String title) async {
@@ -285,8 +285,8 @@ class LumeLyricLookup {
       'https://krcs.kugou.com/search?ver=1&man=yes&client=mobi'
       '&keyword=${_keyword(song, title)}',
     );
-    // 带上音频时长/酷狗文件 hash 能让酷狗直接给出对应这一版的歌词，
-    // 否则同名歌的剪辑版、Live 版、完整版歌词会混在候选里且返回不稳定。
+    // 甯︿笂闊抽鏃堕暱/閰风嫍鏂囦欢 hash 鑳借閰风嫍鐩存帴缁欏嚭瀵瑰簲杩欎竴鐗堢殑姝岃瘝锛?
+    // 鍚﹀垯鍚屽悕姝岀殑鍓緫鐗堛€丩ive 鐗堛€佸畬鏁寸増姝岃瘝浼氭贩鍦ㄥ€欓€夐噷涓旇繑鍥炰笉绋冲畾銆?
     if (song.duration > 0) {
       buffer.write('&duration=${song.duration * 1000}');
     }
@@ -332,7 +332,7 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
-  // QQ 音乐（搜索 songmid → 歌词 fcg，有 trans 字段时顺带带上）
+  // QQ 闊充箰锛堟悳绱?songmid 鈫?姝岃瘝 fcg锛屾湁 trans 瀛楁鏃堕『甯﹀甫涓婏級
   // ---------------------------------------------------------------------------
 
   Future<LumeLyricBundle?> _fetchQqLyric(String mid) async {
@@ -374,7 +374,7 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
-  // LRCLIB（免费开放歌词库，海外曲库比国内接口全）
+  // LRCLIB锛堝厤璐瑰紑鏀炬瓕璇嶅簱锛屾捣澶栨洸搴撴瘮鍥藉唴鎺ュ彛鍏級
   // ---------------------------------------------------------------------------
 
   Future<LumeLyricBundle?> _fromLrclib(Song song, String title) async {
@@ -382,7 +382,7 @@ class LumeLyricLookup {
     final search = await _getJson(
       Uri.https('lrclib.net', '/api/search', {
         'track_name': _coreTitle(title),
-        if (artist.isNotEmpty && artist != '未知歌手') 'artist_name': artist,
+        if (artist.isNotEmpty && artist != '鏈煡姝屾墜') 'artist_name': artist,
       }),
       headers: _lrclibHeaders,
     );
@@ -403,10 +403,10 @@ class LumeLyricLookup {
   }
 
   // ---------------------------------------------------------------------------
-  // 公共：候选打分 + 取最像的那份
+  // 鍏叡锛氬€欓€夋墦鍒?+ 鍙栨渶鍍忕殑閭ｄ唤
   // ---------------------------------------------------------------------------
 
-  /// 在按分数排好的候选里挑一份歌词：先要够分，再看长度（越完整越好）。
+  /// 鍦ㄦ寜鍒嗘暟鎺掑ソ鐨勫€欓€夐噷鎸戜竴浠芥瓕璇嶏細鍏堣澶熷垎锛屽啀鐪嬮暱搴︼紙瓒婂畬鏁磋秺濂斤級銆?
   Future<LumeLyricBundle?> _pick(
     List<Map> ranked,
     Song song,
@@ -418,18 +418,18 @@ class LumeLyricLookup {
     final wantMs = song.duration > 0 ? song.duration * 1000 : null;
     final eligible = <Map>[];
     for (final item in ranked) {
-      if (scoreOf(item, song, title) < _minScore) continue; // 已按分数排过，后面只会更低
+      if (scoreOf(item, song, title) < _minScore) continue; // 宸叉寜鍒嗘暟鎺掕繃锛屽悗闈㈠彧浼氭洿浣?
       final ms = _candidateDurationMs(item);
       if (wantMs != null &&
           ms != null &&
           (ms - wantMs).abs() > _durationToleranceMs) {
-        continue; // 同类歌名歌手但时长对不上（剪辑版/Live 歌词），丢掉
+        continue; // 鍚岀被姝屽悕姝屾墜浣嗘椂闀垮涓嶄笂锛堝壀杈戠増/Live 姝岃瘝锛夛紝涓㈡帀
       }
       eligible.add(item);
     }
     if (eligible.isEmpty) return null;
     if (wantMs != null) {
-      // 分数相同的候选里，时长明确对得上的优先于时长未知的。
+      // 鍒嗘暟鐩稿悓鐨勫€欓€夐噷锛屾椂闀挎槑纭寰椾笂鐨勪紭鍏堜簬鏃堕暱鏈煡鐨勩€?
       eligible.sort((a, b) {
         final byScore = scoreOf(
           b,
@@ -445,7 +445,7 @@ class LumeLyricLookup {
     var tries = 0;
     for (final item in eligible) {
       tries++;
-      if (tries > 3) break; // 最多试 3 个候选，别把歌词请求拖成秒级
+      if (tries > 3) break; // 鏈€澶氳瘯 3 涓€欓€夛紝鍒妸姝岃瘝璇锋眰鎷栨垚绉掔骇
       final got = await fetch(item);
       if (got == null) continue;
       final lrc = got.lrc?.trim() ?? '';
@@ -460,14 +460,14 @@ class LumeLyricLookup {
           (bestTlyric == null || tlyric.length > bestTlyric.length)) {
         bestTlyric = tlyric;
       }
-      if (bestLrc != null && bestLrc.length > 600) break; // 已经拿到完整歌词，收工
+      if (bestLrc != null && bestLrc.length > 600) break; // 宸茬粡鎷垮埌瀹屾暣姝岃瘝锛屾敹宸?
     }
     if (bestLrc == null && bestTlyric == null) return null;
     return LumeLyricBundle(lrc: bestLrc, tlyric: bestTlyric);
   }
 
-  /// 候选歌词的时长（毫秒）；接口不给或格式不对时返回 null。
-  /// 有些接口给秒（如 119），有些给毫秒（如 119902），按数值量级区分。
+  /// 鍊欓€夋瓕璇嶇殑鏃堕暱锛堟绉掞級锛涙帴鍙ｄ笉缁欐垨鏍煎紡涓嶅鏃惰繑鍥?null銆?
+  /// 鏈変簺鎺ュ彛缁欑锛堝 119锛夛紝鏈変簺缁欐绉掞紙濡?119902锛夛紝鎸夋暟鍊奸噺绾у尯鍒嗐€?
   static int? _candidateDurationMs(Map item) {
     for (final key in const ['duration', 'dt', 'songDuration', 'interval']) {
       final value = item[key];
@@ -487,7 +487,7 @@ class LumeLyricLookup {
     return null;
   }
 
-  /// 0 = 时长对得上；1 = 时长未知；2 = 已知但对不上。
+  /// 0 = 鏃堕暱瀵瑰緱涓婏紱1 = 鏃堕暱鏈煡锛? = 宸茬煡浣嗗涓嶄笂銆?
   static int _durationRank(Map item, int wantMs) {
     final ms = _candidateDurationMs(item);
     if (ms == null) return 1;
@@ -496,11 +496,11 @@ class LumeLyricLookup {
 
   static String _keyword(Song song, String title) {
     final artist = song.artist.trim();
-    final query = artist.isEmpty || artist == '未知歌手' ? title : '$title $artist';
+    final query = artist.isEmpty || artist == '鏈煡姝屾墜' ? title : '$title $artist';
     return Uri.encodeQueryComponent(query);
   }
 
-  /// 2 分：歌名完全一致；再加 2 分：歌手完全一致；加 1 分：歌手部分包含。
+  /// 2 鍒嗭細姝屽悕瀹屽叏涓€鑷达紱鍐嶅姞 2 鍒嗭細姝屾墜瀹屽叏涓€鑷达紱鍔?1 鍒嗭細姝屾墜閮ㄥ垎鍖呭惈銆?
   static int _score(Map item, Song song, String title) {
     var score = _titleScore(item['name']?.toString() ?? '', title);
     final artists = item['artists'];
@@ -555,12 +555,12 @@ class LumeLyricLookup {
     return score;
   }
 
-  /// 去掉括号里的版本/feat 标注与「 - xxx」后缀，用于歌名比较：
-  /// `IVORY TOWER (feat. SennaRin)` → `IVORY TOWER`。
+  /// 鍘绘帀鎷彿閲岀殑鐗堟湰/feat 鏍囨敞涓庛€?- xxx銆嶅悗缂€锛岀敤浜庢瓕鍚嶆瘮杈冿細
+  /// `IVORY TOWER (feat. SennaRin)` 鈫?`IVORY TOWER`銆?
   static String _coreTitle(String raw) {
     var text = raw;
-    text = text.replaceAll(RegExp(r'[\(\[（【][^\)\]）】]*[\)\]）】]'), ' ');
-    text = text.replaceAll(RegExp(r'\s*[-–—]\s*.*$'), ' ');
+    text = text.replaceAll(RegExp(r'[\(\[锛堛€怾[^\)\]锛夈€慮*[\)\]锛夈€慮'), ' ');
+    text = text.replaceAll(RegExp(r'\s*[-鈥撯€擼\s*.*$'), ' ');
     return text.trim();
   }
 
@@ -573,14 +573,14 @@ class LumeLyricLookup {
     return 0;
   }
 
-  static const String _artistSplit = r'[/、,&;]|\s+(?:feat\.?|ft\.?|x|vs\.?)\s+';
+  static const String _artistSplit = r'[/銆?&;]|\s+(?:feat\.?|ft\.?|x|vs\.?)\s+';
 
   static List<String> _artistNames(String raw) {
-    if (raw.trim() == '未知歌手') return const [];
+    if (raw.trim() == '鏈煡姝屾墜') return const [];
     return raw
         .split(RegExp(_artistSplit, caseSensitive: false))
         .map(_norm)
-        .where((n) => n.isNotEmpty && n != '未知歌手')
+        .where((n) => n.isNotEmpty && n != '鏈煡姝屾墜')
         .toList();
   }
 
@@ -600,7 +600,7 @@ class LumeLyricLookup {
   }
 
   static String _norm(String value) => value.toLowerCase().replaceAll(
-    RegExp(r'[\s\-_/（）()【】\[\]·.,，。!！?？]'),
+    RegExp(r'[\s\-_/锛堬級()銆愩€慭[\]路.,锛屻€?锛?锛焆'),
     '',
   );
 

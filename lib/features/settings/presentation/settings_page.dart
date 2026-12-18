@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -46,10 +46,10 @@ void _persistBool(
   unawaited(_doPersist(container, saveFn));
 }
 
-/// 音效子开关（均衡器/低音增强/环绕/平衡）专用：
-/// 原生侧每个效果都要求 `master && enabled`（MainActivity.kt applyEffects），
-/// 而总开关"音效增强"默认关闭且藏在另一组设置里，历史上用户只开子开关
-/// 会导致效果静默无效。这里在子开关打开时自动联动打开总开关。
+/// 闊虫晥瀛愬紑鍏筹紙鍧囪　鍣?浣庨煶澧炲己/鐜粫/骞宠　锛変笓鐢細
+/// 鍘熺敓渚ф瘡涓晥鏋滈兘瑕佹眰 `master && enabled`锛圡ainActivity.kt applyEffects锛夛紝
+/// 鑰屾€诲紑鍏?闊虫晥澧炲己"榛樿鍏抽棴涓旇棌鍦ㄥ彟涓€缁勮缃噷锛屽巻鍙蹭笂鐢ㄦ埛鍙紑瀛愬紑鍏?
+/// 浼氬鑷存晥鏋滈潤榛樻棤鏁堛€傝繖閲屽湪瀛愬紑鍏虫墦寮€鏃惰嚜鍔ㄨ仈鍔ㄦ墦寮€鎬诲紑鍏炽€?
 void _persistEffectBool(
   BuildContext context,
   StateProvider<bool> provider,
@@ -111,7 +111,7 @@ Future<void> _doPersist(
   } catch (_) {}
 }
 
-/// AudD 识别兜底配置弹窗：启用开关 + API token（空 = 公开试用 token）。
+/// AudD 璇嗗埆鍏滃簳閰嶇疆寮圭獥锛氬惎鐢ㄥ紑鍏?+ API token锛堢┖ = 鍏紑璇曠敤 token锛夈€?
 Future<void> _showAuddTokenDialog(BuildContext context) async {
   final container = ProviderScope.containerOf(context);
   final tokenCtrl = TextEditingController(
@@ -124,15 +124,15 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
       builder: (ctx, setDialogState) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('AudD 识别兜底'),
+        title: const Text('AudD 璇嗗埆鍏滃簳'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('启用 AudD 兜底'),
-              subtitle: const Text('插件识别失败或指纹模块不可用时，把录音片段上传 AudD 识别'),
+              title: const Text('鍚敤 AudD 鍏滃簳'),
+              subtitle: const Text('鎻掍欢璇嗗埆澶辫触鎴栨寚绾规ā鍧椾笉鍙敤鏃讹紝鎶婂綍闊崇墖娈典笂浼?AudD 璇嗗埆'),
               value: enabled,
               onChanged: (v) => setDialogState(() => enabled = v),
             ),
@@ -142,7 +142,7 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
               obscureText: true,
               decoration: const InputDecoration(
                 labelText: 'API Token',
-                hintText: '留空使用公开试用 token',
+                hintText: '鐣欑┖浣跨敤鍏紑璇曠敤 token',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -151,7 +151,7 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
+            child: const Text('鍙栨秷'),
           ),
           FilledButton(
             onPressed: () {
@@ -170,7 +170,7 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
               );
               Navigator.of(ctx).pop();
             },
-            child: const Text('保存'),
+            child: const Text('淇濆瓨'),
           ),
         ],
       ),
@@ -198,25 +198,25 @@ class SettingsPage extends ConsumerStatefulWidget {
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   SettingsCategory _activeCategory = SettingsCategory.appearance;
 
-  /// 水平滚动控制器：用于点击标签时将选中项自动居中
+  /// 姘村钩婊氬姩鎺у埗鍣細鐢ㄤ簬鐐瑰嚮鏍囩鏃跺皢閫変腑椤硅嚜鍔ㄥ眳涓?
   final ScrollController _tabScrollController = ScrollController();
 
-  /// 每个标签按钮的 GlobalKey，用于测量位置
+  /// 姣忎釜鏍囩鎸夐挳鐨?GlobalKey锛岀敤浜庢祴閲忎綅缃?
   final List<GlobalKey> _tabKeys = List.generate(
     SettingsCategory.values.length,
     (_) => GlobalKey(),
   );
 
   static const _categoryConfig = {
-    SettingsCategory.appearance: (icon: Icons.palette, label: '外观设置'),
-    SettingsCategory.playback: (icon: Icons.play_circle, label: '播放设置'),
-    SettingsCategory.musicSource: (icon: Icons.music_note, label: '音乐源'),
+    SettingsCategory.appearance: (icon: Icons.palette, label: '澶栬璁剧疆'),
+    SettingsCategory.playback: (icon: Icons.play_circle, label: '鎾斁璁剧疆'),
+    SettingsCategory.musicSource: (icon: Icons.music_note, label: '闊充箰婧?),
     SettingsCategory.accountLogin: (
       icon: Icons.account_circle_rounded,
-      label: '账号登录',
+      label: '璐﹀彿鐧诲綍',
     ),
-    SettingsCategory.storage: (icon: Icons.storage, label: '存储管理'),
-    SettingsCategory.about: (icon: Icons.info, label: '关于'),
+    SettingsCategory.storage: (icon: Icons.storage, label: '瀛樺偍绠＄悊'),
+    SettingsCategory.about: (icon: Icons.info, label: '鍏充簬'),
   };
 
   @override
@@ -225,7 +225,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     super.dispose();
   }
 
-  /// 点击标签后，将选中项平滑滚动到可视区域中央
+  /// 鐐瑰嚮鏍囩鍚庯紝灏嗛€変腑椤瑰钩婊戞粴鍔ㄥ埌鍙鍖哄煙涓ぎ
   void _scrollToActiveTab() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_tabScrollController.hasClients) return;
@@ -237,7 +237,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       final context = key.currentContext;
       if (context == null) return;
 
-      // 获取标签按钮的位置信息
+      // 鑾峰彇鏍囩鎸夐挳鐨勪綅缃俊鎭?
       final box = context.findRenderObject() as RenderBox?;
       if (box == null) return;
 
@@ -245,7 +245,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       final viewportWidth = _tabScrollController.position.viewportDimension;
       final currentScroll = _tabScrollController.offset;
 
-      // 计算需要滚动的距离，使按钮居中
+      // 璁＄畻闇€瑕佹粴鍔ㄧ殑璺濈锛屼娇鎸夐挳灞呬腑
       final targetOffset = currentScroll + buttonCenter - viewportWidth / 2;
       final clampedOffset = targetOffset.clamp(
         _tabScrollController.position.minScrollExtent,
@@ -288,7 +288,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: Row(
         children: [
           Text(
-            context.tr('设置'),
+            context.tr('璁剧疆'),
             style: TextStyle(
               fontSize: isTablet ? 26 : 22,
               fontWeight: FontWeight.bold,
@@ -305,7 +305,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       height: 48,
       child: Stack(
         children: [
-          // 标签列表（可横向滚动）
+          // 鏍囩鍒楄〃锛堝彲妯悜婊氬姩锛?
           ListView(
             controller: _tabScrollController,
             scrollDirection: Axis.horizontal,
@@ -542,7 +542,7 @@ void _showBottomPicker(
     ),
     builder: (context) {
       final maxHeight = MediaQuery.of(context).size.height * 0.6;
-      final emptyText = context.tr(emptyMessage ?? '暂无可选项');
+      final emptyText = context.tr(emptyMessage ?? '鏆傛棤鍙€夐」');
       return SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
@@ -626,29 +626,29 @@ Color _parseHexColor(String hex) {
   }
 }
 
-/// 主题模式对应的显示名（选择主题弹窗的选项文案）。
+/// 涓婚妯″紡瀵瑰簲鐨勬樉绀哄悕锛堥€夋嫨涓婚寮圭獥鐨勯€夐」鏂囨锛夈€?
 String _themeModeLabel(ThemeMode mode) => switch (mode) {
-  ThemeMode.dark => '深色主题',
-  ThemeMode.system => '跟随系统',
-  ThemeMode.light => '浅色主题',
+  ThemeMode.dark => '娣辫壊涓婚',
+  ThemeMode.system => '璺熼殢绯荤粺',
+  ThemeMode.light => '娴呰壊涓婚',
 };
 
-/// 选择主题弹窗的选项文案对应的主题模式。
+/// 閫夋嫨涓婚寮圭獥鐨勯€夐」鏂囨瀵瑰簲鐨勪富棰樻ā寮忋€?
 ThemeMode _themeModeFromLabel(String label) => switch (label) {
-  '深色主题' => ThemeMode.dark,
-  '跟随系统' => ThemeMode.system,
+  '娣辫壊涓婚' => ThemeMode.dark,
+  '璺熼殢绯荤粺' => ThemeMode.system,
   _ => ThemeMode.light,
 };
 
-/// 歌词语言模式值(follow / zh-CN / zh-TW)对应的显示名。
+/// 姝岃瘝璇█妯″紡鍊?follow / zh-CN / zh-TW)瀵瑰簲鐨勬樉绀哄悕銆?
 String _lyricLocaleModeLabel(String mode) {
   switch (mode) {
     case 'zh-CN':
-      return '简体中文';
+      return '绠€浣撲腑鏂?;
     case 'zh-TW':
-      return '繁體中文';
+      return '绻侀珨涓枃';
     default:
-      return '跟随界面';
+      return '璺熼殢鐣岄潰';
   }
 }
 
@@ -661,8 +661,8 @@ class _AppearanceContent extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 首屏分组同步构建，其余分组延后一帧：外观页仅「灵动岛歌词」一组就有
-        // 多项开关与滑块，全部和页面切换挤在同一帧会明显掉帧。
+        // 棣栧睆鍒嗙粍鍚屾鏋勫缓锛屽叾浣欏垎缁勫欢鍚庝竴甯э細澶栬椤典粎銆岀伒鍔ㄥ矝姝岃瘝銆嶄竴缁勫氨鏈?
+        // 澶氶」寮€鍏充笌婊戝潡锛屽叏閮ㄥ拰椤甸潰鍒囨崲鎸ゅ湪鍚屼竴甯т細鏄庢樉鎺夊抚銆?
         _SettingsSection(builder: _AppearanceSections.theme, deferred: false),
         _SettingsSection(builder: _AppearanceSections.dynamicIslandLyric),
         _SettingsSection(builder: _AppearanceSections.backgroundMode),
@@ -675,18 +675,18 @@ class _AppearanceContent extends ConsumerWidget {
 typedef _SettingsSectionBuilder =
     Widget Function(BuildContext context, WidgetRef ref, ThemeColors colors);
 
-/// 设置页里的一个分组槽位。
+/// 璁剧疆椤甸噷鐨勪竴涓垎缁勬Ы浣嶃€?
 ///
-/// 每个分组单独构建（独立 [Consumer]）：修改某个开关只重建该分组，
-/// 而不是整页（外观页里「基础外观」有 4 行开关、「灵动岛歌词」有多个滑块）。
-/// [deferred] 的分组会在下一帧才构建，把长页面的首帧构建拆成两帧，
-/// 避免进入设置页的那一帧超时掉帧。
+/// 姣忎釜鍒嗙粍鍗曠嫭鏋勫缓锛堢嫭绔?[Consumer]锛夛細淇敼鏌愪釜寮€鍏冲彧閲嶅缓璇ュ垎缁勶紝
+/// 鑰屼笉鏄暣椤碉紙澶栬椤甸噷銆屽熀纭€澶栬銆嶆湁 4 琛屽紑鍏炽€併€岀伒鍔ㄥ矝姝岃瘝銆嶆湁澶氫釜婊戝潡锛夈€?
+/// [deferred] 鐨勫垎缁勪細鍦ㄤ笅涓€甯ф墠鏋勫缓锛屾妸闀块〉闈㈢殑棣栧抚鏋勫缓鎷嗘垚涓ゅ抚锛?
+/// 閬垮厤杩涘叆璁剧疆椤电殑閭ｄ竴甯ц秴鏃舵帀甯с€?
 class _SettingsSection extends StatefulWidget {
   const _SettingsSection({required this.builder, this.deferred = true});
 
   final _SettingsSectionBuilder builder;
 
-  /// true：首帧先占位，下一帧再构建真实内容（用于首屏之外的分组）。
+  /// true锛氶甯у厛鍗犱綅锛屼笅涓€甯у啀鏋勫缓鐪熷疄鍐呭锛堢敤浜庨灞忎箣澶栫殑鍒嗙粍锛夈€?
   final bool deferred;
 
   @override
@@ -717,40 +717,40 @@ class _SettingsSectionState extends State<_SettingsSection> {
   }
 }
 
-/// 外观设置的各个分组（静态方法：由 [_SettingsSection] 单独调度构建）。
+/// 澶栬璁剧疆鐨勫悇涓垎缁勶紙闈欐€佹柟娉曪細鐢?[_SettingsSection] 鍗曠嫭璋冨害鏋勫缓锛夈€?
 abstract final class _AppearanceSections {
   static Widget theme(BuildContext context, WidgetRef ref, ThemeColors colors) {
     final themeMode = ref.watch(themeModeProvider);
     final platformBrightness = ref.watch(platformBrightnessProvider);
     final themeName = _themeModeLabel(themeMode);
-    // 跟随系统时把实际生效的亮/暗显示出来（CeruMusic 里只通过开关状态间接体现）
+    // 璺熼殢绯荤粺鏃舵妸瀹為檯鐢熸晥鐨勪寒/鏆楁樉绀哄嚭鏉ワ紙CeruMusic 閲屽彧閫氳繃寮€鍏崇姸鎬侀棿鎺ヤ綋鐜帮級
     final themeSubtitle = themeMode == ThemeMode.system
-        ? '跟随系统，当前为${isThemeModeLight(themeMode, platformBrightness) ? '浅色' : '深色'}'
-        : '选择应用的主题颜色';
+        ? '璺熼殢绯荤粺锛屽綋鍓嶄负${isThemeModeLight(themeMode, platformBrightness) ? '娴呰壊' : '娣辫壊'}'
+        : '閫夋嫨搴旂敤鐨勪富棰橀鑹?;
     final appLocale = ref.watch(appLocaleProvider);
     final lyricLocaleMode = ref.watch(lyricLocaleModeProvider);
     final primaryHex = ref.watch(themePrimaryColorProvider);
     final presetColors = [
-      ('#EC4949', 'Coda 红'),
-      ('#1DB954', 'Spotify 绿'),
-      ('#6366F1', '靛蓝'),
-      ('#3B82F6', '天蓝'),
-      ('#EC4899', '粉红'),
-      ('#F59E0B', '琥珀'),
-      ('#EF4444', '红色'),
-      ('#8B5CF6', '紫色'),
-      ('#14B8A6', '青绿'),
-      ('#F97316', '橙色'),
-      ('#06B6D4', '蓝绿'),
+      ('#EC4949', 'Coda 绾?),
+      ('#1DB954', 'Spotify 缁?),
+      ('#6366F1', '闈涜摑'),
+      ('#3B82F6', '澶╄摑'),
+      ('#EC4899', '绮夌孩'),
+      ('#F59E0B', '鐞ョ弨'),
+      ('#EF4444', '绾㈣壊'),
+      ('#8B5CF6', '绱壊'),
+      ('#14B8A6', '闈掔豢'),
+      ('#F97316', '姗欒壊'),
+      ('#06B6D4', '钃濈豢'),
     ];
     return _SettingGroup(
-      title: '基础外观',
-      subtitle: '主题和外观配置',
+      title: '鍩虹澶栬',
+      subtitle: '涓婚鍜屽瑙傞厤缃?,
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.palette,
-          title: '应用主题',
+          title: '搴旂敤涓婚',
           subtitle: themeSubtitle,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
@@ -767,8 +767,8 @@ abstract final class _AppearanceSections {
           onTap: () => _showBottomPicker(
             context,
             colors,
-            '选择主题',
-            const ['浅色主题', '深色主题', '跟随系统'],
+            '閫夋嫨涓婚',
+            const ['娴呰壊涓婚', '娣辫壊涓婚', '璺熼殢绯荤粺'],
             themeName,
             (v) {
               final container = ProviderScope.containerOf(context);
@@ -786,9 +786,9 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.color_lens,
-          title: '主题色',
+          title: '涓婚鑹?,
           subtitle:
-              '当前: ${presetColors.firstWhere((c) => c.$1 == primaryHex, orElse: () => (primaryHex, '自定义')).$2}',
+              '褰撳墠: ${presetColors.firstWhere((c) => c.$1 == primaryHex, orElse: () => (primaryHex, '鑷畾涔?)).$2}',
           trailing: Container(
             width: 24,
             height: 24,
@@ -805,8 +805,8 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.language,
-          title: '界面语言',
-          subtitle: '选择界面显示语言',
+          title: '鐣岄潰璇█',
+          subtitle: '閫夋嫨鐣岄潰鏄剧ず璇█',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -822,7 +822,7 @@ abstract final class _AppearanceSections {
           onTap: () => _showBottomPicker(
             context,
             colors,
-            '界面语言',
+            '鐣岄潰璇█',
             AppLocale.values.map((e) => e.label).toList(),
             appLocale.label,
             (v) {
@@ -841,8 +841,8 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.lyrics,
-          title: '歌词语言模式',
-          subtitle: '中文歌词的显示语言',
+          title: '姝岃瘝璇█妯″紡',
+          subtitle: '涓枃姝岃瘝鐨勬樉绀鸿瑷€',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -858,13 +858,13 @@ abstract final class _AppearanceSections {
           onTap: () => _showBottomPicker(
             context,
             colors,
-            '歌词语言模式',
-            ['跟随界面', '简体中文', '繁體中文'],
+            '姝岃瘝璇█妯″紡',
+            ['璺熼殢鐣岄潰', '绠€浣撲腑鏂?, '绻侀珨涓枃'],
             _lyricLocaleModeLabel(lyricLocaleMode),
             (v) {
-              final mode = v == '跟随界面'
+              final mode = v == '璺熼殢鐣岄潰'
                   ? 'follow'
-                  : (v == '简体中文' ? 'zh-CN' : 'zh-TW');
+                  : (v == '绠€浣撲腑鏂? ? 'zh-CN' : 'zh-TW');
               _persistString(
                 context,
                 lyricLocaleModeProvider,
@@ -908,7 +908,7 @@ abstract final class _AppearanceSections {
               ),
               const SizedBox(height: AppSpacing.md),
               Text(
-                context.tr('选择主题色'),
+                context.tr('閫夋嫨涓婚鑹?),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -980,20 +980,20 @@ abstract final class _AppearanceSections {
   ) {
     final bgMode = ref.watch(fullScreenBackgroundModeProvider);
     final modeLabels = {
-      FullScreenBackgroundMode.theme: '跟随主题',
-      FullScreenBackgroundMode.cover: '封面模糊',
-      FullScreenBackgroundMode.dark: '纯黑背景',
+      FullScreenBackgroundMode.theme: '璺熼殢涓婚',
+      FullScreenBackgroundMode.cover: '灏侀潰妯＄硦',
+      FullScreenBackgroundMode.dark: '绾粦鑳屾櫙',
     };
-    final currentLabel = modeLabels[bgMode] ?? '跟随主题';
+    final currentLabel = modeLabels[bgMode] ?? '璺熼殢涓婚';
     return _SettingGroup(
-      title: '全屏播放背景',
-      subtitle: '全屏播放页面的背景模式',
+      title: '鍏ㄥ睆鎾斁鑳屾櫙',
+      subtitle: '鍏ㄥ睆鎾斁椤甸潰鐨勮儗鏅ā寮?,
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.wallpaper,
-          title: '背景模式',
-          subtitle: '当前: $currentLabel',
+          title: '鑳屾櫙妯″紡',
+          subtitle: '褰撳墠: $currentLabel',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1009,14 +1009,14 @@ abstract final class _AppearanceSections {
           onTap: () => _showBottomPicker(
             context,
             colors,
-            '背景模式',
-            ['跟随主题', '封面模糊', '纯黑背景'],
+            '鑳屾櫙妯″紡',
+            ['璺熼殢涓婚', '灏侀潰妯＄硦', '绾粦鑳屾櫙'],
             currentLabel,
             (v) {
               final map = {
-                '跟随主题': FullScreenBackgroundMode.theme,
-                '封面模糊': FullScreenBackgroundMode.cover,
-                '纯黑背景': FullScreenBackgroundMode.dark,
+                '璺熼殢涓婚': FullScreenBackgroundMode.theme,
+                '灏侀潰妯＄硦': FullScreenBackgroundMode.cover,
+                '绾粦鑳屾櫙': FullScreenBackgroundMode.dark,
               };
               final container = ProviderScope.containerOf(context);
               container.read(fullScreenBackgroundModeProvider.notifier).state =
@@ -1025,7 +1025,7 @@ abstract final class _AppearanceSections {
                 _doPersist(
                   container,
                   (s) => s.setFullScreenBgMode(
-                    v == '纯黑背景' ? 'dark' : (v == '跟随主题' ? 'theme' : 'cover'),
+                    v == '绾粦鑳屾櫙' ? 'dark' : (v == '璺熼殢涓婚' ? 'theme' : 'cover'),
                   ),
                 ),
               );
@@ -1045,14 +1045,14 @@ abstract final class _AppearanceSections {
     final bgAnimation = ref.watch(appearanceBgAnimationProvider);
     final routePreload = ref.watch(routePreloadEnabledProvider);
     return _SettingGroup(
-      title: '全屏播放-性能优化',
-      subtitle: '控制全屏播放器的视觉效果和性能',
+      title: '鍏ㄥ睆鎾斁-鎬ц兘浼樺寲',
+      subtitle: '鎺у埗鍏ㄥ睆鎾斁鍣ㄧ殑瑙嗚鏁堟灉鍜屾€ц兘',
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.animation,
-          title: '跳动歌词',
-          subtitle: '使用弹簧引擎效果跳动歌词、占用更高的性能',
+          title: '璺冲姩姝岃瘝',
+          subtitle: '浣跨敤寮圭哀寮曟搸鏁堟灉璺冲姩姝岃瘝銆佸崰鐢ㄦ洿楂樼殑鎬ц兘',
           trailing: Switch(
             value: jumpLyric,
             onChanged: (v) => _persistBool(
@@ -1069,8 +1069,8 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.motion_photos_on,
-          title: '背景动画',
-          subtitle: '启用布朗运动背景动画、占用更高的性能',
+          title: '鑳屾櫙鍔ㄧ敾',
+          subtitle: '鍚敤甯冩湕杩愬姩鑳屾櫙鍔ㄧ敾銆佸崰鐢ㄦ洿楂樼殑鎬ц兘',
           trailing: Switch(
             value: bgAnimation,
             onChanged: (v) => _persistBool(
@@ -1087,8 +1087,8 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.route,
-          title: '路由预加载',
-          subtitle: '空闲时预加载页面组件，提升页面切换速度',
+          title: '璺敱棰勫姞杞?,
+          subtitle: '绌洪棽鏃堕鍔犺浇椤甸潰缁勪欢锛屾彁鍗囬〉闈㈠垏鎹㈤€熷害',
           trailing: Switch(
             value: routePreload,
             onChanged: (v) {
@@ -1125,23 +1125,23 @@ abstract final class _AppearanceSections {
     final isIOS = Platform.isIOS;
     final unavailable = isIOS && !status.supported;
     final permissionHint = needPermission
-        ? (isIOS ? '当前设备暂不支持画中画歌词' : '需要「在其他应用上层显示」权限，开启时会跳转到授权页')
+        ? (isIOS ? '褰撳墠璁惧鏆備笉鏀寔鐢讳腑鐢绘瓕璇? : '闇€瑕併€屽湪鍏朵粬搴旂敤涓婂眰鏄剧ず銆嶆潈闄愶紝寮€鍚椂浼氳烦杞埌鎺堟潈椤?)
         : (isIOS
               ? (unavailable
-                    ? '当前设备不支持画中画歌词（需要 iOS 16 及以上）'
-                    : '开启后在系统画中画窗口中实时显示歌词，可边使用其他应用边查看')
-              : '开启后在灵动岛或顶部胶囊中实时显示歌词');
+                    ? '褰撳墠璁惧涓嶆敮鎸佺敾涓敾姝岃瘝锛堥渶瑕?iOS 16 鍙婁互涓婏級'
+                    : '寮€鍚悗鍦ㄧ郴缁熺敾涓敾绐楀彛涓疄鏃舵樉绀烘瓕璇嶏紝鍙竟浣跨敤鍏朵粬搴旂敤杈规煡鐪?)
+              : '寮€鍚悗鍦ㄧ伒鍔ㄥ矝鎴栭《閮ㄨ兌鍥婁腑瀹炴椂鏄剧ず姝岃瘝');
 
     return _SettingGroup(
-      title: isIOS ? '画中画歌词' : '灵动岛歌词',
+      title: isIOS ? '鐢讳腑鐢绘瓕璇? : '鐏靛姩宀涙瓕璇?,
       subtitle: isIOS
-          ? '离开 Lume 后也能在系统画中画窗口中查看同步歌词；字号固定，画框宽度只随可见行数变化，超长单行自动横向滚动'
-          : '在屏幕顶部居中的灵动胶囊中显示歌词，点击可展开查看多行',
+          ? '绂诲紑 Lume 鍚庝篃鑳藉湪绯荤粺鐢讳腑鐢荤獥鍙ｄ腑鏌ョ湅鍚屾姝岃瘝锛涘瓧鍙峰浐瀹氾紝鐢绘瀹藉害鍙殢鍙琛屾暟鍙樺寲锛岃秴闀垮崟琛岃嚜鍔ㄦí鍚戞粴鍔?
+          : '鍦ㄥ睆骞曢《閮ㄥ眳涓殑鐏靛姩鑳跺泭涓樉绀烘瓕璇嶏紝鐐瑰嚮鍙睍寮€鏌ョ湅澶氳',
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.music_note,
-          title: isIOS ? '启用画中画歌词' : '启用灵动岛歌词',
+          title: isIOS ? '鍚敤鐢讳腑鐢绘瓕璇? : '鍚敤鐏靛姩宀涙瓕璇?,
           subtitle: permissionHint,
           trailing: Switch(
             value: unavailable ? false : s.enable,
@@ -1165,8 +1165,8 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.translate,
-          title: '显示翻译',
-          subtitle: isIOS ? '在当前歌词下方显示翻译（每条译文另占一行，并计入画框宽度）' : '在当前歌词下方显示翻译',
+          title: '鏄剧ず缈昏瘧',
+          subtitle: isIOS ? '鍦ㄥ綋鍓嶆瓕璇嶄笅鏂规樉绀虹炕璇戯紙姣忔潯璇戞枃鍙﹀崰涓€琛岋紝骞惰鍏ョ敾妗嗗搴︼級' : '鍦ㄥ綋鍓嶆瓕璇嶄笅鏂规樉绀虹炕璇?,
           trailing: Switch(
             value: s.showTranslation,
             onChanged: (v) => update((cur) => cur.copyWith(showTranslation: v)),
@@ -1178,15 +1178,15 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.format_list_numbered,
-          title: isIOS ? '画中画显示行数' : '展开显示行数',
+          title: isIOS ? '鐢讳腑鐢绘樉绀鸿鏁? : '灞曞紑鏄剧ず琛屾暟',
           subtitle: isIOS
-              ? '画中画最多显示的主歌词行数（1-3）；开启翻译时每条译文另占一行，行数越多画框越宽，字号固定'
-              : '点击灵动岛/胶囊展开后最多显示的行数',
+              ? '鐢讳腑鐢绘渶澶氭樉绀虹殑涓绘瓕璇嶈鏁帮紙1-3锛夛紱寮€鍚炕璇戞椂姣忔潯璇戞枃鍙﹀崰涓€琛岋紝琛屾暟瓒婂鐢绘瓒婂锛屽瓧鍙峰浐瀹?
+              : '鐐瑰嚮鐏靛姩宀?鑳跺泭灞曞紑鍚庢渶澶氭樉绀虹殑琛屾暟',
           value: s.maxLineNum.toDouble(),
           min: 1,
           max: 3,
           divisions: 2,
-          valueLabel: '${s.maxLineNum} 行',
+          valueLabel: '${s.maxLineNum} 琛?,
           colors: colors,
           onChanged: (v) =>
               update((cur) => cur.copyWith(maxLineNum: v.round())),
@@ -1195,8 +1195,8 @@ abstract final class _AppearanceSections {
           _SettingDivider(colors: colors),
           _SettingSlider(
             icon: Icons.format_size,
-            title: '字体大小',
-            subtitle: '灵动胶囊内歌词字号',
+            title: '瀛椾綋澶у皬',
+            subtitle: '鐏靛姩鑳跺泭鍐呮瓕璇嶅瓧鍙?,
             value: s.fontSize,
             min: 12,
             max: 22,
@@ -1209,10 +1209,10 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.opacity,
-          title: '背景不透明度',
+          title: '鑳屾櫙涓嶉€忔槑搴?,
           subtitle: isIOS
-              ? '从纯黑（100%）到完全透明（0%），按 1% 调节；实际悬浮效果由系统画中画呈现'
-              : '灵动胶囊黑色背景的不透明度',
+              ? '浠庣函榛戯紙100%锛夊埌瀹屽叏閫忔槑锛?%锛夛紝鎸?1% 璋冭妭锛涘疄闄呮偓娴晥鏋滅敱绯荤粺鐢讳腑鐢诲憟鐜?
+              : '鐏靛姩鑳跺泭榛戣壊鑳屾櫙鐨勪笉閫忔槑搴?,
           value: s.opacityPercent.toDouble(),
           min: 0,
           max: 100,
@@ -1225,14 +1225,14 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.colorize,
-          title: '已播放颜色',
-          subtitle: '当前歌词行的颜色',
+          title: '宸叉挱鏀鹃鑹?,
+          subtitle: '褰撳墠姝岃瘝琛岀殑棰滆壊',
           trailing: _colorSwatch(s.playedColor, colors),
           colors: colors,
           onTap: () => _showDynamicIslandColorPicker(
             context,
             colors,
-            '已播放颜色',
+            '宸叉挱鏀鹃鑹?,
             _lyricColorPresets,
             s.playedColor,
             (v) => update((cur) => cur.copyWith(playedColor: v)),
@@ -1241,14 +1241,14 @@ abstract final class _AppearanceSections {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.text_fields,
-          title: '未播放颜色',
-          subtitle: '非当前歌词行的颜色',
+          title: '鏈挱鏀鹃鑹?,
+          subtitle: '闈炲綋鍓嶆瓕璇嶈鐨勯鑹?,
           trailing: _colorSwatch(s.unplayColor, colors),
           colors: colors,
           onTap: () => _showDynamicIslandColorPicker(
             context,
             colors,
-            '未播放颜色',
+            '鏈挱鏀鹃鑹?,
             _lyricColorPresets,
             s.unplayColor,
             (v) => update((cur) => cur.copyWith(unplayColor: v)),
@@ -1259,7 +1259,7 @@ abstract final class _AppearanceSections {
   }
 }
 
-/// 带标题、数值与滑块的设置行（滑块独占一行，避免与右侧文字挤在一起）。
+/// 甯︽爣棰樸€佹暟鍊间笌婊戝潡鐨勮缃锛堟粦鍧楃嫭鍗犱竴琛岋紝閬垮厤涓庡彸渚ф枃瀛楁尋鍦ㄤ竴璧凤級銆?
 class _SettingSlider extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -1337,28 +1337,28 @@ class _SettingSlider extends StatelessWidget {
   }
 }
 
-/// 灵动岛歌词可用的颜色预设。
+/// 鐏靛姩宀涙瓕璇嶅彲鐢ㄧ殑棰滆壊棰勮銆?
 const _lyricColorPresets = <(String, int)>[
-  ('经典绿', 0xFF07C556),
-  ('薄荷绿', 0xFF1DB954),
-  ('天蓝', 0xFF3B82F6),
-  ('靛蓝', 0xFF6366F1),
-  ('粉红', 0xFFEC4899),
-  ('红色', 0xFFEF4444),
-  ('琥珀', 0xFFF59E0B),
-  ('紫色', 0xFF8B5CF6),
-  ('白色', 0xFFFFFFFF),
-  ('浅灰', 0xFFBDBDBD),
+  ('缁忓吀缁?, 0xFF07C556),
+  ('钖勮嵎缁?, 0xFF1DB954),
+  ('澶╄摑', 0xFF3B82F6),
+  ('闈涜摑', 0xFF6366F1),
+  ('绮夌孩', 0xFFEC4899),
+  ('绾㈣壊', 0xFFEF4444),
+  ('鐞ョ弨', 0xFFF59E0B),
+  ('绱壊', 0xFF8B5CF6),
+  ('鐧借壊', 0xFFFFFFFF),
+  ('娴呯伆', 0xFFBDBDBD),
 ];
 
-/// 阴影颜色预设（保留给其它设置界面复用）。
+/// 闃村奖棰滆壊棰勮锛堜繚鐣欑粰鍏跺畠璁剧疆鐣岄潰澶嶇敤锛夈€?
 const _shadowColorPresets = <(String, int)>[
-  ('无阴影', 0x00000000),
-  ('淡阴影', 0x66000000),
-  ('标准阴影', 0x99000000),
-  ('浓阴影', 0xCC000000),
-  ('白色描边', 0x99FFFFFF),
-  ('主题蓝', 0x993B82F6),
+  ('鏃犻槾褰?, 0x00000000),
+  ('娣￠槾褰?, 0x66000000),
+  ('鏍囧噯闃村奖', 0x99000000),
+  ('娴撻槾褰?, 0xCC000000),
+  ('鐧借壊鎻忚竟', 0x99FFFFFF),
+  ('涓婚钃?, 0x993B82F6),
 ];
 
 Widget _colorSwatch(int argb, ThemeColors colors) {
@@ -1511,14 +1511,14 @@ class _PlaybackContent extends ConsumerWidget {
     final multiAppPlayback = ref.watch(multiAppPlaybackProvider);
     final notificationEnabled = ref.watch(notificationEnabledProvider);
     return _SettingGroup(
-      title: '播放设置',
-      subtitle: '播放行为和音频输出配置',
+      title: '鎾斁璁剧疆',
+      subtitle: '鎾斁琛屼负鍜岄煶棰戣緭鍑洪厤缃?,
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.trending_down,
-          title: '音质自动降级',
-          subtitle: '当前音质失败时依次尝试更低音质，再自动换源',
+          title: '闊宠川鑷姩闄嶇骇',
+          subtitle: '褰撳墠闊宠川澶辫触鏃朵緷娆″皾璇曟洿浣庨煶璐紝鍐嶈嚜鍔ㄦ崲婧?,
           trailing: Switch(
             value: autoQualityDowngrade,
             onChanged: (v) => _persistBool(
@@ -1535,8 +1535,8 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.autorenew,
-          title: '自动播放',
-          subtitle: '启动时自动继续播放上次歌曲',
+          title: '鑷姩鎾斁',
+          subtitle: '鍚姩鏃惰嚜鍔ㄧ户缁挱鏀句笂娆℃瓕鏇?,
           trailing: Switch(
             value: autoPlay,
             onChanged: (v) {
@@ -1552,8 +1552,8 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.restore,
-          title: '记住播放进度',
-          subtitle: '退出后再次打开时继续上次进度',
+          title: '璁颁綇鎾斁杩涘害',
+          subtitle: '閫€鍑哄悗鍐嶆鎵撳紑鏃剁户缁笂娆¤繘搴?,
           trailing: Switch(
             value: rememberProgress,
             onChanged: (v) {
@@ -1569,8 +1569,8 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.multitrack_audio,
-          title: '允许多应用同时播放',
-          subtitle: '开启后可与其他应用同时播放声音，如看视频或打游戏时继续听歌',
+          title: '鍏佽澶氬簲鐢ㄥ悓鏃舵挱鏀?,
+          subtitle: '寮€鍚悗鍙笌鍏朵粬搴旂敤鍚屾椂鎾斁澹伴煶锛屽鐪嬭棰戞垨鎵撴父鎴忔椂缁х画鍚瓕',
           trailing: Switch(
             value: multiAppPlayback,
             onChanged: (v) {
@@ -1579,7 +1579,7 @@ class _PlaybackContent extends ConsumerWidget {
               unawaited(_doPersist(container, (s) => s.setMultiAppPlayback(v)));
               if (isAudioServiceReady) {
                 audioHandler.setMultiAppPlayback(v).catchError((Object e) {
-                  debugPrint('切换多应用同播失败: $e');
+                  debugPrint('鍒囨崲澶氬簲鐢ㄥ悓鎾け璐? $e');
                 });
               }
             },
@@ -1591,8 +1591,8 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.notifications,
-          title: '播放通知',
-          subtitle: '显示播放状态通知',
+          title: '鎾斁閫氱煡',
+          subtitle: '鏄剧ず鎾斁鐘舵€侀€氱煡',
           trailing: Switch(
             value: notificationEnabled,
             onChanged: (v) {
@@ -1626,14 +1626,14 @@ class _PlaybackContent extends ConsumerWidget {
     ];
     final isCustom = customPresets.any((p) => p['name'] == eqPreset);
     return _SettingGroup(
-      title: '音频均衡器',
-      subtitle: '调节音频频段增益 (Professional EQ)',
+      title: '闊抽鍧囪　鍣?,
+      subtitle: '璋冭妭闊抽棰戞澧炵泭 (Professional EQ)',
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.tune,
-          title: '均衡器',
-          subtitle: equalizerEnabled ? '开启' : '关闭',
+          title: '鍧囪　鍣?,
+          subtitle: equalizerEnabled ? '寮€鍚? : '鍏抽棴',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1651,7 +1651,7 @@ class _PlaybackContent extends ConsumerWidget {
               TextButton(
                 onPressed: () => _resetEqualizer(context),
                 child: Text(
-                  context.tr('重置'),
+                  context.tr('閲嶇疆'),
                   style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
               ),
@@ -1662,8 +1662,8 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.graphic_eq,
-          title: '均衡器预设',
-          subtitle: '选择预设均衡器方案',
+          title: '鍧囪　鍣ㄩ璁?,
+          subtitle: '閫夋嫨棰勮鍧囪　鍣ㄦ柟妗?,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1679,7 +1679,7 @@ class _PlaybackContent extends ConsumerWidget {
           onTap: () => _showBottomPicker(
             context,
             colors,
-            '均衡器预设',
+            '鍧囪　鍣ㄩ璁?,
             allPresetNames,
             eqPreset,
             (v) => _applyEqPreset(context, v),
@@ -1742,7 +1742,7 @@ class _PlaybackContent extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
                 child: Text(
-                  context.tr('保存预设'),
+                  context.tr('淇濆瓨棰勮'),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -1760,7 +1760,7 @@ class _PlaybackContent extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
                 child: Text(
-                  context.tr('导出配置'),
+                  context.tr('瀵煎嚭閰嶇疆'),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -1778,7 +1778,7 @@ class _PlaybackContent extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                 ),
                 child: Text(
-                  context.tr('导入配置'),
+                  context.tr('瀵煎叆閰嶇疆'),
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -1802,7 +1802,7 @@ class _PlaybackContent extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
                   child: Text(
-                    context.tr('保存到当前预设'),
+                    context.tr('淇濆瓨鍒板綋鍓嶉璁?),
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
@@ -1821,7 +1821,7 @@ class _PlaybackContent extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
                   child: Text(
-                    context.tr('删除预设'),
+                    context.tr('鍒犻櫎棰勮'),
                     maxLines: 1,
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
@@ -1925,13 +1925,13 @@ class _PlaybackContent extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          context.tr('保存为新预设'),
+          context.tr('淇濆瓨涓烘柊棰勮'),
           style: TextStyle(color: colors.textPrimary),
         ),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
-            hintText: context.tr('输入预设名称'),
+            hintText: context.tr('杈撳叆棰勮鍚嶇О'),
             hintStyle: TextStyle(color: colors.textHint),
             enabledBorder: UnderlineInputBorder(
               borderSide: BorderSide(color: colors.divider),
@@ -1946,7 +1946,7 @@ class _PlaybackContent extends ConsumerWidget {
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
-              context.tr('取消'),
+              context.tr('鍙栨秷'),
               style: TextStyle(color: colors.textHint),
             ),
           ),
@@ -1958,7 +1958,7 @@ class _PlaybackContent extends ConsumerWidget {
               _saveNewPreset(context, name);
             },
             child: Text(
-              context.tr('保存'),
+              context.tr('淇濆瓨'),
               style: TextStyle(color: colors.primary),
             ),
           ),
@@ -1972,7 +1972,7 @@ class _PlaybackContent extends ConsumerWidget {
     if (kBuiltInPresets.any((p) => p.name == name)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('"$name" 是内置预设名称')),
+          content: Text(context.tr('"$name" 鏄唴缃璁惧悕绉?)),
           backgroundColor: Colors.orange,
         ),
       );
@@ -1984,7 +1984,7 @@ class _PlaybackContent extends ConsumerWidget {
     if (customPresets.any((p) => p['name'] == name)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('预设 "$name" 已存在')),
+          content: Text(context.tr('棰勮 "$name" 宸插瓨鍦?)),
           backgroundColor: Colors.orange,
         ),
       );
@@ -2009,7 +2009,7 @@ class _PlaybackContent extends ConsumerWidget {
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.tr('预设保存成功')),
+        content: Text(context.tr('棰勮淇濆瓨鎴愬姛')),
         backgroundColor: Colors.green,
       ),
     );
@@ -2040,7 +2040,7 @@ class _PlaybackContent extends ConsumerWidget {
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.tr('已保存当前值到预设 "$presetName"')),
+        content: Text(context.tr('宸蹭繚瀛樺綋鍓嶅€煎埌棰勮 "$presetName"')),
         backgroundColor: Colors.green,
       ),
     );
@@ -2056,12 +2056,12 @@ class _PlaybackContent extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('删除预设')),
-        content: Text(context.tr('确定要删除预设 "$presetName" 吗？')),
+        title: Text(context.tr('鍒犻櫎棰勮')),
+        content: Text(context.tr('纭畾瑕佸垹闄ら璁?"$presetName" 鍚楋紵')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消')),
+            child: Text(context.tr('鍙栨秷')),
           ),
           TextButton(
             onPressed: () {
@@ -2072,25 +2072,25 @@ class _PlaybackContent extends ConsumerWidget {
               container.read(equalizerCustomPresetsProvider.notifier).state =
                   updated;
               container.read(equalizerPresetProvider.notifier).state =
-                  'Flat(原声)';
+                  'Flat(鍘熷０)';
               container.read(equalizerBandsProvider.notifier).state =
                   List.filled(10, 0.0);
               unawaited(
                 _doPersist(container, (s) async {
                   await s.setEqualizerCustomPresets(jsonEncode(updated));
-                  await s.setEqualizerPreset('Flat(原声)');
+                  await s.setEqualizerPreset('Flat(鍘熷０)');
                   await s.setEqualizerBands(jsonEncode(List.filled(10, 0.0)));
                 }),
               );
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(context.tr('预设 "$presetName" 已删除')),
+                  content: Text(context.tr('棰勮 "$presetName" 宸插垹闄?)),
                   backgroundColor: Colors.green,
                 ),
               );
             },
             child: Text(
-              context.tr('删除'),
+              context.tr('鍒犻櫎'),
               style: const TextStyle(color: Colors.red),
             ),
           ),
@@ -2114,7 +2114,7 @@ class _PlaybackContent extends ConsumerWidget {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('均衡器配置已导出')),
+            content: Text(context.tr('鍧囪　鍣ㄩ厤缃凡瀵煎嚭')),
             backgroundColor: colors.primary,
           ),
         );
@@ -2122,7 +2122,7 @@ class _PlaybackContent extends ConsumerWidget {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('导出失败: $e')),
+            content: Text(context.tr('瀵煎嚭澶辫触: $e')),
             backgroundColor: Colors.red,
           ),
         );
@@ -2184,7 +2184,7 @@ class _PlaybackContent extends ConsumerWidget {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('均衡器配置导入成功')),
+            content: Text(context.tr('鍧囪　鍣ㄩ厤缃鍏ユ垚鍔?)),
             backgroundColor: colors.primary,
           ),
         );
@@ -2192,7 +2192,7 @@ class _PlaybackContent extends ConsumerWidget {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.tr('导入失败: $e')),
+            content: Text(context.tr('瀵煎叆澶辫触: $e')),
             backgroundColor: Colors.red,
           ),
         );
@@ -2212,17 +2212,17 @@ class _PlaybackContent extends ConsumerWidget {
     final surroundMode = ref.watch(surroundModeProvider);
     final balanceEnabled = ref.watch(balanceEnabledProvider);
     final balanceValue = ref.watch(balanceValueProvider);
-    final surroundLabels = {'small': '小房间', 'medium': '中厅堂', 'large': '大教堂'};
-    final bassPresetLabels = {'light': '轻度', 'medium': '中度', 'heavy': '重度'};
+    final surroundLabels = {'small': '灏忔埧闂?, 'medium': '涓巺鍫?, 'large': '澶ф暀鍫?};
+    final bassPresetLabels = {'light': '杞诲害', 'medium': '涓害', 'heavy': '閲嶅害'};
     return _SettingGroup(
-      title: '高级音效处理',
-      subtitle: '低音增强、环绕音效、声道平衡',
+      title: '楂樼骇闊虫晥澶勭悊',
+      subtitle: '浣庨煶澧炲己銆佺幆缁曢煶鏁堛€佸０閬撳钩琛?,
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.graphic_eq,
-          title: '音效增强',
-          subtitle: '启用高级音效处理',
+          title: '闊虫晥澧炲己',
+          subtitle: '鍚敤楂樼骇闊虫晥澶勭悊',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2240,7 +2240,7 @@ class _PlaybackContent extends ConsumerWidget {
               TextButton(
                 onPressed: () => _resetAudioEffects(context),
                 child: Text(
-                  context.tr('重置全部'),
+                  context.tr('閲嶇疆鍏ㄩ儴'),
                   style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
               ),
@@ -2251,10 +2251,10 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.speaker,
-          title: '低音增强 (Bass Boost)',
+          title: '浣庨煶澧炲己 (Bass Boost)',
           subtitle: bassBoostEnabled
-              ? '增益 ${bassBoostGain.toInt()}dB · ${bassPresetLabels[bassBoostPreset] ?? bassBoostPreset}'
-              : '关闭',
+              ? '澧炵泭 ${bassBoostGain.toInt()}dB 路 ${bassPresetLabels[bassBoostPreset] ?? bassBoostPreset}'
+              : '鍏抽棴',
           trailing: Switch(
             value: bassBoostEnabled,
             onChanged: (v) => _persistEffectBool(
@@ -2272,7 +2272,7 @@ class _PlaybackContent extends ConsumerWidget {
           _SettingDivider(colors: colors),
           _SettingRow(
             icon: Icons.speaker,
-            title: '低频增益',
+            title: '浣庨澧炵泭',
             subtitle: '${bassBoostGain.toInt()}dB',
             trailing: SizedBox(
               width: 120,
@@ -2295,8 +2295,8 @@ class _PlaybackContent extends ConsumerWidget {
           _SettingDivider(colors: colors),
           _SettingRow(
             icon: Icons.tune,
-            title: '低音预设',
-            subtitle: '选择低音增强预设',
+            title: '浣庨煶棰勮',
+            subtitle: '閫夋嫨浣庨煶澧炲己棰勮',
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2314,11 +2314,11 @@ class _PlaybackContent extends ConsumerWidget {
             onTap: () => _showBottomPicker(
               context,
               colors,
-              '低音预设',
-              ['轻度', '中度', '重度'],
-              bassPresetLabels[bassBoostPreset] ?? '中度',
+              '浣庨煶棰勮',
+              ['杞诲害', '涓害', '閲嶅害'],
+              bassPresetLabels[bassBoostPreset] ?? '涓害',
               (v) {
-                final map = {'轻度': 'light', '中度': 'medium', '重度': 'heavy'};
+                final map = {'杞诲害': 'light', '涓害': 'medium', '閲嶅害': 'heavy'};
                 final gainMap = {'light': 3.0, 'medium': 6.0, 'heavy': 9.0};
                 _persistString(
                   context,
@@ -2339,10 +2339,10 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.surround_sound,
-          title: '环绕音效 (Surround)',
+          title: '鐜粫闊虫晥 (Surround)',
           subtitle: surroundEnabled
               ? surroundLabels[surroundMode] ?? surroundMode
-              : '关闭',
+              : '鍏抽棴',
           trailing: Switch(
             value: surroundEnabled,
             onChanged: (v) => _persistEffectBool(
@@ -2360,8 +2360,8 @@ class _PlaybackContent extends ConsumerWidget {
           _SettingDivider(colors: colors),
           _SettingRow(
             icon: Icons.surround_sound,
-            title: '环境模拟',
-            subtitle: '模拟 5.1/7.1 虚拟声场与环境混响',
+            title: '鐜妯℃嫙',
+            subtitle: '妯℃嫙 5.1/7.1 铏氭嫙澹板満涓庣幆澧冩贩鍝?,
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2377,14 +2377,14 @@ class _PlaybackContent extends ConsumerWidget {
             onTap: () => _showBottomPicker(
               context,
               colors,
-              '环绕模式',
-              ['小房间', '中厅堂', '大教堂'],
-              surroundLabels[surroundMode] ?? '小房间',
+              '鐜粫妯″紡',
+              ['灏忔埧闂?, '涓巺鍫?, '澶ф暀鍫?],
+              surroundLabels[surroundMode] ?? '灏忔埧闂?,
               (v) {
                 final modeMap = {
-                  '小房间': 'small',
-                  '中厅堂': 'medium',
-                  '大教堂': 'large',
+                  '灏忔埧闂?: 'small',
+                  '涓巺鍫?: 'medium',
+                  '澶ф暀鍫?: 'large',
                 };
                 _persistString(
                   context,
@@ -2399,14 +2399,14 @@ class _PlaybackContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.balance,
-          title: '声道平衡 (Balance)',
+          title: '澹伴亾骞宠　 (Balance)',
           subtitle: balanceEnabled
               ? (balanceValue == 0
-                    ? '居中'
+                    ? '灞呬腑'
                     : balanceValue < 0
-                    ? '左 ${((-balanceValue) * 100).toInt()}%'
-                    : '右 ${(balanceValue * 100).toInt()}%')
-              : '关闭',
+                    ? '宸?${((-balanceValue) * 100).toInt()}%'
+                    : '鍙?${(balanceValue * 100).toInt()}%')
+              : '鍏抽棴',
           trailing: Switch(
             value: balanceEnabled,
             onChanged: (v) => _persistEffectBool(
@@ -2424,12 +2424,12 @@ class _PlaybackContent extends ConsumerWidget {
           _SettingDivider(colors: colors),
           _SettingRow(
             icon: Icons.balance,
-            title: '平衡调节',
+            title: '骞宠　璋冭妭',
             subtitle: balanceValue == 0
-                ? '居中'
+                ? '灞呬腑'
                 : balanceValue < 0
-                ? '左 ${((-balanceValue) * 100).toInt()}%'
-                : '右 ${(balanceValue * 100).toInt()}%',
+                ? '宸?${((-balanceValue) * 100).toInt()}%'
+                : '鍙?${(balanceValue * 100).toInt()}%',
             trailing: SizedBox(
               width: 120,
               child: Slider(
@@ -2462,7 +2462,7 @@ class _PlaybackContent extends ConsumerWidget {
                 ),
                 const SizedBox(width: 24),
                 Text(
-                  '😐',
+                  '馃槓',
                   style: TextStyle(fontSize: 20, color: colors.textPrimary),
                 ),
                 const SizedBox(width: 24),
@@ -2485,7 +2485,7 @@ class _PlaybackContent extends ConsumerWidget {
                 (s) => s.setBalanceValue(0.0),
               ),
               child: Text(
-                context.tr('居中校准'),
+                context.tr('灞呬腑鏍″噯'),
                 style: TextStyle(fontSize: 12, color: colors.primary),
               ),
             ),
@@ -2528,13 +2528,13 @@ class _MusicSourceContent extends ConsumerWidget {
     final storedMusicSource = ref.watch(musicSourceProvider);
     final sourceQuality = ref.watch(sourceQualityProvider);
     final globalQuality = ref.watch(globalQualityProvider);
-    // 与全屏播放页保持一致：音质列表只取插件声明，插件未声明时不显示音质选项
+    // 涓庡叏灞忔挱鏀鹃〉淇濇寔涓€鑷达細闊宠川鍒楄〃鍙彇鎻掍欢澹版槑锛屾彃浠舵湭澹版槑鏃朵笉鏄剧ず闊宠川閫夐」
     final musicSourceManager = ref.watch(musicSourceManagerProvider);
     final pluginSources = ref.watch(pluginSupportedSourcesProvider);
     final pluginInit = ref.watch(pluginInitializedProvider);
     final v2PluginInit = ref.watch(v2PluginInitializedProvider);
     ref.watch(v2RoutingRevisionProvider);
-    // 插件尚未初始化完成时列表可能暂时为空，此时不能把已保存的选择误判为失效。
+    // 鎻掍欢灏氭湭鍒濆鍖栧畬鎴愭椂鍒楄〃鍙兘鏆傛椂涓虹┖锛屾鏃朵笉鑳芥妸宸蹭繚瀛樼殑閫夋嫨璇垽涓哄け鏁堛€?
     final pluginsReady = pluginInit.hasValue && v2PluginInit.hasValue;
     final pluginService = ref.read(pluginServiceProvider);
     final v2 = pluginService.v2;
@@ -2548,11 +2548,11 @@ class _MusicSourceContent extends ConsumerWidget {
       return kSourceNameToId[name] ?? name;
     }
 
-    // v2 的静态 manifest 会保留已停用插件的平台声明，所以这里按“还有没有
-    // 运行中的实现”判断，避免插件关闭后仍保留失效的默认音源。
+    // v2 鐨勯潤鎬?manifest 浼氫繚鐣欏凡鍋滅敤鎻掍欢鐨勫钩鍙板０鏄庯紝鎵€浠ヨ繖閲屾寜鈥滆繕鏈夋病鏈?
+    // 杩愯涓殑瀹炵幇鈥濆垽鏂紝閬垮厤鎻掍欢鍏抽棴鍚庝粛淇濈暀澶辨晥鐨勯粯璁ら煶婧愩€?
     bool hasActiveImplementation(String sourceId) {
       if (sourceId.isEmpty) return false;
-      // Lume 规则源本身就是实现，不需要插件宿主。
+      // Lume 瑙勫垯婧愭湰韬氨鏄疄鐜帮紝涓嶉渶瑕佹彃浠跺涓汇€?
       if (sourceId.startsWith('lume:')) return true;
       if (v2.providerImplementations(sourceId).isNotEmpty) return true;
       if (v3Service.hostsFor(sourceId).isNotEmpty) return true;
@@ -2564,14 +2564,14 @@ class _MusicSourceContent extends ConsumerWidget {
       return false;
     }
 
-    // 音源列表完全由已安装/启用的插件提供；无插件时为空（对齐 CeruMusic）。
+    // 闊虫簮鍒楄〃瀹屽叏鐢卞凡瀹夎/鍚敤鐨勬彃浠舵彁渚涳紱鏃犳彃浠舵椂涓虹┖锛堝榻?CeruMusic锛夈€?
     final allSources = <String>[];
     for (final source in pluginSources) {
       final name = kSourceIdToName[source.id] ?? source.name;
       if (name.isNotEmpty && !allSources.contains(name)) allSources.add(name);
     }
-    // 插件关闭/卸载后，保存的音源不再可用时清空选择（对齐 CeruMusic 的
-    // selectSources 对账：没有可回退的本地音源时置空）。
+    // 鎻掍欢鍏抽棴/鍗歌浇鍚庯紝淇濆瓨鐨勯煶婧愪笉鍐嶅彲鐢ㄦ椂娓呯┖閫夋嫨锛堝榻?CeruMusic 鐨?
+    // selectSources 瀵硅处锛氭病鏈夊彲鍥為€€鐨勬湰鍦伴煶婧愭椂缃┖锛夈€?
     final musicSource =
         pluginsReady &&
             storedMusicSource.isNotEmpty &&
@@ -2600,17 +2600,17 @@ class _MusicSourceContent extends ConsumerWidget {
     final qualityDisplayNames = supportedQualities
         .map((q) => getQualityDisplayName(q))
         .toList();
-    // 没有可配置音质时不再伪装成 320k，和 CeruMusic 的空音质面板保持一致。
+    // 娌℃湁鍙厤缃煶璐ㄦ椂涓嶅啀浼鎴?320k锛屽拰 CeruMusic 鐨勭┖闊宠川闈㈡澘淇濇寔涓€鑷淬€?
     final currentQualityDisplay = supportedQualities.isEmpty
-        ? '—'
+        ? '鈥?
         : getQualityDisplayName(currentQuality);
     final globalQualityDisplay = getQualityDisplayName(globalQuality);
     final musicSourceLabel = musicSource.isEmpty
-        ? context.tr('未选择')
+        ? context.tr('鏈€夋嫨')
         : musicSource;
     final v2Implementations = v2.providerImplementations(currentSourceId);
     final v3Implementations = v3Service.hostsFor(currentSourceId);
-    // 「平台实现」需要同时列出 v2 与 v3 插件，同一插件只出现一次。
+    // 銆屽钩鍙板疄鐜般€嶉渶瑕佸悓鏃跺垪鍑?v2 涓?v3 鎻掍欢锛屽悓涓€鎻掍欢鍙嚭鐜颁竴娆°€?
     final implementationNames = <String, String>{
       for (final h in v2Implementations) h.pluginId: h.manifest.name,
       for (final h in v3Implementations) h.pluginId: h.manifest.name,
@@ -2619,7 +2619,7 @@ class _MusicSourceContent extends ConsumerWidget {
         v2.providerOwner(currentSourceId) ??
         v3Service.providerOwner(currentSourceId);
     String implementationName(String id) =>
-        implementationNames[id] ?? context.tr('自动');
+        implementationNames[id] ?? context.tr('鑷姩');
     final implementationDisplay = implementationName(
       implementationOwnerId ??
           (implementationNames.isNotEmpty
@@ -2630,14 +2630,14 @@ class _MusicSourceContent extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _SettingGroup(
-          title: '扩展',
-          subtitle: '自定义音乐源规则、和朋友一起听',
+          title: '鎵╁睍',
+          subtitle: '鑷畾涔夐煶涔愭簮瑙勫垯銆佸拰鏈嬪弸涓€璧峰惉',
           colors: colors,
           children: [
             _SettingRow(
               icon: Icons.rule,
-              title: '音乐源规则',
-              subtitle: '音频 / 搜索 / 歌词 / 榜单 / 歌手页五类源：链接或 JSON 装，镜像整份同步',
+              title: '闊充箰婧愯鍒?,
+              subtitle: '闊抽 / 鎼滅储 / 姝岃瘝 / 姒滃崟 / 姝屾墜椤典簲绫绘簮锛氶摼鎺ユ垨 JSON 瑁咃紝闀滃儚鏁翠唤鍚屾',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
@@ -2649,8 +2649,8 @@ class _MusicSourceContent extends ConsumerWidget {
             _SettingDivider(colors: colors),
             _SettingRow(
               icon: Icons.music_note_outlined,
-              title: '听歌识曲',
-              subtitle: '录音或选文件识曲，识别失败自动走 AudD 兜底',
+              title: '鍚瓕璇嗘洸',
+              subtitle: '褰曢煶鎴栭€夋枃浠惰瘑鏇诧紝璇嗗埆澶辫触鑷姩璧?AudD 鍏滃簳',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
@@ -2662,12 +2662,12 @@ class _MusicSourceContent extends ConsumerWidget {
             _SettingDivider(colors: colors),
             _SettingRow(
               icon: Icons.key_outlined,
-              title: 'AudD 兜底 Token',
+              title: 'AudD 鍏滃簳 Token',
               subtitle: ref.watch(auddFallbackProvider)
                   ? (ref.watch(auddTokenProvider).isEmpty
-                      ? '已启用兜底；未配置 token，使用公开试用 token'
-                      : '已启用兜底；使用专属 token')
-                  : '已关闭 AudD 兜底',
+                      ? '宸插惎鐢ㄥ厹搴曪紱鏈厤缃?token锛屼娇鐢ㄥ叕寮€璇曠敤 token'
+                      : '宸插惎鐢ㄥ厹搴曪紱浣跨敤涓撳睘 token')
+                  : '宸插叧闂?AudD 鍏滃簳',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
@@ -2679,8 +2679,8 @@ class _MusicSourceContent extends ConsumerWidget {
             _SettingDivider(colors: colors),
             _SettingRow(
               icon: Icons.group,
-              title: '一起听',
-              subtitle: '局域网 / UU 联机房 / 公网中继同步播放',
+              title: '涓€璧峰惉',
+              subtitle: '灞€鍩熺綉 / UU 鑱旀満鎴?/ 鍏綉涓户鍚屾鎾斁',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
@@ -2692,14 +2692,14 @@ class _MusicSourceContent extends ConsumerWidget {
           ],
         ),
         _SettingGroup(
-          title: '全局音质',
-          subtitle: '一键设置所有音源的音质等级',
+          title: '鍏ㄥ眬闊宠川',
+          subtitle: '涓€閿缃墍鏈夐煶婧愮殑闊宠川绛夌骇',
           colors: colors,
           children: [
             _SettingRow(
               icon: Icons.tune,
-              title: '全局音质',
-              subtitle: '应用到所有音源的默认音质',
+              title: '鍏ㄥ眬闊宠川',
+              subtitle: '搴旂敤鍒版墍鏈夐煶婧愮殑榛樿闊宠川',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -2728,7 +2728,7 @@ class _MusicSourceContent extends ConsumerWidget {
                 _showBottomPicker(
                   context,
                   colors,
-                  '全局音质',
+                  '鍏ㄥ眬闊宠川',
                   sortedNames,
                   globalQualityDisplay,
                   (v) {
@@ -2745,15 +2745,15 @@ class _MusicSourceContent extends ConsumerWidget {
                       ),
                     );
                   },
-                  emptyMessage: '暂无可配置的音质',
+                  emptyMessage: '鏆傛棤鍙厤缃殑闊宠川',
                 );
               },
             ),
             _SettingDivider(colors: colors),
             _SettingRow(
               icon: Icons.done_all,
-              title: '应用到所有音源',
-              subtitle: '将全局音质 "$globalQualityDisplay" 应用到所有音源',
+              title: '搴旂敤鍒版墍鏈夐煶婧?,
+              subtitle: '灏嗗叏灞€闊宠川 "$globalQualityDisplay" 搴旂敤鍒版墍鏈夐煶婧?,
               trailing: OutlinedButton(
                 onPressed: () {
                   final container = ProviderScope.containerOf(context);
@@ -2777,7 +2777,7 @@ class _MusicSourceContent extends ConsumerWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        context.tr('已将所有音源音质设置为 $globalQualityDisplay'),
+                        context.tr('宸插皢鎵€鏈夐煶婧愰煶璐ㄨ缃负 $globalQualityDisplay'),
                       ),
                       backgroundColor: colors.primary,
                     ),
@@ -2791,7 +2791,7 @@ class _MusicSourceContent extends ConsumerWidget {
                     vertical: 4,
                   ),
                 ),
-                child: Text(context.tr('应用')),
+                child: Text(context.tr('搴旂敤')),
               ),
               colors: colors,
             ),
@@ -2828,17 +2828,17 @@ class _StorageContent extends ConsumerWidget {
   ) {
     final backupDir = ref.watch(backupDirProvider);
     return _SettingGroup(
-      title: '备份与恢复',
-      subtitle: '备份我的歌单（含我的收藏）与播放历史',
+      title: '澶囦唤涓庢仮澶?,
+      subtitle: '澶囦唤鎴戠殑姝屽崟锛堝惈鎴戠殑鏀惰棌锛変笌鎾斁鍘嗗彶',
       colors: colors,
       children: [
         Text(
-          context.tr('备份文件包含所有本地歌单（含我的收藏）和播放历史；插件账号歌单需在插件中重新登录同步。'),
+          context.tr('澶囦唤鏂囦欢鍖呭惈鎵€鏈夋湰鍦版瓕鍗曪紙鍚垜鐨勬敹钘忥級鍜屾挱鏀惧巻鍙诧紱鎻掍欢璐﹀彿姝屽崟闇€鍦ㄦ彃浠朵腑閲嶆柊鐧诲綍鍚屾銆?),
           style: TextStyle(fontSize: 12, color: colors.textHint),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          context.tr('备份目录'),
+          context.tr('澶囦唤鐩綍'),
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -2847,7 +2847,7 @@ class _StorageContent extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          context.tr('备份文件将保存到此目录，可自行更改'),
+          context.tr('澶囦唤鏂囦欢灏嗕繚瀛樺埌姝ょ洰褰曪紝鍙嚜琛屾洿鏀?),
           style: TextStyle(fontSize: 12, color: colors.textHint),
         ),
         const SizedBox(height: 8),
@@ -2860,7 +2860,7 @@ class _StorageContent extends ConsumerWidget {
             border: Border.all(color: colors.divider.withValues(alpha: 0.3)),
           ),
           child: Text(
-            backupDir.isEmpty ? context.tr('未设置') : backupDir,
+            backupDir.isEmpty ? context.tr('鏈缃?) : backupDir,
             style: TextStyle(fontSize: 13, color: colors.textPrimary),
             overflow: TextOverflow.ellipsis,
           ),
@@ -2886,7 +2886,7 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.primary,
                   side: BorderSide(color: colors.primary),
                 ),
-                child: Text(context.tr('选择目录')),
+                child: Text(context.tr('閫夋嫨鐩綍')),
               ),
             ),
             const SizedBox(width: 8),
@@ -2897,7 +2897,7 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
                 ),
-                child: Text(context.tr('打开目录')),
+                child: Text(context.tr('鎵撳紑鐩綍')),
               ),
             ),
           ],
@@ -2909,7 +2909,7 @@ class _StorageContent extends ConsumerWidget {
               child: OutlinedButton.icon(
                 onPressed: () => _backupData(context, ref, colors),
                 icon: const Icon(Icons.backup, size: 18),
-                label: Text(context.tr('备份')),
+                label: Text(context.tr('澶囦唤')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.primary,
                   side: BorderSide(color: colors.primary),
@@ -2921,7 +2921,7 @@ class _StorageContent extends ConsumerWidget {
               child: OutlinedButton.icon(
                 onPressed: () => _restoreData(context, ref, colors),
                 icon: const Icon(Icons.restore, size: 18),
-                label: Text(context.tr('恢复')),
+                label: Text(context.tr('鎭㈠')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
@@ -2944,13 +2944,13 @@ class _StorageContent extends ConsumerWidget {
           .read(backupServiceProvider)
           .exportToFile(directory: ref.read(backupDirProvider));
       if (!context.mounted) return;
-      final shareText = context.tr('薄荷音乐备份文件');
+      final shareText = context.tr('钖勮嵎闊充箰澶囦唤鏂囦欢');
       await _showBackupSuccessDialog(context, colors, file, shareText);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('备份失败：$e')),
+          content: Text(context.tr('澶囦唤澶辫触锛?e')),
           backgroundColor: Colors.red,
         ),
       );
@@ -2965,7 +2965,7 @@ class _StorageContent extends ConsumerWidget {
   ) async {
     await showCodaGlassDialog<void>(
       context: context,
-      // 点击弹窗外空白区域或按返回键均可关闭，分享只是可选操作。
+      // 鐐瑰嚮寮圭獥澶栫┖鐧藉尯鍩熸垨鎸夎繑鍥為敭鍧囧彲鍏抽棴锛屽垎浜彧鏄彲閫夋搷浣溿€?
       barrierDismissible: true,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
@@ -2974,7 +2974,7 @@ class _StorageContent extends ConsumerWidget {
           children: [
             const Icon(Icons.check_circle, color: Colors.green, size: 22),
             const SizedBox(width: 8),
-            Text(ctx.tr('备份成功'), style: TextStyle(color: colors.textPrimary)),
+            Text(ctx.tr('澶囦唤鎴愬姛'), style: TextStyle(color: colors.textPrimary)),
           ],
         ),
         content: Column(
@@ -2982,7 +2982,7 @@ class _StorageContent extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              ctx.tr('备份文件已保存到：'),
+              ctx.tr('澶囦唤鏂囦欢宸蹭繚瀛樺埌锛?),
               style: TextStyle(fontSize: 13, color: colors.textSecondary),
             ),
             const SizedBox(height: 6),
@@ -2992,7 +2992,7 @@ class _StorageContent extends ConsumerWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              ctx.tr('点击空白处或按返回键可关闭提示；如需另存，可点击分享。'),
+              ctx.tr('鐐瑰嚮绌虹櫧澶勬垨鎸夎繑鍥為敭鍙叧闂彁绀猴紱濡傞渶鍙﹀瓨锛屽彲鐐瑰嚮鍒嗕韩銆?),
               style: TextStyle(fontSize: 12, color: colors.textHint),
             ),
           ],
@@ -3001,7 +3001,7 @@ class _StorageContent extends ConsumerWidget {
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
-              ctx.tr('关闭'),
+              ctx.tr('鍏抽棴'),
               style: TextStyle(color: colors.textSecondary),
             ),
           ),
@@ -3010,7 +3010,7 @@ class _StorageContent extends ConsumerWidget {
               Navigator.pop(ctx);
               unawaited(Share.shareXFiles([XFile(file.path)], text: shareText));
             },
-            child: Text(ctx.tr('分享')),
+            child: Text(ctx.tr('鍒嗕韩')),
           ),
         ],
       ),
@@ -3055,8 +3055,8 @@ class _StorageContent extends ConsumerWidget {
         SnackBar(
           content: Text(
             context.tr(
-              '恢复完成（${overwrite ? '覆盖' : '合并'}）：${summary.playlistCount} 个歌单，'
-              '${summary.historyCount} 条播放历史',
+              '鎭㈠瀹屾垚锛?{overwrite ? '瑕嗙洊' : '鍚堝苟'}锛夛細${summary.playlistCount} 涓瓕鍗曪紝'
+              '${summary.historyCount} 鏉℃挱鏀惧巻鍙?,
             ),
           ),
           backgroundColor: colors.primary,
@@ -3066,7 +3066,7 @@ class _StorageContent extends ConsumerWidget {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('恢复失败：$e')),
+          content: Text(context.tr('鎭㈠澶辫触锛?e')),
           backgroundColor: Colors.red,
         ),
       );
@@ -3085,7 +3085,7 @@ class _StorageContent extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          ctx.tr('选择恢复方式'),
+          ctx.tr('閫夋嫨鎭㈠鏂瑰紡'),
           style: TextStyle(color: colors.textPrimary),
         ),
         content: Column(
@@ -3093,17 +3093,17 @@ class _StorageContent extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              ctx.tr('备份包含 $playlistCount 个歌单、$historyCount 条播放历史。'),
+              ctx.tr('澶囦唤鍖呭惈 $playlistCount 涓瓕鍗曘€?historyCount 鏉℃挱鏀惧巻鍙层€?),
               style: TextStyle(fontSize: 13, color: colors.textSecondary),
             ),
             const SizedBox(height: 12),
             Text(
-              ctx.tr('合并（推荐）：保留现有数据，补充备份中缺少的歌单、歌曲和历史记录。'),
+              ctx.tr('鍚堝苟锛堟帹鑽愶級锛氫繚鐣欑幇鏈夋暟鎹紝琛ュ厖澶囦唤涓己灏戠殑姝屽崟銆佹瓕鏇插拰鍘嗗彶璁板綍銆?),
               style: TextStyle(fontSize: 13, color: colors.textSecondary),
             ),
             const SizedBox(height: 8),
             Text(
-              ctx.tr('覆盖：用备份内容替换当前所有歌单和播放历史，当前数据将丢失。'),
+              ctx.tr('瑕嗙洊锛氱敤澶囦唤鍐呭鏇挎崲褰撳墠鎵€鏈夋瓕鍗曞拰鎾斁鍘嗗彶锛屽綋鍓嶆暟鎹皢涓㈠け銆?),
               style: TextStyle(fontSize: 13, color: colors.textSecondary),
             ),
           ],
@@ -3111,12 +3111,12 @@ class _StorageContent extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(ctx.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(ctx.tr('鍙栨秷'), style: TextStyle(color: colors.textHint)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              ctx.tr('覆盖'),
+              ctx.tr('瑕嗙洊'),
               style: const TextStyle(color: Colors.red),
             ),
           ),
@@ -3126,7 +3126,7 @@ class _StorageContent extends ConsumerWidget {
               backgroundColor: colors.primary,
               foregroundColor: colors.textOnPrimary,
             ),
-            child: Text(ctx.tr('合并（推荐）')),
+            child: Text(ctx.tr('鍚堝苟锛堟帹鑽愶級')),
           ),
         ],
       ),
@@ -3144,12 +3144,12 @@ class _StorageContent extends ConsumerWidget {
     final downloadDirSize = ref.watch(downloadDirSizeProvider);
     final cacheDirSize = ref.watch(cacheDirSizeProvider);
     return _SettingGroup(
-      title: '存储目录配置',
-      subtitle: '缓存和下载目录设置',
+      title: '瀛樺偍鐩綍閰嶇疆',
+      subtitle: '缂撳瓨鍜屼笅杞界洰褰曡缃?,
       colors: colors,
       children: [
         Text(
-          context.tr('缓存目录'),
+          context.tr('缂撳瓨鐩綍'),
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -3158,7 +3158,7 @@ class _StorageContent extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          context.tr('用于存储歌曲缓存文件，提高播放速度'),
+          context.tr('鐢ㄤ簬瀛樺偍姝屾洸缂撳瓨鏂囦欢锛屾彁楂樻挱鏀鹃€熷害'),
           style: TextStyle(fontSize: 12, color: colors.textHint),
         ),
         const SizedBox(height: 8),
@@ -3174,7 +3174,7 @@ class _StorageContent extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  cacheDir.isEmpty ? context.tr('未设置') : cacheDir,
+                  cacheDir.isEmpty ? context.tr('鏈缃?) : cacheDir,
                   style: TextStyle(fontSize: 13, color: colors.textPrimary),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -3228,7 +3228,7 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.primary,
                   side: BorderSide(color: colors.primary),
                 ),
-                child: Text(context.tr('选择目录')),
+                child: Text(context.tr('閫夋嫨鐩綍')),
               ),
             ),
             const SizedBox(width: 8),
@@ -3239,14 +3239,14 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
                 ),
-                child: Text(context.tr('打开目录')),
+                child: Text(context.tr('鎵撳紑鐩綍')),
               ),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          context.tr('下载目录'),
+          context.tr('涓嬭浇鐩綍'),
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -3255,7 +3255,7 @@ class _StorageContent extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          context.tr('用于存储下载的音乐文件'),
+          context.tr('鐢ㄤ簬瀛樺偍涓嬭浇鐨勯煶涔愭枃浠?),
           style: TextStyle(fontSize: 12, color: colors.textHint),
         ),
         const SizedBox(height: 8),
@@ -3326,7 +3326,7 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.primary,
                   side: BorderSide(color: colors.primary),
                 ),
-                child: Text(context.tr('选择目录')),
+                child: Text(context.tr('閫夋嫨鐩綍')),
               ),
             ),
             const SizedBox(width: 8),
@@ -3338,7 +3338,7 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
                 ),
-                child: Text(context.tr('打开目录')),
+                child: Text(context.tr('鎵撳紑鐩綍')),
               ),
             ),
           ],
@@ -3353,7 +3353,7 @@ class _StorageContent extends ConsumerWidget {
                   foregroundColor: colors.textSecondary,
                   side: BorderSide(color: colors.divider),
                 ),
-                child: Text(context.tr('重置为默认')),
+                child: Text(context.tr('閲嶇疆涓洪粯璁?)),
               ),
             ),
           ],
@@ -3361,8 +3361,8 @@ class _StorageContent extends ConsumerWidget {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.wifi,
-          title: '仅WiFi下载',
-          subtitle: '仅在WiFi网络下下载',
+          title: '浠匴iFi涓嬭浇',
+          subtitle: '浠呭湪WiFi缃戠粶涓嬩笅杞?,
           trailing: Switch(
             value: wifiOnly,
             onChanged: (v) {
@@ -3383,12 +3383,12 @@ class _StorageContent extends ConsumerWidget {
     if (path.isEmpty) return;
     final opened = await DirectoryOpener.open(path);
     if (opened || !context.mounted) return;
-    // 原生/系统无法唤起时至少给出明确反馈，并把路径复制出去。
+    // 鍘熺敓/绯荤粺鏃犳硶鍞よ捣鏃惰嚦灏戠粰鍑烘槑纭弽棣堬紝骞舵妸璺緞澶嶅埗鍑哄幓銆?
     await Clipboard.setData(ClipboardData(text: path));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(context.tr('无法打开目录，路径已复制：$path')),
+        content: Text(context.tr('鏃犳硶鎵撳紑鐩綍锛岃矾寰勫凡澶嶅埗锛?path')),
         backgroundColor: Colors.orange,
       ),
     );
@@ -3401,18 +3401,18 @@ class _StorageContent extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          context.tr('重置目录设置'),
+          context.tr('閲嶇疆鐩綍璁剧疆'),
           style: TextStyle(color: text_primary(context)),
         ),
         content: Text(
-          context.tr('确定要重置为默认目录吗？这将清除当前的自定义目录设置。'),
+          context.tr('纭畾瑕侀噸缃负榛樿鐩綍鍚楋紵杩欏皢娓呴櫎褰撳墠鐨勮嚜瀹氫箟鐩綍璁剧疆銆?),
           style: TextStyle(color: text_secondary(context)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
-              context.tr('取消'),
+              context.tr('鍙栨秷'),
               style: TextStyle(color: text_hint(context)),
             ),
           ),
@@ -3435,13 +3435,13 @@ class _StorageContent extends ConsumerWidget {
               if (context.mounted)
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(context.tr('已重置为默认目录')),
+                    content: Text(context.tr('宸查噸缃负榛樿鐩綍')),
                     backgroundColor: Theme.of(context).primaryColor,
                   ),
                 );
             },
             child: Text(
-              context.tr('确定重置'),
+              context.tr('纭畾閲嶇疆'),
               style: TextStyle(color: Theme.of(context).primaryColor),
             ),
           ),
@@ -3467,14 +3467,14 @@ class _StorageContent extends ConsumerWidget {
     final cacheSize = ref.watch(cacheSizeProvider);
     final autoCache = ref.watch(autoCacheMusicProvider);
     return _SettingGroup(
-      title: '本地歌曲缓存配置',
-      subtitle: '缓存管理和存储设置',
+      title: '鏈湴姝屾洸缂撳瓨閰嶇疆',
+      subtitle: '缂撳瓨绠＄悊鍜屽瓨鍌ㄨ缃?,
       colors: colors,
       children: [
         Row(
           children: [
             Text(
-              context.tr('已有歌曲缓存大小：'),
+              context.tr('宸叉湁姝屾洸缂撳瓨澶у皬锛?),
               style: TextStyle(fontSize: 13, color: colors.textSecondary),
             ),
             Text(
@@ -3498,14 +3498,14 @@ class _StorageContent extends ConsumerWidget {
               side: BorderSide(color: colors.divider),
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            child: Text(context.tr('清除本地缓存')),
+            child: Text(context.tr('娓呴櫎鏈湴缂撳瓨')),
           ),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.cached,
-          title: '自动缓存音乐',
-          subtitle: '播放时自动读取/写入缓存，加速后续播放',
+          title: '鑷姩缂撳瓨闊充箰',
+          subtitle: '鎾斁鏃惰嚜鍔ㄨ鍙?鍐欏叆缂撳瓨锛屽姞閫熷悗缁挱鏀?,
           trailing: Switch(
             value: autoCache,
             onChanged: (v) => _persistBool(
@@ -3530,18 +3530,18 @@ class _StorageContent extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          context.tr('清除缓存'),
+          context.tr('娓呴櫎缂撳瓨'),
           style: TextStyle(color: colors.textPrimary),
         ),
         content: Text(
-          context.tr('确定要清除所有缓存吗？这将删除临时文件和播放历史。'),
+          context.tr('纭畾瑕佹竻闄ゆ墍鏈夌紦瀛樺悧锛熻繖灏嗗垹闄や复鏃舵枃浠跺拰鎾斁鍘嗗彶銆?),
           style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
-              context.tr('取消'),
+              context.tr('鍙栨秷'),
               style: TextStyle(color: colors.textHint),
             ),
           ),
@@ -3551,7 +3551,7 @@ class _StorageContent extends ConsumerWidget {
               _clearCache(context);
             },
             child: Text(
-              context.tr('确定'),
+              context.tr('纭畾'),
               style: TextStyle(color: colors.primary),
             ),
           ),
@@ -3576,27 +3576,27 @@ class _StorageContent extends ConsumerWidget {
   ) {
     final filenameTemplate = ref.watch(filenameTemplateProvider);
     final preview = filenameTemplate
-        .replaceAll('%t', '半岛铁盒')
-        .replaceAll('%s', '周杰伦')
-        .replaceAll('%a', '八度空间')
+        .replaceAll('%t', '鍗婂矝閾佺洅')
+        .replaceAll('%s', '鍛ㄦ澃浼?)
+        .replaceAll('%a', '鍏害绌洪棿')
         .replaceAll('%u', 'tx')
         .replaceAll('%q', 'master')
         .replaceAll('%d', '2026-01-01');
     return _SettingGroup(
-      title: '下载文件名格式设置',
-      subtitle: '选择下载歌曲时要保存的文件名格式',
+      title: '涓嬭浇鏂囦欢鍚嶆牸寮忚缃?,
+      subtitle: '閫夋嫨涓嬭浇姝屾洸鏃惰淇濆瓨鐨勬枃浠跺悕鏍煎紡',
       colors: colors,
       children: [
         Wrap(
           spacing: 12,
           runSpacing: 8,
           children: [
-            _buildTemplateTag(colors, '%t', context.tr('歌曲名称')),
-            _buildTemplateTag(colors, '%s', context.tr('歌手')),
-            _buildTemplateTag(colors, '%a', context.tr('专辑')),
-            _buildTemplateTag(colors, '%u', context.tr('平台')),
-            _buildTemplateTag(colors, '%q', context.tr('音质')),
-            _buildTemplateTag(colors, '%d', context.tr('日期')),
+            _buildTemplateTag(colors, '%t', context.tr('姝屾洸鍚嶇О')),
+            _buildTemplateTag(colors, '%s', context.tr('姝屾墜')),
+            _buildTemplateTag(colors, '%a', context.tr('涓撹緫')),
+            _buildTemplateTag(colors, '%u', context.tr('骞冲彴')),
+            _buildTemplateTag(colors, '%q', context.tr('闊宠川')),
+            _buildTemplateTag(colors, '%d', context.tr('鏃ユ湡')),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
@@ -3616,7 +3616,7 @@ class _StorageContent extends ConsumerWidget {
           },
           style: TextStyle(fontSize: 14, color: colors.textPrimary),
           decoration: InputDecoration(
-            hintText: context.tr('文件名格式'),
+            hintText: context.tr('鏂囦欢鍚嶆牸寮?),
             hintStyle: TextStyle(color: colors.textHint),
             filled: true,
             fillColor: colors.background,
@@ -3650,7 +3650,7 @@ class _StorageContent extends ConsumerWidget {
           child: Row(
             children: [
               Text(
-                context.tr('预览：'),
+                context.tr('棰勮锛?),
                 style: TextStyle(fontSize: 13, color: colors.textSecondary),
               ),
               Expanded(
@@ -3710,17 +3710,17 @@ class _StorageContent extends ConsumerWidget {
     final downloadLyrics = ref.watch(tagWriteDownloadLyricsProvider);
     final lyricFormat = ref.watch(tagWriteLyricFormatProvider);
     final enabledList = <String>[
-      if (basicInfo) '基础信息',
-      if (cover) '封面',
-      if (lyrics) '歌词',
-      if (downloadLyrics) '单独下载歌词',
+      if (basicInfo) '鍩虹淇℃伅',
+      if (cover) '灏侀潰',
+      if (lyrics) '姝岃瘝',
+      if (downloadLyrics) '鍗曠嫭涓嬭浇姝岃瘝',
     ];
     final statusText = enabledList.isNotEmpty
-        ? enabledList.join('、')
-        : '未选择任何选项';
+        ? enabledList.join('銆?)
+        : '鏈€夋嫨浠讳綍閫夐」';
     return _SettingGroup(
-      title: '下载标签写入设置',
-      subtitle: '选择下载歌曲时要写入的标签信息',
+      title: '涓嬭浇鏍囩鍐欏叆璁剧疆',
+      subtitle: '閫夋嫨涓嬭浇姝屾洸鏃惰鍐欏叆鐨勬爣绛句俊鎭?,
       colors: colors,
       children: [
         _buildTagCheckbox(
@@ -3728,8 +3728,8 @@ class _StorageContent extends ConsumerWidget {
           ref,
           colors,
           Icons.info_outline,
-          '基础信息',
-          '包括歌曲标题、艺术家、专辑名称等基本信息',
+          '鍩虹淇℃伅',
+          '鍖呮嫭姝屾洸鏍囬銆佽壓鏈銆佷笓杈戝悕绉扮瓑鍩烘湰淇℃伅',
           tagWriteBasicInfoProvider,
           (s, v) => s.setTagWriteBasicInfo(v),
         ),
@@ -3739,8 +3739,8 @@ class _StorageContent extends ConsumerWidget {
           ref,
           colors,
           Icons.image,
-          '封面',
-          '将专辑封面嵌入到音频文件中',
+          '灏侀潰',
+          '灏嗕笓杈戝皝闈㈠祵鍏ュ埌闊抽鏂囦欢涓?,
           tagWriteCoverProvider,
           (s, v) => s.setTagWriteCover(v),
         ),
@@ -3750,8 +3750,8 @@ class _StorageContent extends ConsumerWidget {
           ref,
           colors,
           Icons.lyrics,
-          '歌词信息',
-          '将歌词信息写入音频文件的元信息中',
+          '姝岃瘝淇℃伅',
+          '灏嗘瓕璇嶄俊鎭啓鍏ラ煶棰戞枃浠剁殑鍏冧俊鎭腑',
           tagWriteLyricsProvider,
           (s, v) => s.setTagWriteLyrics(v),
         ),
@@ -3761,23 +3761,23 @@ class _StorageContent extends ConsumerWidget {
           ref,
           colors,
           Icons.download,
-          '单独下载歌词文件',
-          '在下载歌曲的同时，在相同目录下保存一个独立的LRC歌词文件',
+          '鍗曠嫭涓嬭浇姝岃瘝鏂囦欢',
+          '鍦ㄤ笅杞芥瓕鏇茬殑鍚屾椂锛屽湪鐩稿悓鐩綍涓嬩繚瀛樹竴涓嫭绔嬬殑LRC姝岃瘝鏂囦欢',
           tagWriteDownloadLyricsProvider,
           (s, v) => s.setTagWriteDownloadLyrics(v),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.format_align_left,
-          title: '歌词格式',
-          subtitle: '选择写入或下载的歌词格式',
+          title: '姝岃瘝鏍煎紡',
+          subtitle: '閫夋嫨鍐欏叆鎴栦笅杞界殑姝岃瘝鏍煎紡',
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildLyricFormatChip(
                 context,
                 colors,
-                '标准LRC',
+                '鏍囧噯LRC',
                 'lrc',
                 lyricFormat,
               ),
@@ -3785,7 +3785,7 @@ class _StorageContent extends ConsumerWidget {
               _buildLyricFormatChip(
                 context,
                 colors,
-                '逐字歌词',
+                '閫愬瓧姝岃瘝',
                 'word-by-word',
                 lyricFormat,
               ),
@@ -3805,7 +3805,7 @@ class _StorageContent extends ConsumerWidget {
           child: Row(
             children: [
               Text(
-                context.tr('当前配置：'),
+                context.tr('褰撳墠閰嶇疆锛?),
                 style: TextStyle(fontSize: 13, color: colors.textSecondary),
               ),
               Expanded(
@@ -3918,7 +3918,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     );
   }
 
-  /// 手动检查更新：拉取 GitHub 最新 release，有新版弹窗提示，否则提示已最新。
+  /// 鎵嬪姩妫€鏌ユ洿鏂帮細鎷夊彇 GitHub 鏈€鏂?release锛屾湁鏂扮増寮圭獥鎻愮ず锛屽惁鍒欐彁绀哄凡鏈€鏂般€?
   Future<void> _checkForUpdate(BuildContext context) async {
     if (_checkingUpdate) return;
     setState(() => _checkingUpdate = true);
@@ -3931,7 +3931,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     if (info == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('检查更新失败，请稍后重试')),
+          content: Text(context.tr('妫€鏌ユ洿鏂板け璐ワ紝璇风◢鍚庨噸璇?)),
           backgroundColor: colors.error,
         ),
       );
@@ -3942,7 +3942,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     if (!UpdateService.isNewerVersion(info.version, currentVersion)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('已是最新版本')),
+          content: Text(context.tr('宸叉槸鏈€鏂扮増鏈?)),
           backgroundColor: colors.primary,
         ),
       );
@@ -3958,7 +3958,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     AsyncValue<String> versionAsync,
   ) {
     return _SettingGroup(
-      title: '应用信息',
+      title: '搴旂敤淇℃伅',
       colors: colors,
       children: [
         Row(
@@ -4029,7 +4029,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    context.tr('开源免费音乐播放器'),
+                    context.tr('寮€婧愬厤璐归煶涔愭挱鏀惧櫒'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
@@ -4039,8 +4039,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   const SizedBox(height: 4),
                   Text(
                     context.tr(
-                      'Lumen 是一款音乐播放器，支持 iOS 与 Android，'
-                      '内置可镜像的源规则、「听歌识曲」与「一起听」局域网房间。',
+                      'Lumen 鏄竴娆鹃煶涔愭挱鏀惧櫒锛屾敮鎸?iOS 涓?Android锛?
+                      '鍐呯疆鍙暅鍍忕殑婧愯鍒欍€併€屽惉姝岃瘑鏇层€嶄笌銆屼竴璧峰惉銆嶅眬鍩熺綉鎴块棿銆?,
                     ),
                     style: TextStyle(
                       fontSize: 13,
@@ -4065,14 +4065,14 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     bool autoUpdate,
   ) {
     return _SettingGroup(
-      title: '版本信息',
-      subtitle: '应用版本和更新设置',
+      title: '鐗堟湰淇℃伅',
+      subtitle: '搴旂敤鐗堟湰鍜屾洿鏂拌缃?,
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.info_outline,
-          title: '应用版本',
-          subtitle: '当前安装的版本',
+          title: '搴旂敤鐗堟湰',
+          subtitle: '褰撳墠瀹夎鐨勭増鏈?,
           trailing: versionAsync.when(
             data: (v) => Text(
               'v$v',
@@ -4093,8 +4093,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.update,
-          title: '启动时检查更新',
-          subtitle: '应用启动时自动检查新版本',
+          title: '鍚姩鏃舵鏌ユ洿鏂?,
+          subtitle: '搴旂敤鍚姩鏃惰嚜鍔ㄦ鏌ユ柊鐗堟湰',
           trailing: Switch(
             value: autoUpdate,
             onChanged: (v) => _persistBool(
@@ -4111,8 +4111,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.refresh,
-          title: '检查更新',
-          subtitle: '手动检查是否有新版本',
+          title: '妫€鏌ユ洿鏂?,
+          subtitle: '鎵嬪姩妫€鏌ユ槸鍚︽湁鏂扮増鏈?,
           trailing: _checkingUpdate
               ? const SizedBox(
                   width: 16,
@@ -4129,16 +4129,16 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
 
   Widget _buildTechStackGroup(ThemeColors colors) {
     final techItems = [
-      ('Flutter', '跨平台UI框架'),
-      ('Dart', '高效编程语言'),
-      ('Riverpod', '状态管理工具'),
-      ('Just Audio', '音频播放引擎'),
-      ('Isar', '本地数据库'),
-      ('Go Router', '路由导航框架'),
+      ('Flutter', '璺ㄥ钩鍙癠I妗嗘灦'),
+      ('Dart', '楂樻晥缂栫▼璇█'),
+      ('Riverpod', '鐘舵€佺鐞嗗伐鍏?),
+      ('Just Audio', '闊抽鎾斁寮曟搸'),
+      ('Isar', '鏈湴鏁版嵁搴?),
+      ('Go Router', '璺敱瀵艰埅妗嗘灦'),
     ];
     return _SettingGroup(
-      title: '技术栈',
-      subtitle: 'Lumen 基于这些技术构建',
+      title: '鎶€鏈爤',
+      subtitle: 'Lumen 鍩轰簬杩欎簺鎶€鏈瀯寤?,
       colors: colors,
       children: [
         Wrap(
@@ -4182,32 +4182,32 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
 
   Widget _buildLegalGroup(ThemeColors colors) {
     return _SettingGroup(
-      title: '关于 Lumen',
-      subtitle: '项目说明',
+      title: '鍏充簬 Lumen',
+      subtitle: '椤圭洰璇存槑',
       colors: colors,
       children: [
         _buildLegalItem(
           colors,
-          '开源项目',
-          'Lumen 是独立开发的音乐播放器；同时参考了 Kazumi 的规则镜像机制与「一起听」实现思路。',
+          '寮€婧愰」鐩?,
+          'Lumen 鏄嫭绔嬪紑鍙戠殑闊充箰鎾斁鍣紱鍚屾椂鍙傝€冧簡 Kazumi 鐨勮鍒欓暅鍍忔満鍒朵笌銆屼竴璧峰惉銆嶅疄鐜版€濊矾銆?,
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
-          '源规则',
-          '榜单、搜索与音频元数据来自「音乐源规则」仓库及第三方公开接口，音频源 / 搜索源 / 歌词源 / 推荐榜单源 / 歌手页源可分别添加、更新与删除，并支持添加自定义源。',
+          '婧愯鍒?,
+          '姒滃崟銆佹悳绱笌闊抽鍏冩暟鎹潵鑷€岄煶涔愭簮瑙勫垯銆嶄粨搴撳強绗笁鏂瑰叕寮€鎺ュ彛锛岄煶棰戞簮 / 鎼滅储婧?/ 姝岃瘝婧?/ 鎺ㄨ崘姒滃崟婧?/ 姝屾墜椤垫簮鍙垎鍒坊鍔犮€佹洿鏂颁笌鍒犻櫎锛屽苟鏀寔娣诲姞鑷畾涔夋簮銆?,
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
-          '无损音源',
-          '音频源规则支持 flac 无损直链采样；播放页音质胶囊会在可用档位间切换，未命中无损源时按原顺序回退到标准音质。',
+          '鏃犳崯闊虫簮',
+          '闊抽婧愯鍒欐敮鎸?flac 鏃犳崯鐩撮摼閲囨牱锛涙挱鏀鹃〉闊宠川鑳跺泭浼氬湪鍙敤妗ｄ綅闂村垏鎹紝鏈懡涓棤鎹熸簮鏃舵寜鍘熼『搴忓洖閫€鍒版爣鍑嗛煶璐ㄣ€?,
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
-          '一起听',
-          '「一起听」支持浏览器房间链接（自建中继）与局域网直连（同一 Wi-Fi 或 UU 联机房），项目本身不托管房间数据。「听歌识曲」将录音片段交给你配置的识别服务处理。',
+          '涓€璧峰惉',
+          '銆屼竴璧峰惉銆嶆敮鎸佹祻瑙堝櫒鎴块棿閾炬帴锛堣嚜寤轰腑缁э級涓庡眬鍩熺綉鐩磋繛锛堝悓涓€ Wi-Fi 鎴?UU 鑱旀満鎴匡級锛岄」鐩湰韬笉鎵樼鎴块棿鏁版嵁銆傘€屽惉姝岃瘑鏇层€嶅皢褰曢煶鐗囨浜ょ粰浣犻厤缃殑璇嗗埆鏈嶅姟澶勭悊銆?,
         ),
       ],
     );
@@ -4253,7 +4253,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(context.tr('无法打开链接: $url')),
+          content: Text(context.tr('鏃犳硶鎵撳紑閾炬帴: $url')),
           backgroundColor: Colors.red,
         ),
       );
@@ -4262,37 +4262,37 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
 
   Widget _buildContactGroup(BuildContext context, ThemeColors colors) {
     return _SettingGroup(
-      title: '项目链接',
-      subtitle: '问题反馈与源代码',
+      title: '椤圭洰閾炬帴',
+      subtitle: '闂鍙嶉涓庢簮浠ｇ爜',
       colors: colors,
       children: [
         _SettingRow(
           icon: Icons.forum,
-          title: '问题反馈',
-          subtitle: '提交 Bug 或功能建议',
+          title: '闂鍙嶉',
+          subtitle: '鎻愪氦 Bug 鎴栧姛鑳藉缓璁?,
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
           onTap: () =>
-              _openUrl(context, 'https://github.com/kingmuchen/lumen/issues'),
+              _openUrl(context, 'https://github.com/XiaoC-pro/lume/issues'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.language,
-          title: '项目主页',
-          subtitle: 'release 版本与更新说明',
+          title: '椤圭洰涓婚〉',
+          subtitle: 'release 鐗堟湰涓庢洿鏂拌鏄?,
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
           onTap: () =>
-              _openUrl(context, 'https://github.com/kingmuchen/lumen/releases'),
+              _openUrl(context, 'https://github.com/XiaoC-pro/lume/releases'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
           icon: Icons.code,
-          title: '开源仓库',
-          subtitle: '查看源代码',
+          title: '寮€婧愪粨搴?,
+          subtitle: '鏌ョ湅婧愪唬鐮?,
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(context, 'https://github.com/kingmuchen/lumen'),
+          onTap: () => _openUrl(context, 'https://github.com/XiaoC-pro/lume'),
         ),
       ],
     );

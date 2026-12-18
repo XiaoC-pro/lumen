@@ -1,12 +1,11 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
 import '../domain/lume_source_rule.dart';
 
-/// 规则目录里的一条：指向一份规则 JSON。
-class LumeCatalogEntry {
+/// 瑙勫垯鐩綍閲岀殑涓€鏉★細鎸囧悜涓€浠借鍒?JSON銆?class LumeCatalogEntry {
   const LumeCatalogEntry({
     this.id = '',
     required this.name,
@@ -17,9 +16,8 @@ class LumeCatalogEntry {
     this.category = LumeSourceCategory.audio,
   });
 
-  /// 索引里声明的规则 id。老索引没写 id 时为空串：这种条目没法和本地规则
-  /// 对账，管理页只显示「添加」按钮，不出「更新」角标。
-  final String id;
+  /// 绱㈠紩閲屽０鏄庣殑瑙勫垯 id銆傝€佺储寮曟病鍐?id 鏃朵负绌轰覆锛氳繖绉嶆潯鐩病娉曞拰鏈湴瑙勫垯
+  /// 瀵硅处锛岀鐞嗛〉鍙樉绀恒€屾坊鍔犮€嶆寜閽紝涓嶅嚭銆屾洿鏂般€嶈鏍囥€?  final String id;
 
   final String name;
   final String url;
@@ -27,9 +25,7 @@ class LumeCatalogEntry {
   final int version;
   final String author;
 
-  /// 仓库里这条源声明的用途分类（索引 JSON 的 `category` 字段，
-  /// 缺省按音频源处理）。
-  final LumeSourceCategory category;
+  /// 浠撳簱閲岃繖鏉℃簮澹版槑鐨勭敤閫斿垎绫伙紙绱㈠紩 JSON 鐨?`category` 瀛楁锛?  /// 缂虹渷鎸夐煶棰戞簮澶勭悊锛夈€?  final LumeSourceCategory category;
 
   factory LumeCatalogEntry.fromJson(Map<String, dynamic> json, Uri base) {
     final rawUrl = json['url']?.toString() ?? '';
@@ -38,7 +34,7 @@ class LumeCatalogEntry {
         : base.resolve(rawUrl).toString();
     return LumeCatalogEntry(
       id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '未命名源',
+      name: json['name']?.toString() ?? '鏈懡鍚嶆簮',
       url: resolved,
       description: json['description']?.toString() ?? '',
       version: json['version'] is int
@@ -50,15 +46,14 @@ class LumeCatalogEntry {
   }
 }
 
-/// 规则目录：从 GitHub（或任何静态托管）拉一份索引，再把索引里的规则装进来。
-///
-/// 索引格式（可以自己 fork 一份丢到仓库根目录，App 里改镜像地址即可）：
+/// 瑙勫垯鐩綍锛氫粠 GitHub锛堟垨浠讳綍闈欐€佹墭绠★級鎷変竴浠界储寮曪紝鍐嶆妸绱㈠紩閲岀殑瑙勫垯瑁呰繘鏉ャ€?///
+/// 绱㈠紩鏍煎紡锛堝彲浠ヨ嚜宸?fork 涓€浠戒涪鍒颁粨搴撴牴鐩綍锛孉pp 閲屾敼闀滃儚鍦板潃鍗冲彲锛夛細
 /// ```json
 /// {
 ///   "version": 1,
-///   "name": "Lume 源规则",
+///   "name": "Lume 婧愯鍒?,
 ///   "sources": [
-///     {"name": "示例站", "url": "rules/example.json", "description": "..."}
+///     {"name": "绀轰緥绔?, "url": "rules/example.json", "description": "..."}
 ///   ]
 /// }
 /// ```
@@ -80,15 +75,11 @@ class LumeSourceCatalog {
 
   final Dio _dio;
 
-  /// 默认镜像：jsDelivr → raw.githubusercontent → gh-proxy，按顺序试。
-  ///
-  /// 指向本应用的官方规则仓库 XiaoC-pro/lumen（docs/lume-sources/）。
-  /// 应用不内置任何规则；这里是「用户自己从仓库拉取」的默认下载地址，
-  /// 也可以在 App 里填自定义镜像，不用改代码。
-  static const List<String> defaultMirrors = <String>[
-    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lumen@main/docs/lume-sources/lume-sources.json',
-    'https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
-    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
+  /// 榛樿闀滃儚锛歫sDelivr 鈫?raw.githubusercontent 鈫?gh-proxy锛屾寜椤哄簭璇曘€?  ///
+  /// 鎸囧悜鏈簲鐢ㄧ殑瀹樻柟瑙勫垯浠撳簱 XiaoC-pro/lume锛坉ocs/lume-sources/锛夈€?  /// 搴旂敤涓嶅唴缃换浣曡鍒欙紱杩欓噷鏄€岀敤鎴疯嚜宸变粠浠撳簱鎷夊彇銆嶇殑榛樿涓嬭浇鍦板潃锛?  /// 涔熷彲浠ュ湪 App 閲屽～鑷畾涔夐暅鍍忥紝涓嶇敤鏀逛唬鐮併€?  static const List<String> defaultMirrors = <String>[
+    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lume@main/docs/lume-sources/lume-sources.json',
+    'https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
+    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
   ];
 
   Future<String> _get(String url) async {
@@ -100,8 +91,7 @@ class LumeSourceCatalog {
     return data ?? '';
   }
 
-  /// 依次尝试镜像，返回第一个成功的。
-  Future<({String mirror, List<LumeCatalogEntry> entries})> fetchIndex({
+  /// 渚濇灏濊瘯闀滃儚锛岃繑鍥炵涓€涓垚鍔熺殑銆?  Future<({String mirror, List<LumeCatalogEntry> entries})> fetchIndex({
     List<String>? mirrors,
     String? preferredMirror,
   }) async {
@@ -115,7 +105,7 @@ class LumeSourceCatalog {
       try {
         final raw = await _get(mirror);
         final decoded = jsonDecode(raw);
-        if (decoded is! Map) throw const FormatException('索引不是对象');
+        if (decoded is! Map) throw const FormatException('绱㈠紩涓嶆槸瀵硅薄');
         final base = Uri.parse(mirror);
         final list = decoded['sources'];
         final entries = <LumeCatalogEntry>[];
@@ -133,11 +123,10 @@ class LumeSourceCatalog {
         lastError = error;
       }
     }
-    throw Exception('所有镜像都失败：$lastError');
+    throw Exception('鎵€鏈夐暅鍍忛兘澶辫触锛?lastError');
   }
 
-  /// 把索引里的规则逐个拉下来，坏掉的单条跳过，不影响其它。
-  Future<List<LumeSourceRule>> fetchRules(
+  /// 鎶婄储寮曢噷鐨勮鍒欓€愪釜鎷変笅鏉ワ紝鍧忔帀鐨勫崟鏉¤烦杩囷紝涓嶅奖鍝嶅叾瀹冦€?  Future<List<LumeSourceRule>> fetchRules(
     Iterable<LumeCatalogEntry> entries, {
     LumeSourceCategory? category,
   }) async {
@@ -153,14 +142,12 @@ class LumeSourceCatalog {
     return rules;
   }
 
-  /// 用户直接贴一条 GitHub 链接也能装。
-  Future<LumeSourceRule?> fetchRuleFromUrl(String url) async {
+  /// 鐢ㄦ埛鐩存帴璐翠竴鏉?GitHub 閾炬帴涔熻兘瑁呫€?  Future<LumeSourceRule?> fetchRuleFromUrl(String url) async {
     final raw = await _get(normalizeUrl(url));
     return LumeSourceRule.tryParse(raw);
   }
 
-  /// 把 GitHub 的网页链接（blob）转成 raw，gist 也顺手处理。
-  static String normalizeUrl(String url) {
+  /// 鎶?GitHub 鐨勭綉椤甸摼鎺ワ紙blob锛夎浆鎴?raw锛実ist 涔熼『鎵嬪鐞嗐€?  static String normalizeUrl(String url) {
     var normalized = url.trim();
     if (normalized.isEmpty) return normalized;
     if (normalized.contains('github.com') && normalized.contains('/blob/')) {
