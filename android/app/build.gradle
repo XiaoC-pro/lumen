@@ -50,7 +50,7 @@ applicationId "app.lumen.music"
     signingConfigs {
         release {
             // 本机默认用仓库里的 keystore；CI（GitHub Actions）用环境变量注入临时证书。
-def ksPath = System.getenv('LUME_KEYSTORE') ?: file('../../../toolchain/lumen-ci.jks').absolutePath
+        def ksPath = System.getenv('LUME_KEYSTORE') ?: file('../../../toolchain/lume-ci.jks').absolutePath
             def ksFile = file(ksPath)
             if (ksFile.exists()) {
                 storeFile ksFile

@@ -45,7 +45,7 @@ jobs:
 
       # 仓库内置固定 keystore：每次构建签名一致，用户可以直接覆盖安装升级
       - name: 检查签名证书
-        run: ls -l toolchain/lumen-ci.jks
+        run: ls -l toolchain/lume-ci.jks
 
       - name: 缓存 Gradle
         uses: actions/cache@v4
@@ -68,7 +68,7 @@ jobs:
 
       - name: 构建 release APK
         env:
-          LUME_KEYSTORE: ${{ github.workspace }}/toolchain/lumen-ci.jks
+          LUME_KEYSTORE: ${{ github.workspace }}/toolchain/lume-ci.jks
           LUME_KEYSTORE_PASSWORD: lume2024
           LUME_KEY_ALIAS: lume
           LUME_KEY_PASSWORD: lume2024
