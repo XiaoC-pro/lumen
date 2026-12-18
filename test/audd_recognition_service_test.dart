@@ -45,10 +45,12 @@ void main() {
           : null;
       expect(request.url.toString(), 'https://api.audd.io/');
       return http.StreamedResponse(
-        Stream.value(utf8.encode(
-          '{"status":"success","result":{"artist":"周杰伦","title":"晴天",'
-          '"album":"叶惠美","artwork":"https://img/cover.jpg"}}',
-        )),
+        Stream.value(
+          utf8.encode(
+            '{"status":"success","result":{"artist":"周杰伦","title":"晴天",'
+            '"album":"叶惠美","artwork":"https://img/cover.jpg"}}',
+          ),
+        ),
         200,
         request: request,
       );
@@ -58,9 +60,7 @@ void main() {
       tokenProvider: () => 'my-token',
       fallbackEnabled: () => true,
     );
-    final results = await service.recognizePcm(
-      Float64List(16000),
-    ); // 2 秒
+    final results = await service.recognizePcm(Float64List(16000)); // 2 秒
     expect(capturedToken, 'my-token');
     expect(capturedFilename, 'snippet.wav');
     expect(results, hasLength(1));
@@ -75,7 +75,10 @@ void main() {
   test('空 token 回退到公开试用 token；解析 result=null 与非 success', () {
     final service = AuddRecognitionService(tokenProvider: () => '');
     // token 逻辑是私有的，借助响应解析面验证行为面即可
-    expect(AuddRecognitionService.parseResponse('{"status":"success"}'), isEmpty);
+    expect(
+      AuddRecognitionService.parseResponse('{"status":"success"}'),
+      isEmpty,
+    );
     expect(
       AuddRecognitionService.parseResponse(
         '{"status":"success","result":null}',
@@ -89,15 +92,19 @@ void main() {
       isEmpty,
     );
     expect(AuddRecognitionService.parseResponse('not-json'), isEmpty);
-    // 试用 token 常量存在且非空
-    expect(AuddRecognitionService.trialToken, isNotEmpty);
+    // AudD 官方试用 token 必须是可用的 test（旧版 test-token 会返回 900 鉴权失败）
+    expect(AuddRecognitionService.trialToken, 'test');
   });
 
   test('兜底关闭时 recognizePcm 直接返回空列表', () async {
     var called = false;
     final client = MockClient.streaming((request, bodyStream) async {
       called = true;
-      return http.StreamedResponse(Stream.value(<int>[]), 200, request: request);
+      return http.StreamedResponse(
+        Stream.value(<int>[]),
+        200,
+        request: request,
+      );
     });
     final service = AuddRecognitionService(
       client: client,
@@ -115,5 +122,51 @@ void main() {
     );
     expect(results, hasLength(1));
     expect(results.first.img, 'https://am/art.jpg');
+  });
+
+  test('解析 AudD 实际的 apple_music.artwork.url 封面', () {
+    final results = AuddRecognitionService.parseResponse(
+      '{"status":"success","result":{"title":"爆弾魔 (Re-Recording)","artist":"ヨルシカ",'
+      '"album":"盗作","apple_music":{"artwork":{"width":3000,"height":3000,'
+      '"url":"https://is1-ssl.mzstatic.com/image/thumb/cover.jpg"}}}}',
+    );
+    expect(results, hasLength(1));
+    expect(
+      results.first.img,
+      'https://is1-ssl.mzstatic.com/image/thumb/cover.jpg',
+    );
+    expect(results.first.singer, 'ヨルシカ');
+  });
+
+  test('recognizeFileBytes 直接上传原始 MP3，不按 WAV 解码', () async {
+    final client = MockClient.streaming((request, bodyStream) async {
+      final bytes = <int>[];
+      await for (final chunk in bodyStream) {
+        bytes.addAll(chunk);
+      }
+      final body = String.fromCharCodes(bytes);
+      expect(body.contains('filename="sample.mp3"'), isTrue);
+      expect(body.contains('ID3fake-mp3'), isTrue);
+      expect(body.contains('name="api_token"'), isTrue);
+      return http.StreamedResponse(
+        Stream.value(
+          utf8.encode(
+            '{"status":"success","result":{"artist":"ヨルシカ","title":"爆弾魔"}}',
+          ),
+        ),
+        200,
+        request: request,
+      );
+    });
+    final service = AuddRecognitionService(
+      client: client,
+      tokenProvider: () => '',
+    );
+    final results = await service.recognizeFileBytes(
+      Uint8List.fromList(utf8.encode('ID3fake-mp3')),
+      filename: 'sample.mp3',
+    );
+    expect(results, hasLength(1));
+    expect(results.first.name, '爆弾魔');
   });
 }

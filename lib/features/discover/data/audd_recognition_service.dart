@@ -1,24 +1,17 @@
 import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../../settings/application/settings_providers.dart';
 import '../domain/models/recognize_result.dart';
 
-/// AudD.io 识别兜底服务。
+/// AudD.io 听歌识曲服务。
 ///
-/// AudD 接收 15 秒左右的音频片段（multipart 上传），返回 artist/title/album
-/// 等元数据。它不依赖音频指纹 WASM，所以在 AFP 初始化失败或插件识别无果时
-/// 作为兜底路径。
-///
-/// token 为空时使用 AudD 官方公开试用 token「test-token」（有配额限制，
-/// 可在设置里换成自己的付费 token）。
+/// 直接把短音频片段以 multipart 上传，不依赖 WebView、WASM 或音乐平台插件。
+/// token 为空时使用 AudD 官方试用 token「test」；可在设置里换成自己的 token。
 class AuddRecognitionService {
   /// AudD 官方公开试用 token，可在 https://audd.io 申请正式 token 替换。
-  static const String trialToken = 'test-token';
+  static const String trialToken = 'test';
 
   static const String _endpoint = 'https://api.audd.io/';
 
@@ -44,35 +37,30 @@ class AuddRecognitionService {
   /// 将 8kHz 单声道 PCM 编码为 WAV（PCM16），供 AudD 上传。
   static Uint8List encodeWav(Float64List pcm, {int sampleRate = 8000}) {
     final dataBytes = pcm.length * 2;
-    final header = BytesBuilder();
-    void le32(int v) => header.add([
-          v & 0xff,
-          (v >> 8) & 0xff,
-          (v >> 16) & 0xff,
-          (v >> 24) & 0xff,
-        ]);
-    void le16(int v) => header.add([v & 0xff, (v >> 8) & 0xff]);
-    header.add(utf8.encode('RIFF'));
-    le32(36 + dataBytes);
-    header.add(utf8.encode('WAVE'));
-    header.add(utf8.encode('fmt '));
-    le32(16);
-    le16(1); // PCM
-    le16(1); // mono
-    le32(sampleRate);
-    le32(sampleRate * 2); // byte rate
-    le16(2); // block align
-    le16(16); // bits per sample
-    header.add(utf8.encode('data'));
-    le32(dataBytes);
-    final body = BytesBuilder();
-    body.add(header.takeBytes());
-    for (final sample in pcm) {
-      final clamped = sample.clamp(-1.0, 1.0);
-      final v = (clamped * 32767).round();
-      body.add([v & 0xff, (v >> 8) & 0xff]);
+    final wav = Uint8List(44 + dataBytes);
+    final data = ByteData.sublistView(wav);
+    wav.setAll(0, ascii.encode('RIFF'));
+    data.setUint32(4, 36 + dataBytes, Endian.little);
+    wav.setAll(8, ascii.encode('WAVEfmt '));
+    data.setUint32(16, 16, Endian.little);
+    data.setUint16(20, 1, Endian.little); // PCM
+    data.setUint16(22, 1, Endian.little); // mono
+    data.setUint32(24, sampleRate, Endian.little);
+    data.setUint32(28, sampleRate * 2, Endian.little); // byte rate
+    data.setUint16(32, 2, Endian.little); // block align
+    data.setUint16(34, 16, Endian.little); // bits per sample
+    wav.setAll(36, ascii.encode('data'));
+    data.setUint32(40, dataBytes, Endian.little);
+    // 写进预分配的 Uint8List，避免每个采样点分配临时 List。
+    var offset = 44;
+    for (var i = 0; i < pcm.length; i++) {
+      final sample = pcm[i];
+      final safe = sample.isNaN ? 0.0 : sample.clamp(-1.0, 1.0);
+      final v = (safe * 32767).round();
+      wav[offset++] = v & 0xff;
+      wav[offset++] = (v >> 8) & 0xff;
     }
-    return body.takeBytes();
+    return wav;
   }
 
   /// 上传 PCM 片段到 AudD 并解析为 [RecognizeResult] 列表。
@@ -84,23 +72,46 @@ class AuddRecognitionService {
   }) async {
     if (!fallbackEnabled) return const [];
     final wav = encodeWav(pcm, sampleRate: sampleRate);
-    final request = http.MultipartRequest('POST', Uri.parse(_endpoint))
-      ..fields['api_token'] = _token
-      ..fields['return'] = 'apple_music,spotify'
-      ..files.add(
-        http.MultipartFile.fromBytes(
-          'file',
-          wav,
-          filename: 'snippet.wav',
+    return _upload(
+      http.MultipartRequest('POST', Uri.parse(_endpoint))
+        ..fields['api_token'] = _token
+        ..fields['return'] = 'apple_music,spotify'
+        ..files.add(
+          http.MultipartFile.fromBytes('file', wav, filename: 'snippet.wav'),
         ),
-      );
-    debugPrint('[Audd] uploading ${wav.length} bytes, token=${_token}');
+    );
+  }
+
+  /// 直接上传用户选择的原始音频片段（mp3 / m4a / flac / wav 等）。
+  ///
+  /// 服务端负责解码；客户端不再按 WAV 头强行解析整份文件。
+  Future<List<RecognizeResult>> recognizeFileBytes(
+    Uint8List bytes, {
+    required String filename,
+  }) async {
+    if (!fallbackEnabled) return const [];
+    return _upload(
+      http.MultipartRequest('POST', Uri.parse(_endpoint))
+        ..fields['api_token'] = _token
+        ..fields['return'] = 'apple_music,spotify'
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            bytes,
+            filename: filename.isEmpty ? 'snippet.bin' : filename,
+          ),
+        ),
+    );
+  }
+
+  Future<List<RecognizeResult>> _upload(http.MultipartRequest request) async {
+    debugPrint('[Audd] uploading ${request.files.first.length} bytes');
     final streamed = await _client
         .send(request)
-        .timeout(const Duration(seconds: 20));
-    final body = await streamed.stream
-        .toBytes()
-        .timeout(const Duration(seconds: 20));
+        .timeout(const Duration(seconds: 25));
+    final body = await streamed.stream.toBytes().timeout(
+      const Duration(seconds: 25),
+    );
     if (streamed.statusCode != 200) {
       throw http.ClientException('AudD HTTP ${streamed.statusCode}');
     }
@@ -124,10 +135,7 @@ class AuddRecognitionService {
       return const [];
     }
     if (decoded is! Map<String, dynamic>) return const [];
-    if (decoded['status'] != 'success') {
-      debugPrint('[Audd] status=${decoded['status']} err=${decoded['error']}');
-      return const [];
-    }
+    if (decoded['status'] != 'success') return const [];
     final result = decoded['result'];
     if (result is! Map<String, dynamic>) return const [];
     final title = result['title']?.toString().trim() ?? '';
@@ -137,7 +145,23 @@ class AuddRecognitionService {
     String artwork = result['artwork']?.toString().trim() ?? '';
     if (artwork.isEmpty && result['apple_music'] is Map) {
       final am = result['apple_music'] as Map<String, dynamic>;
-      artwork = am['artworkUrl100']?.toString() ?? '';
+      final art = am['artwork'];
+      if (art is Map) {
+        artwork = art['url']?.toString() ?? '';
+      }
+      if (artwork.isEmpty) {
+        artwork = am['artworkUrl100']?.toString() ?? '';
+      }
+    }
+    if (artwork.isEmpty && result['spotify'] is Map) {
+      final spotify = result['spotify'] as Map<String, dynamic>;
+      final album = spotify['album'];
+      if (album is Map && album['images'] is List) {
+        final images = album['images'] as List;
+        if (images.isNotEmpty && images.first is Map) {
+          artwork = (images.first as Map)['url']?.toString() ?? '';
+        }
+      }
     }
     return [
       RecognizeResult(

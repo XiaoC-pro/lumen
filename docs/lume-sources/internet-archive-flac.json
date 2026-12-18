@@ -1,0 +1,29 @@
+{
+  "id": "internet-archive-flac",
+  "name": "Internet Archive（开放录音 · FLAC）",
+  "description": "Internet Archive 公开高级搜索与下载页，无 key。检索 opensource_audio 合集中索引为 FLAC 的开放录音，取下载页里实际存在的 .flac 原文件；偏现场、器乐与自由创作，不是商业流行曲库。许可、署名与录音质量随条目变化，请保留作品名和来源；没有 FLAC 原文件的条目会在解析时失败并换源。",
+  "version": 1,
+  "author": "lumen-research",
+  "kind": "api",
+  "weight": 6,
+  "qualityMap": {
+    "flac": "original"
+  },
+  "headers": {
+    "User-Agent": "Lumen/1.0 (public open-audio metadata and file research)"
+  },
+  "search": {
+    "url": "https://archive.org/advancedsearch.php?q=mediatype:audio%20AND%20format:FLAC%20AND%20collection:opensource_audio%20AND%20({keyword})&fl[]=identifier&fl[]=title&fl[]=creator&rows={limit}&page={page}&output=json",
+    "items": "response.docs",
+    "fields": {
+      "id": "identifier",
+      "title": "title",
+      "artist": "creator"
+    }
+  },
+  "play": {
+    "kind": "regex",
+    "url": "https://archive.org/download/{id}/",
+    "regex": "href=\"([^\"]+\\.flac)\""
+  }
+}

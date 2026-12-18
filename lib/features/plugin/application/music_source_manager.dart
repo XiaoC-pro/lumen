@@ -1611,16 +1611,26 @@ class MusicSourceManager {
               supported: const <String>['128k', '320k', 'flac'],
             ).where((item) => item != quality),
           ];
+          ({LumePlayResolution resolution, String quality})? partialResult;
           for (final candidateQuality in chain) {
             final result = await runtime.resolvePlayWithCandidate(
               song,
               quality: candidateQuality,
             );
             if (result != null && result.url.trim().isNotEmpty) {
+              // 试听片段只留作最后兜底：继续找同档或更低档的完整直链，
+              // 避免无损请求先碰到 30 秒片段就停下，明明 320k 能放整首。
+              if (result.partial) {
+                partialResult ??= (
+                  resolution: result,
+                  quality: candidateQuality,
+                );
+                continue;
+              }
               return (resolution: result, quality: candidateQuality);
             }
           }
-          return null;
+          return partialResult;
         }
 
         Future<({LumePlayResolution resolution, String quality})?>
@@ -1793,6 +1803,9 @@ class MusicSourceManager {
   /// 插件式音源（例如 Apple Music）需要先下载并整理音频分片再返回本地
   /// URL，比常规 CDN 直链慢得多，播放控制器据此放宽 URL 解析超时。
   bool hasResolvePlugin(String sourceId) {
+    // Lume 规则源要搜索、解析多个候选并等待体检，耗时与远程插件同量级。
+    // 不纳入这项判断会被当成普通直链 12 秒超时，手机上表现为一直卡在加载。
+    if (sourceId.startsWith(LumeSourceRule.idPrefix)) return true;
     if (_v2
         .hostsFor(sourceId, 'tracks.resolve')
         .any((host) => host.supportsProvider(sourceId, 'tracks.resolve'))) {

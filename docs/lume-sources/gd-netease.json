@@ -2,7 +2,7 @@
   "id": "gd-netease",
   "name": "网易云",
   "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k / FLAC 无损直链，免费无 key；高峰期解析较慢，请保持此源为最新规则。",
-  "version": 6,
+  "version": 7,
   "author": "lume",
   "kind": "api",
   "weight": 25,
@@ -22,7 +22,8 @@
       "title": "name",
       "artist": "artist",
       "album": "album",
-      "cover": "pic_id"
+      "cover": "pic_id",
+      "duration": "duration"
     }
   },
   "play": {

@@ -39,7 +39,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     _timer?.cancel();
     _pulseController.dispose();
     unawaited(ref.read(recognizeProvider.notifier).cancelRecording());
-    _resumePlaybackIfNeeded(force: true);
+    _resumePlaybackIfNeeded();
     super.dispose();
   }
 
@@ -55,8 +55,6 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     } else {
       _wasPlayingBefore = false;
     }
-    ref.read(recognizeProvider.notifier).setWasPlaying(_wasPlayingBefore);
-
     final notifier = ref.read(recognizeProvider.notifier);
     try {
       final granted = await notifier.requestPermission();
@@ -87,14 +85,13 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
   }
 
   /// 对标 CeruMusic: if (wasPlaying.value) { setTimeout(() => audioStore.start(), 500); }
-  void _resumePlaybackIfNeeded({bool force = false}) {
+  void _resumePlaybackIfNeeded() {
     if (_wasPlayingBefore) {
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (force || mounted) {
-          ref.read(playbackControllerProvider.notifier).play();
-        }
-      });
+      final playback = ref.read(playbackControllerProvider.notifier);
       _wasPlayingBefore = false;
+      Future.delayed(const Duration(milliseconds: 500), () {
+        playback.play();
+      });
     }
   }
 
@@ -107,7 +104,6 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
     if (_wasPlayingBefore) {
       ref.read(playbackControllerProvider.notifier).pause();
     }
-    ref.read(recognizeProvider.notifier).setWasPlaying(_wasPlayingBefore);
     try {
       await ref.read(recognizeProvider.notifier).recognizeFromFile();
       if (mounted &&
@@ -147,10 +143,12 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
 
     // 监听状态变化，识别完成时恢复播放
     ref.listen<RecognizeState>(recognizeProvider, (prev, next) {
+      if (next.status != RecognizeStatus.recording) {
+        _pulseController.stop();
+      }
       if ((next.status == RecognizeStatus.success ||
               next.status == RecognizeStatus.failed) &&
           _wasPlayingBefore) {
-        _pulseController.stop();
         _resumePlaybackIfNeeded();
       }
     });
@@ -225,7 +223,7 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
             _buildProgressBar(state, colors),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '${state.elapsedSeconds}s / 15s',
+              '${state.elapsedSeconds}s / 10s',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w300,
@@ -489,7 +487,9 @@ class _RecognizePageState extends ConsumerState<RecognizePage>
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      context.tr('识别片段: ${_formatTime(song.startTime ~/ 1000)}'),
+                      context.tr(
+                        '识别片段: ${_formatTime(song.startTime ~/ 1000)}',
+                      ),
                       style: TextStyle(fontSize: 11, color: colors.primary),
                     ),
                   ),

@@ -88,9 +88,29 @@ void main() {
   test('GD 仓库规则声明无损映射且版本可触发客户端更新', () async {
     final raw = await File('docs/lume-sources/gd-netease.json').readAsString();
     final rule = LumeSourceRule.tryParse(raw)!;
-    expect(rule.version, greaterThanOrEqualTo(6));
+    expect(rule.version, greaterThanOrEqualTo(7));
     expect(rule.qualityMap['flac'], '999');
     expect(rule.play.url, contains('br={quality}'));
+    expect(rule.search.fields['duration'], 'duration');
     expect(rule.description, contains('慢'));
+  });
+
+  test('GD 边缘节点瞬时 521 也会退避重试', () async {
+    final adapter = _SequenceAdapter([521, 521, 200]);
+    final dio = Dio(
+      BaseOptions(validateStatus: (status) => status != null && status < 500),
+    )..httpClientAdapter = adapter;
+    final engine = LumeSourceEngine(dio: dio);
+    final url = await engine.resolvePlayUrl(
+      _rule(),
+      const LumeTrack(
+        id: '1466520413',
+        title: '爆弾魔 (Re-Recording)',
+        artist: 'ヨルシカ',
+      ),
+      quality: 'flac',
+    );
+    expect(adapter.calls, 3);
+    expect(url, isNotNull);
   });
 }

@@ -629,29 +629,34 @@ class LumeAggregator {
     final candidates = _candidatesOf(
       song,
     ).where(usable).where(allowed).toList();
-    // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
+    // 上次这歌最快的是哪个源：把它排到最前，但仍与其它候选并发。
+    // 缓存只是为了少等，不能因为某个源此刻返回 503 / 超时就阻塞整首歌。
     if (knownFast != null) {
-      final preferred = candidates.where((c) => c.ruleId == knownFast);
-      if (preferred.isNotEmpty) {
-        final hit = await _play(preferred.first, quality);
-        if (hit != null && !hit.partial) return _resolution(hit);
+      final index = candidates.indexWhere((c) => c.ruleId == knownFast);
+      if (index > 0) {
+        final preferred = candidates.removeAt(index);
+        candidates.insert(0, preferred);
       }
+    }
+    // 榜单歌 / 元数据歌：上次解析成功的那条候选也直接加入同一轮竞速。
+    final fastCandidate = _fastCandidate[key];
+    if (fastCandidate != null &&
+        usable(fastCandidate) &&
+        allowed(fastCandidate) &&
+        !candidates.any(
+          (c) =>
+              c.ruleId == fastCandidate.ruleId &&
+              c.trackId == fastCandidate.trackId,
+        )) {
+      candidates.insert(0, fastCandidate);
     }
     var result = await _racePlay(candidates, quality);
     if (result != null && !result.partial) {
       _fastRule[key] = result.ruleId;
+      _fastCandidate[key] = result.candidate;
       return _resolution(result);
     }
     _PlayResult? partial = result?.partial == true ? result : null;
-
-    // 榜单歌 / 元数据歌：上次解析成功的那条候选先试一次。
-    final fastCandidate = _fastCandidate[key];
-    if (fastCandidate != null &&
-        usable(fastCandidate) &&
-        allowed(fastCandidate)) {
-      final hit = await _play(fastCandidate, quality);
-      if (hit != null && !hit.partial) return _resolution(hit);
-    }
 
     // 按歌名+歌手在所有音源里流式匹配：哪个源先搜出匹配就先解析哪个，
     // 放出完整直链立刻返回，不等慢源；所有命中项都竞速，不再死磕最高分那一条。
@@ -781,43 +786,44 @@ class LumeAggregator {
     return completer.future;
   }
 
-  /// 并发体检多个候选源：谁先给出「完整可播放」的直链就用谁，
-  /// 先出的直接返回，不等慢源，用户点下去就能听到声音。
+  /// 并发体检所有候选源（同时在途最多 6 个）：谁先给出「完整可播放」的
+  /// 直链就用谁。试听片段只暂存，等所有源都失败后才作为兜底返回；不会让
+  /// 第一段 30 秒试听抢跑、挡住后面稍慢但完整的无损源。
   Future<_PlayResult?> _racePlay(
     List<_LumeCandidate> candidates,
     String quality,
   ) {
     if (candidates.isEmpty) return Future.value(null);
-    // 同一次只并发体检前 5 个候选，避免一首歌把全站源都打一遍；
-    // 这一批全挂再换下一批，保证排在后面的源也有机会。
-    final probe = candidates.length > 5 ? candidates.sublist(0, 5) : candidates;
-    final rest = candidates.length > 5
-        ? candidates.sublist(5)
-        : const <_LumeCandidate>[];
     final completer = Completer<_PlayResult?>();
-    var pending = probe.length;
+    final queue = List<_LumeCandidate>.from(candidates);
+    var running = 0;
     _PlayResult? partial;
-    for (final candidate in probe) {
-      _play(candidate, quality)
-          .then((result) {
-            if (result == null) return;
-            if (!result.partial) {
-              if (!completer.isCompleted) completer.complete(result);
-              return;
-            }
-            partial ??= result;
-          })
-          .whenComplete(() {
-            pending--;
-            if (pending == 0 && !completer.isCompleted) {
-              completer.complete(partial);
-            }
-          });
+
+    void pump() {
+      while (!completer.isCompleted && running < 6 && queue.isNotEmpty) {
+        final candidate = queue.removeAt(0);
+        running++;
+        _play(candidate, quality)
+            .then((result) {
+              if (result == null || completer.isCompleted) return;
+              if (!result.partial) {
+                completer.complete(result);
+              } else {
+                partial ??= result;
+              }
+            })
+            .whenComplete(() {
+              running--;
+              pump();
+            });
+      }
+      if (!completer.isCompleted && running == 0 && queue.isEmpty) {
+        completer.complete(partial);
+      }
     }
-    return completer.future.then((result) async {
-      if (result != null || rest.isEmpty) return result;
-      return _racePlay(rest, quality);
-    });
+
+    pump();
+    return completer.future;
   }
 
   Future<_PlayResult?> _play(_LumeCandidate candidate, String quality) async {

@@ -473,7 +473,7 @@ class LumeSourceEngine {
         }
         return data;
       } on DioException catch (error) {
-        // 公共镜像会瞬时返回 503/429，或把连接直接掐断。GET 是可重放的，
+        // 公共镜像会瞬时返回 503/429 / Cloudflare 52x，或把连接直接掐断。GET 是可重放的，
         // 退避后最多再试两次；超时不叠加重试，避免把一首歌的等待拖到分钟级。
         final status = error.response?.statusCode ?? 0;
         final transientStatus =
@@ -481,7 +481,12 @@ class LumeSourceEngine {
             status == 500 ||
             status == 502 ||
             status == 503 ||
-            status == 504;
+            status == 504 ||
+            status == 520 ||
+            status == 521 ||
+            status == 522 ||
+            status == 523 ||
+            status == 524;
         final droppedConnection =
             error.type == DioExceptionType.connectionError ||
             error.type == DioExceptionType.connectionTimeout;

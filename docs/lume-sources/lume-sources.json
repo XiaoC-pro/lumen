@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 19,
   "name": "Lumen 官方源规则",
   "description": "Lumen 音乐源仓库：音频、搜索、歌词、推荐榜单、歌手页五类源分别添加、分别更新。音频源支持网易云、QQ音乐、酷狗、酷我、咪咕，以及 GD Studio、Wikimedia Commons 等第三方/自由录音无损补充；重复歌曲在聚合器内按版本安全的规则去重，解析失败自动换源。",
   "updatedAt": "2026-12-18",
@@ -91,7 +91,7 @@
       "name": "网易云",
       "url": "gd-netease.json",
       "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k / FLAC 无损直链，免费无 key；高峰期解析较慢，请保持此源为最新规则。",
-      "version": 6,
+      "version": 7,
       "author": "lume",
       "category": "audio"
     },
@@ -109,6 +109,15 @@
       "name": "Wikimedia Commons（自由录音 · FLAC）",
       "url": "wikimedia-commons-flac.json",
       "description": "Wikimedia Commons 公开 MediaWiki 接口，无 key；只添加自由许可/公版的 FLAC 原文件，覆盖古典、器乐、口述与自然声等长尾录音。作为低权重第三方无损补充，公共接口偶发繁忙会自动重试。",
+      "version": 1,
+      "author": "lumen",
+      "category": "audio"
+    },
+    {
+      "id": "internet-archive-flac",
+      "name": "Internet Archive（自由录音 · FLAC）",
+      "url": "internet-archive-flac.json",
+      "description": "Internet Archive 公开高级搜索与下载页，无 key；只添加 opensource_audio 合集中实际有 .flac 原文件的开放录音。覆盖现场、器乐与独立音乐，作为低权重第三方无损补充。",
       "version": 1,
       "author": "lumen",
       "category": "audio"

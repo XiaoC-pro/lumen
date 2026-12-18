@@ -105,7 +105,7 @@ class LumeStreamAuditor {
     final requestHeaders = <String, String>{
       'User-Agent':
           'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) '
-              'Chrome/124.0 Mobile Safari/537.36',
+          'Chrome/124.0 Mobile Safari/537.36',
       ...headers,
     };
 
@@ -123,41 +123,43 @@ class LumeStreamAuditor {
         headResponse?.headers['content-type']?.toLowerCase() ?? '';
     var bytes = _readLength(headResponse?.headers) ?? 0;
 
-    // 有些 CDN 不认 HEAD（405/501），或者 HEAD 不给 content-length，
-    // 就用 Range 抓 1 个字节，从 content-range 里读总长度。
+    // 有些 CDN 不认 HEAD（405/501），或者 HEAD 不给 content-length。
+    // 用流式 Range 请求只读开头的一小段：既能从 content-range 读总长度，
+    // 也能嗅出接口伪装成音频的 HTML / JSON。即使服务端忽略 Range，也只读
+    // 前 4KB 就取消，绝不会为了体检把整首无损文件下载下来。
+    var prefix = <int>[];
     if (headResponse == null || status >= 400 || bytes == 0) {
       try {
-        final ranged = await _client
-            .get(
-              uri,
-              headers: {...requestHeaders, 'Range': 'bytes=0-1'},
-            )
-            .timeout(timeout);
+        final request = http.Request('GET', uri)
+          ..headers.addAll({...requestHeaders, 'Range': 'bytes=0-4095'});
+        final ranged = await _client.send(request).timeout(timeout);
         final rangedStatus = ranged.statusCode;
         if (status < 400 || rangedStatus < 400) {
           status = rangedStatus;
-          contentType = ranged.headers['content-type']?.toLowerCase() ??
-              contentType;
-          bytes = _readLength(ranged.headers) ?? bytes;
-          if (bytes == 0 && rangedStatus == 206) {
-            bytes = _totalFromContentRange(ranged.headers['content-range']) ?? 0;
+          contentType =
+              ranged.headers['content-type']?.toLowerCase() ?? contentType;
+          final rangeTotal = _totalFromContentRange(
+            ranged.headers['content-range'],
+          );
+          if (rangeTotal != null && rangeTotal > 0) {
+            bytes = rangeTotal;
+          } else {
+            bytes = _readLength(ranged.headers) ?? bytes;
+          }
+          await for (final chunk in ranged.stream.timeout(timeout)) {
+            final room = 4096 - prefix.length;
+            if (room > 0) prefix.addAll(chunk.take(room));
+            if (prefix.length >= 4096) break;
           }
         }
       } catch (_) {
-        // 两次都炸就按第一次的结论走。
+        // 小范围请求失败：保留 HEAD 的结论；HEAD 也没有才算不可达。
       }
-      if (headResponse == null && status == 0) {
-        try {
-          final fallback = await _client.get(uri, headers: requestHeaders).timeout(timeout);
-          status = fallback.statusCode;
-          contentType = fallback.headers['content-type']?.toLowerCase() ?? contentType;
-          bytes = _readLength(fallback.headers) ?? bytes;
-        } catch (_) {
-          return const LumeStreamAudit(
-            verdict: LumeStreamVerdict.unreachable,
-            detail: 'request failed',
-          );
-        }
+      if (status == 0) {
+        return const LumeStreamAudit(
+          verdict: LumeStreamVerdict.unreachable,
+          detail: 'request failed',
+        );
       }
     }
 
@@ -175,6 +177,15 @@ class LumeStreamAuditor {
         bytes: bytes,
         contentType: contentType,
         detail: 'content-type $contentType',
+      );
+    }
+    // 有些接口把错误页 / JSON 错标成 audio/mpeg，只看响应头会被骗过去。
+    if (_looksLikeMarkup(prefix)) {
+      return LumeStreamAudit(
+        verdict: LumeStreamVerdict.notAudio,
+        bytes: bytes,
+        contentType: contentType,
+        detail: 'response body is text, not audio',
       );
     }
 
@@ -226,6 +237,28 @@ class LumeStreamAuditor {
     final match = RegExp(r'/(\d+)\s*$').firstMatch(header.trim());
     if (match == null) return null;
     return int.tryParse(match.group(1) ?? '');
+  }
+
+  bool _looksLikeMarkup(List<int> bytes) {
+    var i = 0;
+    // 跳过 UTF-8 BOM 和 ASCII 空白。
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xef &&
+        bytes[1] == 0xbb &&
+        bytes[2] == 0xbf) {
+      i = 3;
+    }
+    while (i < bytes.length &&
+        (bytes[i] == 0x20 ||
+            bytes[i] == 0x09 ||
+            bytes[i] == 0x0a ||
+            bytes[i] == 0x0d)) {
+      i++;
+    }
+    if (i >= bytes.length) return false;
+    final first = bytes[i];
+    // HTML / XML、JSON 对象或数组不可能是任何音频容器。
+    return first == 0x3c || first == 0x7b || first == 0x5b;
   }
 
   void clearCache() => _cache.clear();

@@ -110,7 +110,7 @@ Future<void> _doPersist(
   } catch (_) {}
 }
 
-/// AudD 识别兜底配置弹窗：启用开关 + API token（空 = 公开试用 token）。
+/// AudD 识别配置弹窗：启用开关 + API token（空 = 公开试用 token）。
 Future<void> _showAuddTokenDialog(BuildContext context) async {
   final container = ProviderScope.containerOf(context);
   final tokenCtrl = TextEditingController(
@@ -123,15 +123,15 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
       builder: (ctx, setDialogState) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('AudD 识别兜底'),
+        title: const Text('听歌识曲 · AudD'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('启用 AudD 兜底'),
-              subtitle: const Text('插件识别失败或指纹模块不可用时，把录音片段上传 AudD 识别'),
+              title: const Text('启用听歌识曲'),
+              subtitle: const Text('使用官方试用 Token 或填写自己的 AudD Token'),
               value: enabled,
               onChanged: (v) => setDialogState(() => enabled = v),
             ),
@@ -141,7 +141,7 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
               obscureText: true,
               decoration: const InputDecoration(
                 labelText: 'API Token',
-                hintText: '留空使用公开试用 token',
+                hintText: '留空使用官方试用 Token',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -2712,7 +2712,7 @@ class _MusicSourceContent extends ConsumerWidget {
             _SettingRow(
               icon: Icons.music_note_outlined,
               title: '听歌识曲',
-              subtitle: '录音或选文件识曲，识别失败自动走 AudD 兜底',
+              subtitle: '录音或选择音频文件，快速识别歌曲',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
@@ -2724,12 +2724,12 @@ class _MusicSourceContent extends ConsumerWidget {
             _SettingDivider(colors: colors),
             _SettingRow(
               icon: Icons.key_outlined,
-              title: 'AudD 兜底 Token',
+              title: '听歌识曲 Token',
               subtitle: ref.watch(auddFallbackProvider)
                   ? (ref.watch(auddTokenProvider).isEmpty
-                        ? '已启用兜底；未配置 token，使用公开试用 token'
-                        : '已启用兜底；使用专属 token')
-                  : '已关闭 AudD 兜底',
+                        ? '官方试用 Token'
+                        : '自定义 Token')
+                  : '已关闭',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
