@@ -64,10 +64,8 @@ class MiniPlayer extends ConsumerWidget {
                     Row(
                       children: [
                         const SizedBox(width: CodaSpacing.tight + 2),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                            CodaRadius.standard,
-                          ),
+                        // 播放栏封面统一为圆形，与胶囊播放条的弧形轮廓呼应。
+                        ClipOval(
                           child: Container(
                             width: 40,
                             height: 40,

@@ -82,17 +82,19 @@ class CodaSectionHeader extends StatelessWidget {
     required this.title,
     required this.colors,
     this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(20, 24, 20, 12),
     super.key,
   });
 
   final String title;
   final ThemeColors colors;
   final Widget? trailing;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+      padding: padding,
       child: Row(
         children: [
           Container(
@@ -123,7 +125,8 @@ class CodaSectionHeader extends StatelessWidget {
 
 /// 专属精选推荐渐变方卡（对应 Coda 首页每日推荐卡）。
 /// 尺寸 150×150，圆角 22（Coda cover radius），左上角音源名、
-/// 居中大标题、底部两行简介。方形画幅减少标题周围的无效留白。
+/// 左上对齐的大标题、底部两行简介。标题与来源形成紧凑的文字组，
+/// 不留出居中的大块空洞。
 class CodaPromoCard extends StatelessWidget {
   const CodaPromoCard({
     required this.gradient,
@@ -199,13 +202,13 @@ class CodaPromoCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const Spacer(),
-                  Center(
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
                     child: Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
@@ -214,7 +217,7 @@ class CodaPromoCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const Spacer(),
                   SizedBox(
                     height: 24,
                     child: Text(

@@ -85,6 +85,22 @@ void main() {
     );
   });
 
+  test(
+    'PiP lyrics keep the active line at the top with upcoming lines below',
+    () {
+      expect(renderer, contains('let end = min(lines.count, active + budget)'));
+      expect(renderer, contains('return (active..<end).map { index in'));
+      expect(renderer, isNot(contains('var previous = active - 1')));
+      expect(renderer, isNot(contains('start = previous')));
+      expect(
+        renderer,
+        contains(
+          'let activeOffset = visible.firstIndex(where: { \$0.active }) ?? 0',
+        ),
+      );
+    },
+  );
+
   test('PiP layer and native lyric view fill the system host', () {
     expect(handler, contains('renderedLayer.frame = bounds'));
     expect(handler, contains('lyricCanvas?.frame = bounds'));

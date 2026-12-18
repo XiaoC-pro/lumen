@@ -832,7 +832,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
 
     showCodaGlassDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -900,7 +900,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
   void _error(BuildContext ctx, Object error) {
     showCodaGlassDialog(
       context: ctx,
-      builder: (c) => AlertDialog(
+      builder: (c) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(c.tr('操作失败')),
@@ -926,7 +926,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     final targetIsGuest = row.isGuest;
     final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(targetIsGuest ? ctx.tr('移除子插件') : ctx.tr('确认卸载')),
@@ -979,7 +979,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
             : context.tr('暂无异常日志'));
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(ctx.tr('${row.name} - 插件日志')),
@@ -1021,7 +1021,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     await showCodaGlassDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
-        return AlertDialog(
+        return CodaAlertDialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
           title: Text(ctx.tr('${row.name} - 权限管理')),
@@ -1130,7 +1130,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
               .showSnackBar(SnackBar(content: Text(message)));
         }
 
-        return AlertDialog(
+        return CodaAlertDialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
           title: Text(ctx.tr('${row.name} - 配置')),
@@ -1385,7 +1385,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     await showCodaGlassDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
-        return AlertDialog(
+        return CodaAlertDialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
           title: Text(ctx.tr('${row.name} - 配置')),
@@ -1619,7 +1619,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     final confirmed = await showCodaGlassDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
-        return AlertDialog(
+        return CodaAlertDialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
           // 键盘弹出后弹窗高度被压缩：内容必须可滚动，否则 Column 溢出

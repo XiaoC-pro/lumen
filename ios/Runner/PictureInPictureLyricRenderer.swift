@@ -183,24 +183,12 @@ final class PictureInPictureLyricRenderer: UIView {
             return value.isEmpty ? nil : value
         }
 
-        var remaining = budget - 1
-        var start = active
-        var end = active + 1
-        var previous = active - 1
-        while remaining > 0 && previous >= 0 {
-            start = previous
-            previous -= 1
-            remaining -= 1
-        }
-
-        var next = end
-        while remaining > 0 && next < lines.count {
-            end = next + 1
-            next += 1
-            remaining -= 1
-        }
-
-        return (start..<end).map { index in
+        // PiP reads like a teleprompter: the line being sung stays at the top,
+        // and the lines below it are upcoming lyrics. Do not pull already-sung
+        // lines above it; near the end of a song the window simply has fewer
+        // rows instead of showing another past line in place of a future one.
+        let end = min(lines.count, active + budget)
+        return (active..<end).map { index in
             let raw = lines[index].text
             return VisibleLine(
                 text: raw.isEmpty ? "♪" : raw,

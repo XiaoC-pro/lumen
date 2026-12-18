@@ -80,24 +80,31 @@ class CodaLayout {
   /// 歌曲行高（dense 56）
   static const double trackRowHeight = 64.0;
   static const double trackRowHeightDense = 56.0;
+
   /// 行内封面（dense 44）
   static const double trackArtworkSize = 48.0;
   static const double trackArtworkSizeDense = 44.0;
+
   /// 歌曲货架列宽 = 393 − 2×8 − 20 peek（全平台统一）
   static const double songShelfColumnWidth = 357.0;
+
   /// 首页封面卡（所有货架与首行雷达卡同宽）
   static const double cardSize = 178.0;
+
   /// 货架总高 = cardSize + 96（含两行文字）
   static const double coverShelfHeight = 274.0;
 
   // ── 侧栏 / 桌面 ──
   static const double sidebarWidth = 332.0;
+
   /// 悬浮 PlayerBar：高 64、水平边距 16、底距 10
   static const double playerBarHeight = 64.0;
   static const double playerBarHorizontalMargin = 16.0;
   static const double playerBarBottomMargin = 10.0;
+
   /// 进度条仅在 ≥720 宽的条内显示
   static const double playerBarProgressMinimumWidth = 720.0;
+
   /// 桌面 chrome 顶部红绿灯带高度
   static const double desktopChromeTopInset = 48.0;
 
@@ -106,24 +113,30 @@ class CodaLayout {
   static const double tabBarHeight = 64.0;
   static const double tabBarContentHeight = 56.0;
   static const double tabBarInnerInset = 4.0;
+
   /// 迷你播放条高
   static const double miniPlayerHeight = 52.0;
   static const double chromeHorizontalMargin = 12.0;
   static const double chromeBarSpacing = 8.0;
   static const double chromeBottomMargin = 6.0;
-  static const double chromeExtraPadding = 12.0;
-  /// 内容页底部 clearance：仅底栏 82；底栏+迷你条 142
-  static const double tabBarClearance = 82.0;
-  static const double fullChromeClearance = 142.0;
+
+  /// 内容页底部 clearance 必须与浮动 chrome 的实际盒高一致，
+  /// 不能再额外附加不可见的 padding，否则内容会被提前裁切。
+  static const double tabBarClearance = chromeBottomMargin + tabBarHeight;
+  static const double fullChromeClearance =
+      tabBarClearance + chromeBarSpacing + miniPlayerHeight;
   static const double playerChromeClearance = 74.0;
 
   // ── 断点（WindowLayout）──
   /// <760 视为紧凑（手机式布局）
   static const double compactWidth = 760.0;
+
   /// 断点滞回，防拖拽窗口时布局抖动
   static const double compactHysteresis = 16.0;
+
   /// ≥1080 播放条中央胶囊展开为桌面级控件
   static const double expandedChromeWidth = 1080.0;
+
   /// 手机横屏快捷条最大宽
   static const double landscapeBarMaxWidth = 1360.0;
   static const double minimumWindowWidth = 360.0;
@@ -134,9 +147,11 @@ class CodaLayout {
   static const double landscapeBarSideInsetNotch = 52.0;
   static const double landscapeBarSideInset = 16.0;
   static const double landscapeBarSpacing = 10.0;
+
   /// 中央迷你播放条占快捷条宽 58%（adaptive 46%）
   static const double landscapeMiniRatio = 0.58;
   static const double landscapeMiniRatioAdaptive = 0.46;
+
   /// 快捷项宽 clamp 46–68
   static const double landscapeShortcutMin = 46.0;
   static const double landscapeShortcutMax = 68.0;
@@ -150,9 +165,11 @@ class CodaLayout {
   static const double splitReferenceCover = 420.0;
   static const double splitCoverScaleMin = 0.9;
   static const double splitCoverScaleMax = 1.2;
+
   /// 剩余高度 35% 分给 gap，gap 增长上限 50%
   static const double splitGapSurplusShare = 0.35;
   static const double splitMaxGapGrowth = 0.5;
+
   /// 封面宽 <260 隐藏音量行
   static const double splitVolumeHidingCover = 260.0;
   static const double splitMetadataHeight = 56.0;

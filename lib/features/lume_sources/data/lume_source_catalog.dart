@@ -88,7 +88,7 @@ class LumeSourceCatalog {
     'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
     'https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
     // main 分支会被 CDN 缓存旧索引，兜底使用当前 release tag。
-    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lumen@v1.0.3/docs/lume-sources/lume-sources.json',
+    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lumen@v1.0.4/docs/lume-sources/lume-sources.json',
   ];
 
   Future<String> _get(String url) async {

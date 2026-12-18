@@ -38,7 +38,7 @@ class LumeHomePage extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       body: SafeArea(
         // AppShell 通过 MediaQuery.padding.bottom 注入悬浮 chrome 的
-        // clearance（底栏 82 / 底栏+迷你条 142），必须消费掉，
+        // clearance（底栏 70 / 底栏+迷你条 130），必须消费掉，
         // 否则「热门歌手」等内容会被迷你播放条叠住。
         bottom: true,
         child: RefreshIndicator(
@@ -57,10 +57,10 @@ class LumeHomePage extends ConsumerWidget {
                 charts,
                 showLumeDaily,
               ),
-              // AppShell 的 clearance 已由 SafeArea(bottom) 消费，
-              // 这里只留一点呼吸空隙。
+              // AppShell 的 clearance 已精确对齐 chrome 上沿；末尾只留
+              // 几像素的视觉呼吸，避免内容贴到玻璃边缘。
               SliverToBoxAdapter(
-                child: SizedBox(height: hasMiniPlayer ? 12 : 16),
+                child: SizedBox(height: hasMiniPlayer ? 4 : 8),
               ),
             ],
           ),
@@ -154,7 +154,6 @@ class LumeHomePage extends ConsumerWidget {
       sectionTitle = first.title;
     }
     return [
-      const SliverToBoxAdapter(child: SizedBox(height: 6)),
       // 专属精选推荐 → 听歌模式 → 多榜单推荐；精选卡已承担榜单入口，
       // 不再重复渲染「榜单集结」。
       ..._buildPromoSection(context, colors, shelves, showLumeDaily),
@@ -214,7 +213,13 @@ class LumeHomePage extends ConsumerWidget {
   ) {
     return [
       SliverToBoxAdapter(
-        child: CodaSectionHeader(title: '专属精选推荐', colors: colors),
+        child: CodaSectionHeader(
+          title: '专属精选推荐',
+          colors: colors,
+          // 紧接页面主标题「推荐」，不再让分区标题自带的大上边距
+          // 把首屏割成两段。
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+        ),
       ),
       SliverToBoxAdapter(
         child: SizedBox(

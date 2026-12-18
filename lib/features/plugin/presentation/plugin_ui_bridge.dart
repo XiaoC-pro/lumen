@@ -143,7 +143,7 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
     final colors = ref.read(themeColorsProvider);
     final granted = await showCodaGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text('插件权限请求', style: TextStyle(color: colors.textPrimary)),
@@ -222,7 +222,7 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
     final colors = ref.read(themeColorsProvider);
     return await showCodaGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
             title: Text(data['title']?.toString() ?? '请确认',
@@ -696,7 +696,7 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
     final colors = ref.read(themeColorsProvider);
     return showCodaGlassDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text('新建歌单', style: TextStyle(color: colors.textPrimary)),
@@ -777,7 +777,7 @@ class _PluginProgressDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final entry = ref.watch(pluginProgressProvider).entries[id];
     final colors = ref.watch(themeColorsProvider);
-    return AlertDialog(
+    return CodaAlertDialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       title: Text(entry?.title ?? '正在处理',

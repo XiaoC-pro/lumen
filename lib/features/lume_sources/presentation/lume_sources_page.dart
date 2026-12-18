@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,90 +80,105 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
         bottom: false,
         child: Column(
           children: [
-            // 标题与分类选项共用一整块下沉式毛玻璃底板。它占据 Column 的
-            // 独立高度，下方列表从底板之后开始布局，不会出现悬浮重叠。
+            // 与设置页一致的清洁标题栏：大标题 + 分类胶囊共用下沉毛玻璃，
+            // 它占据 Column 的独立高度，下方列表不会与顶栏重叠。
             ClipRRect(
               borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(28),
+                bottom: Radius.circular(26),
               ),
-              child: CodaGlassPanel(
-                borderRadius: 0,
-                blurSigma: 24,
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: Row(
-                        children: [
-                          CodaGlassIconButton(
-                            icon: Icons.arrow_back_ios_new_rounded,
-                            size: 40,
-                            onTap: () => Navigator.of(context).maybePop(),
-                            tooltip: '返回',
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '音乐源规则',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                color: theme.colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                          CodaGlassIconButton(
-                            icon: Icons.cloud_sync_outlined,
-                            size: 38,
-                            onTap: _busy ? null : _updateAll,
-                            tooltip: '一键更新：刷新全部已安装的仓库源',
-                          ),
-                          const SizedBox(width: 8),
-                          CodaGlassIconButton(
-                            icon: Icons.add_link_rounded,
-                            size: 38,
-                            onTap: _busy ? null : () => _addFromUrl(context),
-                            tooltip: '从链接添加规则',
-                          ),
-                          const SizedBox(width: 8),
-                          CodaGlassIconButton(
-                            icon: Icons.more_horiz_rounded,
-                            size: 38,
-                            onTap: _busy
-                                ? null
-                                : () => _showMoreActions(context, notifier),
-                            tooltip: '更多操作',
-                          ),
-                        ],
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.15
+                              : 0.56,
+                        ),
+                        Colors.white.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.065
+                              : 0.27,
+                        ),
+                      ],
+                    ),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Colors.white.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.14
+                              : 0.62,
+                        ),
+                        width: 0.8,
                       ),
                     ),
-                    SizedBox(
-                      height: 44,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: [
-                          for (var i = 0; i < _categoryLabels.length; i++)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: _categoryPill(
-                                theme,
-                                _categoryLabels[i],
-                                _tabIndex == i,
-                                () {
-                                  _tab.animateTo(i);
-                                  setState(() => _tabIndex = i);
-                                },
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 16, 4),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              tooltip: '返回',
+                              icon: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 21,
+                              ),
+                              style: IconButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(40, 40),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                             ),
-                        ],
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                '音乐源规则',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.6,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
+                      SizedBox(
+                        height: 44,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          children: [
+                            for (var i = 0; i < _categoryLabels.length; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: _categoryPill(
+                                  theme,
+                                  _categoryLabels[i],
+                                  _tabIndex == i,
+                                  () {
+                                    _tab.animateTo(i);
+                                    setState(() => _tabIndex = i);
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -185,23 +202,35 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                         ),
                       ),
                     ),
+                  _buildActionBar(context, theme, notifier),
+                  const SizedBox(height: 8),
                   CodaGlassPanel(
                     margin: const EdgeInsets.only(bottom: 10),
-                    borderRadius: 26,
+                    borderRadius: 24,
                     shadow: true,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('镜像同步', style: theme.textTheme.titleMedium),
-                          const SizedBox(height: 4),
-                          Text(
-                            '规则目录放在 GitHub（或 gitee）上，App 里填镜像地址就能整份拉下来。'
-                            '留空则用内置的三个默认镜像（gh-proxy → raw.githubusercontent → jsDelivr）。',
-                            style: theme.textTheme.bodySmall,
+                    child: Theme(
+                      data: theme.copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          14,
+                          0,
+                          14,
+                          14,
+                        ),
+                        shape: const Border(),
+                        collapsedShape: const Border(),
+                        leading: const Icon(
+                          Icons.cloud_sync_outlined,
+                          size: 21,
+                        ),
+                        title: Text(
+                          '镜像同步',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(height: 10),
+                        ),
+                        children: [
                           TextField(
                             controller: _mirrorController,
                             decoration: const InputDecoration(
@@ -226,7 +255,10 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                                             .syncCatalog();
                                         return '已从 ${result.mirror} 同步 ${result.added} 条规则';
                                       }),
-                                icon: const Icon(Icons.cloud_download),
+                                icon: const Icon(
+                                  Icons.cloud_download,
+                                  size: 18,
+                                ),
                                 label: const Text('同步目录'),
                               ),
                               const SizedBox(width: 8),
@@ -234,7 +266,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                                 onPressed: _busy
                                     ? null
                                     : () => _addFromJson(context),
-                                icon: const Icon(Icons.code),
+                                icon: const Icon(Icons.code, size: 18),
                                 label: const Text('粘贴 JSON'),
                               ),
                             ],
@@ -243,7 +275,6 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
                   rulesAsync.when(
                     data: (rules) {
                       final selectedCategory = _tabIndex == 0
@@ -274,49 +305,81 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                               margin: const EdgeInsets.only(bottom: 10),
                               borderRadius: 24,
                               shadow: true,
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                leading: Icon(
-                                  rule.kind == RuleKind.html
-                                      ? Icons.web
-                                      : Icons.api,
-                                  color: rule.enabled
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.outline,
-                                ),
-                                title: Text(rule.name),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
-                                    if (rule.description.isNotEmpty)
-                                      Text(
-                                        rule.description,
-                                        style: theme.textTheme.bodySmall,
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color:
+                                            (rule.enabled
+                                                    ? theme.colorScheme.primary
+                                                    : theme.colorScheme.outline)
+                                                .withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
-                                    Text(
-                                      '${rule.kind.wireName} · v${rule.version}'
-                                      ' · ${rule.category.label}'
-                                      ' · ${rule.author.isEmpty ? '本地' : rule.author}'
-                                      ' · id ${rule.id}',
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
-                                          ),
+                                      child: Icon(
+                                        rule.kind == RuleKind.html
+                                            ? Icons.web_rounded
+                                            : Icons.api_rounded,
+                                        size: 19,
+                                        color: rule.enabled
+                                            ? theme.colorScheme.primary
+                                            : theme.colorScheme.outline,
+                                      ),
                                     ),
-                                  ],
-                                ),
-                                isThreeLine: rule.description.isNotEmpty,
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (_updateBadge(rule, entriesAsync)
-                                        case final Widget badge)
-                                      badge,
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            rule.name,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w600,
+                                                  height: 1.22,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  '${rule.category.label} · v${rule.version}',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                        fontSize: 11.5,
+                                                      ),
+                                                ),
+                                              ),
+                                              if (_updateBadge(
+                                                    rule,
+                                                    entriesAsync,
+                                                  )
+                                                  case final Widget badge)
+                                                badge,
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                     Switch(
                                       value: rule.enabled,
                                       onChanged: _busy
@@ -337,7 +400,17 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                                               await notifier.remove(rule.id);
                                               return '已删除 ${rule.name}';
                                             }),
-                                      icon: const Icon(Icons.delete_outline),
+                                      style: IconButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                        minimumSize: const Size(36, 40),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 21,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -353,48 +426,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                     error: (error, _) => Text('规则加载失败：$error'),
                   ),
                   _availableSection(context, theme, rulesAsync, entriesAsync),
-                  const SizedBox(height: 16),
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: Text('规则怎么写', style: theme.textTheme.titleSmall),
-                    childrenPadding: const EdgeInsets.only(bottom: 12),
-                    children: [
-                      Text(
-                        '一条规则就是一个 JSON 文件。api 类型填接口地址和 JSON 字段路径；'
-                        'html 类型填页面地址和 CSS 选择器（`表达式@text` 取文本、'
-                        '`表达式@href` 取属性）。category 决定源归到哪个分类：'
-                        'audio 音频源（搜歌+直链）、search 搜索源、lyric 歌词源、'
-                        'chart 榜单源、artist 歌手页源；歌词源在 lyric 段声明'
-                        '「歌名 歌手」搜索接口和 lrc/tlyric 字段路径。'
-                        '播放链接三种解析方式：api 再请求一次接口、'
-                        'regex 从网页源码里抓直链、template 直接拼。',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 8),
-                      SelectableText(
-                        '{\n'
-                        '  "id": "my-source",\n'
-                        '  "name": "我的源",\n'
-                        '  "kind": "api",\n'
-                        '  "category": "audio",\n'
-                        '  "enabled": true,\n'
-                        '  "search": {\n'
-                        '    "url": "https://example.com/api/search?kw={keyword}&page={page}",\n'
-                        '    "items": "data.list",\n'
-                        '    "fields": {"id": "songId", "title": "name", "artist": "singer"}\n'
-                        '  },\n'
-                        '  "play": {\n'
-                        '    "kind": "api",\n'
-                        '    "url": "https://example.com/api/url?id={id}",\n'
-                        '    "fields": {"url": "data.url"}\n'
-                        '  }\n'
-                        '}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: 8),
                 ],
               ),
             ),
@@ -465,6 +497,135 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     );
   }
 
+  Widget _buildActionBar(
+    BuildContext context,
+    ThemeData theme,
+    LumeSourcesNotifier notifier,
+  ) {
+    final isDark = theme.brightness == Brightness.dark;
+    Widget actionButton({
+      required IconData icon,
+      required String label,
+      required VoidCallback? onTap,
+      bool prominent = false,
+    }) {
+      final foreground = onTap == null
+          ? theme.colorScheme.outline
+          : prominent
+          ? theme.colorScheme.primary
+          : theme.colorScheme.onSurface;
+      return Expanded(
+        child: SizedBox(
+          height: 40,
+          child: Material(
+            color: prominent
+                ? theme.colorScheme.primary.withValues(
+                    alpha: isDark ? 0.2 : 0.13,
+                  )
+                : Colors.white.withValues(alpha: isDark ? 0.09 : 0.46),
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 17, color: foreground),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return CodaGlassPanel(
+      margin: const EdgeInsets.only(bottom: 2),
+      borderRadius: 26,
+      shadow: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+        child: Row(
+          children: [
+            actionButton(
+              icon: Icons.sync_rounded,
+              label: '添加/更新',
+              prominent: true,
+              onTap: _busy ? null : _updateAll,
+            ),
+            const SizedBox(width: 6),
+            actionButton(
+              icon: Icons.add_link_rounded,
+              label: '添加自己的源',
+              onTap: _busy ? null : () => _showAddOwnSource(context),
+            ),
+            const SizedBox(width: 2),
+            IconButton(
+              tooltip: '更多操作',
+              onPressed: _busy
+                  ? null
+                  : () => _showMoreActions(context, notifier),
+              style: IconButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(36, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.more_horiz_rounded, size: 22),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAddOwnSource(BuildContext context) async {
+    final action = await showCodaGlassSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.add_link_rounded),
+                title: const Text('从链接添加'),
+                onTap: () => Navigator.of(sheetContext).pop('url'),
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.code_rounded),
+                title: const Text('粘贴规则 JSON'),
+                onTap: () => Navigator.of(sheetContext).pop('json'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (action == 'url') {
+      await _addFromUrl(context);
+    } else if (action == 'json') {
+      await _addFromJson(context);
+    }
+  }
+
   Future<void> _showMoreActions(
     BuildContext context,
     LumeSourcesNotifier notifier,
@@ -532,6 +693,17 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     if (!managed) return null;
     return TextButton(
       onPressed: _busy || entry == null ? null : () => _updateOne(entry),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        minimumSize: const Size(0, 22),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          height: 1.1,
+        ),
+      ),
       child: const Text('更新'),
     );
   }
@@ -620,35 +792,49 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     });
   }
 
-  /// 一键更新：遍历仓库条目，把全部已安装的仓库源重新拉取为当前发布版本。
+  /// 一键添加/更新：按当前分类拉取仓库条目，未安装的装上，已安装的刷新，
+  /// 自建规则永远不参与。
   Future<void> _updateAll() async {
     await _run(() async {
       final notifier = ref.read(lumeSourcesProvider.notifier);
       final entries = await ref.read(lumeRemoteEntriesProvider.future);
+      final selectedCategory = _tabIndex == 0
+          ? null
+          : LumeSourceCategory.values[_tabIndex - 1];
       final local = {
         for (final rule
             in ref.read(lumeSourcesProvider).valueOrNull ??
                 const <LumeSourceRule>[])
           rule.id: rule,
       };
+      var added = 0;
       var updated = 0;
       final failed = <String>[];
       for (final entry in entries) {
-        if (entry.id.isEmpty) continue; // 老索引没 id，没法对账，交给「同步目录」
+        if (entry.id.isEmpty) continue;
+        if (selectedCategory != null && entry.category != selectedCategory) {
+          continue;
+        }
         final old = local[entry.id];
-        if (old == null) continue; // 新源走下面的「仓库可添加」
-        if (old.fromCatalog == false) continue; // 自建规则不参与仓库更新
+        if (old?.fromCatalog == false) continue; // 自建规则不参与仓库更新
         try {
           final result = await notifier.updateEntry(entry);
-          if (result != null) updated += 1;
+          if (result != null) {
+            if (old == null) {
+              added += 1;
+            } else {
+              updated += 1;
+            }
+          }
         } catch (_) {
           failed.add(entry.name);
         }
       }
       final note = failed.isEmpty ? '' : '，失败：${failed.join('、')}';
-      return updated == 0
-          ? (failed.isEmpty ? '还没有安装可更新的仓库源' : '仓库源更新失败$note')
-          : '已更新 $updated 个仓库源$note';
+      if (added == 0 && updated == 0) {
+        return failed.isEmpty ? '仓库里没有新的源' : '仓库源同步失败$note';
+      }
+      return '已添加 $added 个、更新 $updated 个仓库源$note';
     });
   }
 
@@ -679,7 +865,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
             });
           }
           final theme = Theme.of(context);
-          return AlertDialog(
+          return CodaAlertDialog(
             backgroundColor: Colors.transparent,
             elevation: 0,
             title: Text('源体检 ${index}/${rules.length}'),
@@ -768,7 +954,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
   Future<void> _showExport(BuildContext context, String json) async {
     await showCodaGlassDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text('规则导出'),
@@ -809,7 +995,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     final controller = TextEditingController();
     return showCodaGlassDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(title),

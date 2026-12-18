@@ -203,7 +203,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog>
     final colors = ref.watch(themeColorsProvider);
     final downloading = _phase == _UpdatePhase.downloading;
 
-    return AlertDialog(
+    return CodaAlertDialog(
       backgroundColor: Colors.transparent,
       elevation: 0,
       title: Row(

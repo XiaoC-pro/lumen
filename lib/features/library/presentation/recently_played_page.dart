@@ -240,7 +240,7 @@ class RecentlyPlayedPage extends ConsumerWidget {
   void _confirmClear(BuildContext context, ThemeColors colors, WidgetRef ref) {
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,7 +120,7 @@ Future<void> _showAuddTokenDialog(BuildContext context) async {
   await showCodaGlassDialog<void>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
+      builder: (ctx, setDialogState) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text('AudD 识别兜底'),
@@ -267,10 +268,47 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         bottom: false,
         child: Column(
           children: [
-            _buildHeader(colors),
-            _buildCategoryTabs(colors),
+            _buildTopGlass(colors),
             Expanded(child: _buildContent(colors)),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 固定在滚动区之外的轻毛玻璃顶栏：标题和分类胶囊共用一层玻璃，
+  /// 模糊只作用于其自身区域，不会盖住或裁切下方可滚动的内容。
+  Widget _buildTopGlass(ThemeColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.white.withValues(alpha: isDark ? 0.15 : 0.56),
+                Colors.white.withValues(alpha: isDark ? 0.065 : 0.27),
+              ],
+            ),
+            border: Border(
+              bottom: BorderSide(
+                color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.62),
+                width: 0.8,
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHeader(colors),
+              _buildCategoryTabs(colors),
+              const SizedBox(height: AppSpacing.xs),
+            ],
+          ),
         ),
       ),
     );
@@ -419,7 +457,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ResponsiveLayout.horizontalPadding(context),
         AppSpacing.md,
         ResponsiveLayout.horizontalPadding(context),
-        MediaQuery.paddingOf(context).bottom + AppSpacing.lg,
+        MediaQuery.paddingOf(context).bottom + AppSpacing.sm,
       ),
       child: child,
     );
@@ -1945,7 +1983,7 @@ class _PlaybackContent extends ConsumerWidget {
     final controller = TextEditingController();
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -2077,7 +2115,7 @@ class _PlaybackContent extends ConsumerWidget {
   ) {
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(context.tr('删除预设')),
@@ -3138,7 +3176,7 @@ class _StorageContent extends ConsumerWidget {
       context: context,
       // 点击弹窗外空白区域或按返回键均可关闭，分享只是可选操作。
       barrierDismissible: true,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Row(
@@ -3252,7 +3290,7 @@ class _StorageContent extends ConsumerWidget {
   ) {
     return showCodaGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -3568,7 +3606,7 @@ class _StorageContent extends ConsumerWidget {
   void _resetDirectories(BuildContext context) {
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -3697,7 +3735,7 @@ class _StorageContent extends ConsumerWidget {
   void _showClearCacheDialog(BuildContext context, ThemeColors colors) {
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(

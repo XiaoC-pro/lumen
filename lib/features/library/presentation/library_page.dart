@@ -445,7 +445,7 @@ class LibraryPage extends ConsumerWidget {
     final descController = TextEditingController();
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -528,7 +528,7 @@ class LibraryPage extends ConsumerWidget {
     final descController = TextEditingController(text: playlist.description);
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -611,7 +611,7 @@ class LibraryPage extends ConsumerWidget {
   ) {
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(

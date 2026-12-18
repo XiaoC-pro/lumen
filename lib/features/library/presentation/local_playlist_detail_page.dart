@@ -124,7 +124,7 @@ class _LocalPlaylistDetailPageState
     final colors = ref.read(themeColorsProvider);
     final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -1068,7 +1068,7 @@ class _LocalPlaylistDetailPageState
   ) async {
     final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -1185,7 +1185,7 @@ class _LocalPlaylistDetailPageState
     final descController = TextEditingController(text: playlist.description);
     showCodaGlassDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title:

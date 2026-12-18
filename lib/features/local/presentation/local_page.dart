@@ -81,7 +81,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     showCodaGlassDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (context) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -1009,7 +1009,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     final colors = ref.read(themeColorsProvider);
     final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -1079,7 +1079,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     final colors = ref.read(themeColorsProvider);
     final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -1242,7 +1242,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
   void _confirmClearIndex(ThemeColors colors) {
     showCodaGlassDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => CodaAlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(

@@ -143,7 +143,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   /// 内容页底部 clearance（Coda FloatingChrome）：
-  /// 仅底栏 82；底栏+迷你条 142。
+  /// 仅底栏 70；底栏+迷你条 130。两者均指实际占用的外部间距，
+  /// 不包含系统安全区，也不附加额外空白。
   Widget _withBottomClearance({
     required BuildContext context,
     required Widget child,
@@ -171,9 +172,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       return _buildPhoneLandscapeLayout(colors, isSettingsPage);
     }
 
-    // Coda clearance：迷你条可见 → 142（52+8+64+6+12）；否则 82。
+    final showMiniPlayer = hasSong && !isSettingsPage;
+    // 清障严格等于此页真正渲染的 chrome 盒高：迷你条可见 130，否则 70。
     final clearance =
-        (hasSong
+        (showMiniPlayer
             ? CodaLayout.fullChromeClearance
             : CodaLayout.tabBarClearance) +
         bottomInset;
@@ -202,7 +204,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 ),
               ),
             ),
-          if (hasSong && !isSettingsPage)
+          if (showMiniPlayer)
             Positioned(
               left: CodaLayout.chromeHorizontalMargin,
               right: CodaLayout.chromeHorizontalMargin,
@@ -304,8 +306,9 @@ class _AppShellState extends ConsumerState<AppShell> {
           playbackControllerProvider.select((s) => s.currentSong != null),
         );
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final showMiniPlayer = hasSong && !isSettingsPage;
     final clearance =
-        (hasSong
+        (showMiniPlayer
             ? CodaLayout.fullChromeClearance
             : CodaLayout.tabBarClearance) +
         bottomInset;
@@ -434,7 +437,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                   clearance: clearance,
                   child: widget.navigationShell,
                 ),
-                if (hasSong && !isSettingsPage)
+                if (showMiniPlayer)
                   Positioned(
                     left: 0,
                     right: 0,

@@ -588,6 +588,162 @@ Future<T?> showCodaGlassSheet<T>({
   );
 }
 
+/// 紧凑型提示内容：只负责排版标题、内容和操作按钮，不创建自己的
+/// Material / Dialog 尺寸层。外层 [showCodaGlassDialog] 的玻璃会严格
+/// 包住它的实际内容，而不是包住一个铺满屏幕的 AlertDialog 外壳。
+///
+/// API 与常用 AlertDialog 参数保持一致；背景、阴影和圆角由玻璃负责。
+class CodaAlertDialog extends StatelessWidget {
+  const CodaAlertDialog({
+    super.key,
+    this.title,
+    this.titlePadding,
+    this.content,
+    this.contentPadding,
+    this.actions,
+    this.actionsPadding,
+    this.actionsAlignment,
+    this.actionsOverflowAlignment,
+    this.actionsOverflowDirection,
+    this.actionsOverflowButtonSpacing,
+    this.backgroundColor,
+    this.elevation,
+    this.surfaceTintColor,
+    this.shadowColor,
+    this.shape,
+    this.alignment,
+    this.insetPadding,
+    this.icon,
+    this.iconColor,
+    this.scrollable = false,
+    this.semanticLabel,
+    this.clipBehavior,
+  });
+
+  final Widget? title;
+  final EdgeInsetsGeometry? titlePadding;
+  final Widget? content;
+  final EdgeInsetsGeometry? contentPadding;
+  final List<Widget>? actions;
+  final EdgeInsetsGeometry? actionsPadding;
+  final MainAxisAlignment? actionsAlignment;
+  final OverflowBarAlignment? actionsOverflowAlignment;
+  final VerticalDirection? actionsOverflowDirection;
+  final double? actionsOverflowButtonSpacing;
+  final Color? backgroundColor;
+  final double? elevation;
+  final Color? surfaceTintColor;
+  final Color? shadowColor;
+  final ShapeBorder? shape;
+  final AlignmentGeometry? alignment;
+  final EdgeInsetsGeometry? insetPadding;
+  final Widget? icon;
+  final Color? iconColor;
+  final bool scrollable;
+  final String? semanticLabel;
+  final Clip? clipBehavior;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final media = MediaQuery.of(context);
+    final maxHeight = ((media.size.height - media.viewInsets.bottom) * 0.68)
+        .clamp(200.0, 580.0)
+        .toDouble();
+    final titleWidget = title == null
+        ? null
+        : DefaultTextStyle(
+            style: (theme.textTheme.headlineSmall ?? const TextStyle())
+                .copyWith(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurface,
+                ),
+            child: title!,
+          );
+    final contentWidget = content == null
+        ? null
+        : DefaultTextStyle(
+            style: (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
+              color: colors.onSurfaceVariant,
+              height: 1.45,
+            ),
+            child: content!,
+          );
+    final actionButtons = actions ?? const <Widget>[];
+    final actionRow = actionButtons.isEmpty
+        ? null
+        : Padding(
+            padding: actionsPadding ?? const EdgeInsets.only(top: 16),
+            child: OverflowBar(
+              alignment: actionsAlignment ?? MainAxisAlignment.end,
+              overflowAlignment:
+                  actionsOverflowAlignment ?? OverflowBarAlignment.end,
+              overflowDirection:
+                  actionsOverflowDirection ?? VerticalDirection.down,
+              spacing: actionsOverflowButtonSpacing ?? 8,
+              overflowSpacing: actionsOverflowButtonSpacing ?? 8,
+              children: actionButtons,
+            ),
+          );
+    final header = <Widget>[
+      if (titleWidget != null)
+        Padding(
+          padding: titlePadding ?? const EdgeInsets.only(bottom: 12),
+          child: titleWidget,
+        ),
+      if (icon != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: IconTheme(
+            data: IconThemeData(color: iconColor, size: 24),
+            child: icon!,
+          ),
+        ),
+      if (contentWidget != null)
+        Padding(
+          padding: contentPadding ?? EdgeInsets.zero,
+          child: contentWidget,
+        ),
+    ];
+    if (scrollable) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: header,
+                ),
+              ),
+            ),
+            if (actionRow != null) actionRow,
+          ],
+        ),
+      );
+    }
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...header.take(header.length - (contentWidget == null ? 0 : 1)),
+          if (contentWidget != null)
+            Flexible(fit: FlexFit.loose, child: contentWidget),
+          if (actionRow != null) actionRow,
+        ],
+      ),
+    );
+  }
+}
+
 /// 全局玻璃对话框入口：showDialog 的毛玻璃版本。
 Future<T?> showCodaGlassDialog<T>({
   required BuildContext context,
@@ -609,14 +765,32 @@ Future<T?> showCodaGlassDialog<T>({
     routeSettings: routeSettings,
     anchorPoint: anchorPoint,
     traversalEdgeBehavior: traversalEdgeBehavior,
-    builder: (dialogContext) => Center(
-      child: CodaFloatingShadow(
-        child: CodaGlassPanel(
-          borderRadius: 24,
-          padding: const EdgeInsets.all(20),
-          child: builder(dialogContext),
+    builder: (dialogContext) {
+      final media = MediaQuery.of(dialogContext);
+      final maxDialogWidth = (media.size.width - 64)
+          .clamp(260.0, 420.0)
+          .toDouble();
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            24 + media.viewInsets.bottom,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxDialogWidth),
+            child: CodaFloatingShadow(
+              borderRadius: 24,
+              child: CodaGlassPanel(
+                borderRadius: 24,
+                padding: const EdgeInsets.all(20),
+                child: builder(dialogContext),
+              ),
+            ),
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }

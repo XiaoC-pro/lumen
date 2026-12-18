@@ -1,7 +1,7 @@
 name: mintmusic
 description: "Lumen · 听歌播放器（多源规则镜像 + 一起听 + 听歌识曲）"
 publish_to: 'none'
-version: 1.0.3+44
+version: 1.0.4+45
 
 environment:
   sdk: ^3.11.4
