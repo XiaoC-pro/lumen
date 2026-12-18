@@ -1,4 +1,4 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/app_constants.dart';
 import '../domain/models/update_info.dart';
 
-/// 搴旂敤鍐呮洿鏂板け璐ワ紙涓嬭浇銆侀暅鍍忓洖閫€銆佹枃浠舵牎楠岋級銆?
+/// 应用内更新失败（下载、镜像回退、文件校验）。
 class UpdateDownloadException implements Exception {
   const UpdateDownloadException(this.message);
 
@@ -18,15 +18,15 @@ class UpdateDownloadException implements Exception {
   String toString() => message;
 }
 
-/// Android 鏇存柊瀹夎妗ユ帴銆?
+/// Android 更新安装桥接。
 ///
-/// 瀵瑰簲 MainActivity.kt 鐨?`com.mintmusic/update` MethodChannel銆?
+/// 对应 MainActivity.kt 的 `com.mintmusic/update` MethodChannel。
 class UpdateInstaller {
   UpdateInstaller._();
 
   static const MethodChannel _channel = MethodChannel('com.mintmusic/update');
 
-  /// 褰撳墠璁惧涓?ABI锛岀敤浜庡湪澶氫釜鍒嗗寘涓€夋嫨姝ｇ‘鐨?APK銆?
+  /// 当前设备主 ABI，用于在多个分包中选择正确的 APK。
   static Future<String> primaryAbi() async {
     if (!Platform.isAndroid) return '';
     try {
@@ -36,7 +36,7 @@ class UpdateInstaller {
     }
   }
 
-  /// Android 8+ 鏄惁鍏佽褰撳墠搴旂敤瀹夎鏈煡鏉ユ簮 APK銆?
+  /// Android 8+ 是否允许当前应用安装未知来源 APK。
   static Future<bool> canInstallUnknownApps() async {
     if (!Platform.isAndroid) return false;
     try {
@@ -47,7 +47,7 @@ class UpdateInstaller {
     }
   }
 
-  /// 鎵撳紑銆屽畨瑁呮湭鐭ュ簲鐢ㄣ€嶇郴缁熻缃〉銆?
+  /// 打开「安装未知应用」系统设置页。
   static Future<bool> openInstallPermissionSettings() async {
     if (!Platform.isAndroid) return false;
     try {
@@ -60,7 +60,7 @@ class UpdateInstaller {
     }
   }
 
-  /// 鐢?FileProvider + ACTION_VIEW 鎷夎捣绯荤粺瀹夎鍣ㄣ€?
+  /// 用 FileProvider + ACTION_VIEW 拉起系统安装器。
   static Future<bool> installApk(String path) async {
     if (!Platform.isAndroid) return false;
     try {
@@ -72,26 +72,26 @@ class UpdateInstaller {
   }
 }
 
-/// 妫€鏌ュ簲鐢ㄦ洿鏂帮細閫氳繃 GitHub Releases API 鑾峰彇鏈€鏂扮増鏈紝骞舵敮鎸佸簲鐢ㄥ唴涓嬭浇 APK銆?
+/// 检查应用更新：通过 GitHub Releases API 获取最新版本，并支持应用内下载 APK。
 class UpdateService {
   UpdateService({Dio? dio}) : _dio = dio ?? _createDio();
 
-  /// 椤圭洰 GitHub 浠撳簱锛坮eleases 椤甸潰鍦板潃涓庣増鏈鏌?API 鍏辩敤锛夈€?
+  /// 项目 GitHub 仓库（releases 页面地址与版本检查 API 共用）。
   static const String repo = 'XiaoC-pro/lume';
 
   static const String releasesPageUrl =
       'https://github.com/XiaoC-pro/lume/releases';
 
-  /// GitHub 鏈€鏂扮増鏈?API锛堟棤闇€閴存潈锛岃繑鍥炴渶鏂版寮?release锛夈€?
+  /// GitHub 最新版本 API（无需鉴权，返回最新正式 release）。
   static const String _latestReleasePath = '/repos/$repo/releases/latest';
 
-  /// API 涔熷姞涓€鏉?gh-proxy 鍏滃簳锛岄伩鍏?api.github.com 鍦ㄥ浗鍐呬笉鍙揪銆?
+  /// API 也加一条 gh-proxy 兜底，避免 api.github.com 在国内不可达。
   static const List<String> _apiBases = <String>[
     'https://api.github.com',
     'https://gh-proxy.com/https://api.github.com',
   ];
 
-  /// APK 涓嬭浇闀滃儚銆傛寜椤哄簭灏濊瘯锛屾渶鍚庡洖閫€ GitHub 鐩磋繛銆?
+  /// APK 下载镜像。按顺序尝试，最后回退 GitHub 直连。
   static const List<String> _apkMirrorPrefixes = <String>[
     'https://v4.gh-proxy.org/',
     'https://gh-proxy.com/',
@@ -107,8 +107,8 @@ class UpdateService {
       BaseOptions(
         connectTimeout: AppConstants.connectTimeout,
         receiveTimeout: AppConstants.receiveTimeout,
-        // GitHub API 瑕佹眰 User-Agent锛沘pp 鍏ㄥ眬 HttpOverrides 浼氬幓鎺?UA锛?
-        // 杩欓噷鏄惧紡甯︿笂銆?
+        // GitHub API 要求 User-Agent；app 全局 HttpOverrides 会去掉 UA，
+        // 这里显式带上。
         headers: {
           'User-Agent': 'Lumen/${AppConstants.appVersion}',
           'Accept': 'application/vnd.github+json',
@@ -117,7 +117,7 @@ class UpdateService {
     );
   }
 
-  /// 澶ф枃浠朵笅杞戒笉鑳芥部鐢ㄦ鏌ユ洿鏂版帴鍙ｇ殑 30 绉掓帴鏀惰秴鏃躲€?
+  /// 大文件下载不能沿用检查更新接口的 30 秒接收超时。
   static Dio _createDownloadDio() {
     return Dio(
       BaseOptions(
@@ -130,7 +130,7 @@ class UpdateService {
     );
   }
 
-  /// 鎷夊彇鏈€鏂?release銆傛墍鏈?API 鍦板潃鍧囧け璐ユ垨瑙ｆ瀽澶辫触鏃惰繑鍥?null銆?
+  /// 拉取最新 release。所有 API 地址均失败或解析失败时返回 null。
   Future<UpdateInfo?> fetchLatestRelease() async {
     Map<dynamic, dynamic>? data;
     for (final base in _apiBases) {
@@ -141,7 +141,7 @@ class UpdateService {
           break;
         }
       } catch (_) {
-        // 闈欓粯灏濊瘯涓嬩竴鏉?API 鍦板潃銆?
+        // 静默尝试下一条 API 地址。
       }
     }
     if (data == null) return null;
@@ -187,7 +187,7 @@ class UpdateService {
     );
   }
 
-  /// 浼樺厛 ABI 鍖归厤鍖咃紝鍏舵 universal 鍖咃紝鏈€鍚庢墠鍙栫涓€涓?APK銆?
+  /// 优先 ABI 匹配包，其次 universal 包，最后才取第一个 APK。
   static Map<dynamic, dynamic>? _pickApkAsset(
     List<Map<dynamic, dynamic>> assets,
     String abi,
@@ -214,9 +214,9 @@ class UpdateService {
     return int.tryParse(value?.toString() ?? '');
   }
 
-  /// 闀滃儚浼樺厛涓嬭浇 APK锛屽け璐ュ悗渚濇灏濊瘯鍏朵粬闀滃儚鍜?GitHub 鐩磋繛銆?
+  /// 镜像优先下载 APK，失败后依次尝试其他镜像和 GitHub 直连。
   ///
-  /// 杩斿洖涓嬭浇鍚庣殑鏈湴鏂囦欢璺緞銆傝繘搴﹀洖璋冧腑 total 涓?-1 琛ㄧず鏈嶅姟绔湭缁欏嚭闀垮害銆?
+  /// 返回下载后的本地文件路径。进度回调中 total 为 -1 表示服务端未给出长度。
   static Future<String> downloadApk(
     UpdateInfo info, {
     required void Function(int received, int total) onProgress,
@@ -224,7 +224,7 @@ class UpdateService {
   }) async {
     final apkUrl = info.apkUrl;
     if (apkUrl == null || apkUrl.isEmpty) {
-      throw const UpdateDownloadException('褰撳墠鐗堟湰娌℃湁 APK 闄勪欢锛岃鏀圭敤娴忚鍣ㄤ笅杞姐€?);
+      throw const UpdateDownloadException('当前版本没有 APK 附件，请改用浏览器下载。');
     }
 
     final tempDir = await getTemporaryDirectory();
@@ -257,7 +257,7 @@ class UpdateService {
       await _deleteIfExists(savePath);
     }
 
-    throw UpdateDownloadException('涓嬭浇 APK 澶辫触锛?lastError');
+    throw UpdateDownloadException('下载 APK 失败：$lastError');
   }
 
   static List<String> _apkDownloadUrls(String original) {
@@ -288,26 +288,26 @@ class UpdateService {
     );
   }
 
-  /// 浠ｇ悊鏈夋椂浼氱敤 200 杩斿洖 HTML 閿欒椤碉紝杩欓噷鏍￠獙 APK 鐨?ZIP 澶翠笌鏂囦欢澶у皬銆?
+  /// 代理有时会用 200 返回 HTML 错误页，这里校验 APK 的 ZIP 头与文件大小。
   static Future<void> _validateApk(File file, int? expectedSize) async {
     if (!await file.exists()) {
-      throw const UpdateDownloadException('涓嬭浇鏂囦欢涓嶅瓨鍦ㄣ€?);
+      throw const UpdateDownloadException('下载文件不存在。');
     }
     final size = await file.length();
     if (size <= 0) {
-      throw const UpdateDownloadException('涓嬭浇鏂囦欢涓虹┖銆?);
+      throw const UpdateDownloadException('下载文件为空。');
     }
     if (expectedSize != null &&
         expectedSize > 0 &&
         (size - expectedSize).abs() > expectedSize * 0.02) {
-      throw UpdateDownloadException('涓嬭浇鏂囦欢澶у皬寮傚父锛?size / $expectedSize 瀛楄妭锛夈€?);
+      throw UpdateDownloadException('下载文件大小异常（$size / $expectedSize 字节）。');
     }
 
     final handle = file.openSync();
     try {
       final header = handle.readSync(4);
       if (header.length < 4 || header[0] != 0x50 || header[1] != 0x4b) {
-        throw const UpdateDownloadException('涓嬭浇鍐呭涓嶆槸鏈夋晥 APK銆?);
+        throw const UpdateDownloadException('下载内容不是有效 APK。');
       }
     } finally {
       handle.closeSync();
@@ -325,11 +325,11 @@ class UpdateService {
     try {
       await file.delete();
     } catch (_) {
-      // 鍒犻櫎澶辫触涓嶅奖鍝嶄笅涓€娆¤鐩栦笅杞姐€?
+      // 删除失败不影响下一次覆盖下载。
     }
   }
 
-  /// 鍒ゆ柇杩滅鐗堟湰鏄惁姣斿綋鍓嶇増鏈洿鏂帮紙閫愭鏁板瓧姣旇緝锛屽弬鑰?CeruMusic 瀹炵幇锛夈€?
+  /// 判断远端版本是否比当前版本更新（逐段数字比较，参考 CeruMusic 实现）。
   static bool isNewerVersion(String remoteVersion, String currentVersion) {
     List<int> parseVersion(String version) {
       return version
