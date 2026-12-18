@@ -17,6 +17,7 @@ import '../../../shared/widgets/music_cover_image.dart';
 import '../../../shared/widgets/song_action_sheet.dart';
 import '../../../shared/widgets/song_list_item.dart';
 import '../../../shared/widgets/song_selection.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/playlist_providers.dart';
 import '../domain/models/playlist.dart';
 import '../../player/application/playback_controller.dart';
@@ -121,11 +122,11 @@ class _LocalPlaylistDetailPageState
     final selected = _selectedSongs();
     if (selected.isEmpty) return;
     final colors = ref.read(themeColorsProvider);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      useRootNavigator: true,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(
           context.tr('从歌单移除'),
           style: TextStyle(color: colors.textPrimary),
@@ -586,9 +587,8 @@ class _LocalPlaylistDetailPageState
   }
 
   void _showSortBottomSheet(ThemeColors colors) {
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
@@ -1066,10 +1066,11 @@ class _LocalPlaylistDetailPageState
     Playlist playlist,
     Song song,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCodaGlassDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
@@ -1182,10 +1183,11 @@ class _LocalPlaylistDetailPageState
   ) {
     final nameController = TextEditingController(text: playlist.name);
     final descController = TextEditingController(text: playlist.description);
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title:
             Text(context.tr('编辑歌单'), style: TextStyle(color: colors.textPrimary)),
         content: Column(

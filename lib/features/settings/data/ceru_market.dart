@@ -93,7 +93,7 @@ class CeruMarketService {
           url,
           options: Options(
             responseType: ResponseType.plain,
-            headers: const {'User-Agent': 'MintMusic/1.0'},
+            headers: const {'User-Agent': 'Lumen/1.0'},
             receiveTimeout: const Duration(seconds: 15),
           ),
         );
@@ -156,7 +156,7 @@ class CeruMarketService {
           url,
           options: Options(
             responseType: ResponseType.plain,
-            headers: const {'User-Agent': 'MintMusic/1.0'},
+            headers: const {'User-Agent': 'Lumen/1.0'},
             receiveTimeout: const Duration(seconds: 30),
           ),
         );

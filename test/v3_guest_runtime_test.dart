@@ -205,12 +205,29 @@ vm.createContext(sandbox);
 });
 ''';
 
+Future<bool> hasNode() async {
+  try {
+    final node = await Process.run('node', ['--version']);
+    return node.exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
+  final bool nodeAvailable = () {
+    try {
+      return Process.runSync('node', ['--version']).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }();
+  final nodeSkip = nodeAvailable ? null : '当前环境没有 node，跳过 JS 校验';
+
   late Directory dir;
 
   setUp(() async {
-    final node = await Process.run('node', ['--version']);
-    if (node.exitCode != 0) {
+    if (!await hasNode()) {
       markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
     }
     dir = await Directory.systemTemp.createTemp('mintmusic-v3-guest');
@@ -242,6 +259,10 @@ void main() {
     await write('activate.js', GuestStore.bootstrapActivationExpression('guest.lx'));
     await write('harness.js', _harness);
 
+    if (!await hasNode()) {
+      markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+      return {};
+    }
     final result = await Process.run(
       'node',
       [
@@ -284,7 +305,7 @@ void main() {
       final scriptInfo = out['scriptInfo'] as Map<String, dynamic>;
       expect(scriptInfo['name'], '测试音源');
       expect(scriptInfo['id'], 'guest-1');
-    });
+    }, skip: nodeSkip);
 
     test('bootstrap 取值优先使用 exports.modules，兼容全局 GuestLxModule', () {
       final expr = V3PluginHost.bootstrapExtractionExpression('guest.lx');

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:just_audio/just_audio.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../lume_sources/application/lume_aggregator.dart';
 import '../../player/application/string_similarity.dart';
 import '../../player/domain/models/song.dart';
 import '../../player/platform/audio_handler.dart';
@@ -436,8 +437,13 @@ class PluginTestService {
     required String sourceId,
     bool allowLooseMatch = false,
   }) {
+    // 版本闸门：Live / 伴奏 / 重录变体不算命中同一首歌。
+    final wantVersion = LumeAggregator.versionSignature(title);
     final scored = <(double, Song)>[];
     for (final song in songs) {
+      if (LumeAggregator.versionSignature(song.title) != wantVersion) {
+        continue;
+      }
       final nameScore = strSim(song.title, title);
       final singerScore = artist.isEmpty ? 1.0 : strSim(song.artist, artist);
       final score = nameScore * 0.6 + singerScore * 0.4;

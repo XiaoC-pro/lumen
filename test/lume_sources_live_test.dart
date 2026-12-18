@@ -4,12 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mintmusic/features/lume_sources/data/lume_source_engine.dart';
 import 'package:mintmusic/features/lume_sources/domain/lume_source_rule.dart';
 
-/// 内置源规则的联网验收：规则文件在 `assets/lume_sources/`，
-/// 镜像版在 `docs/lume-sources/`。
+/// 源规则的联网验收：规则镜像在 `docs/lume-sources/`
+/// （App 自 v1.0.1 起不再内置任何规则）。
 /// 跑法：flutter test test/lume_sources_live_test.dart
 void main() {
   LumeSourceRule load(String name) {
-    final file = File('assets/lume_sources/$name');
+    final file = File('docs/lume-sources/$name');
     expect(file.existsSync(), isTrue, reason: '缺少规则文件 $name');
     final rule = LumeSourceRule.tryParse(file.readAsStringSync());
     expect(rule, isNotNull, reason: '$name 解析失败');
@@ -55,8 +55,7 @@ void main() {
       final file = File('docs/lume-sources/$name');
       expect(file.existsSync(), isTrue, reason: '缺文件 $name');
       expect(LumeSourceRule.tryParse(file.readAsStringSync()), isNotNull);
-      expect(File('assets/lume_sources/$name').existsSync(), isTrue,
-          reason: 'assets 缺 $name');
+      // App 不再内置规则，镜像文件存在即视为通过。
     }
   });
 }

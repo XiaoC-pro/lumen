@@ -77,10 +77,10 @@ class UpdateService {
   UpdateService({Dio? dio}) : _dio = dio ?? _createDio();
 
   /// 项目 GitHub 仓库（releases 页面地址与版本检查 API 共用）。
-  static const String repo = 'XiaoC-pro/lume';
+  static const String repo = 'kingmuchen/lumen';
 
   static const String releasesPageUrl =
-      'https://github.com/XiaoC-pro/lume/releases';
+      'https://github.com/kingmuchen/lumen/releases';
 
   /// GitHub 最新版本 API（无需鉴权，返回最新正式 release）。
   static const String _latestReleasePath = '/repos/$repo/releases/latest';
@@ -110,7 +110,7 @@ class UpdateService {
         // GitHub API 要求 User-Agent；app 全局 HttpOverrides 会去掉 UA，
         // 这里显式带上。
         headers: {
-          'User-Agent': 'MintMusic/${AppConstants.appVersion}',
+          'User-Agent': 'Lumen/${AppConstants.appVersion}',
           'Accept': 'application/vnd.github+json',
         },
       ),
@@ -123,7 +123,7 @@ class UpdateService {
       BaseOptions(
         connectTimeout: AppConstants.connectTimeout,
         receiveTimeout: const Duration(minutes: 5),
-        headers: {'User-Agent': 'MintMusic/${AppConstants.appVersion}'},
+        headers: {'User-Agent': 'Lumen/${AppConstants.appVersion}'},
         followRedirects: true,
         maxRedirects: 5,
       ),

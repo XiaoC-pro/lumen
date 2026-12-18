@@ -1,7 +1,7 @@
 name: mintmusic
-description: "Lume · 开源免费听歌播放器（多源规则镜像 + 一起听）"
+description: "Lumen · 听歌播放器（多源规则镜像 + 一起听 + 听歌识曲）"
 publish_to: 'none'
-version: 6.6.6+34
+version: 1.0.1+42
 
 environment:
   sdk: ^3.11.4
@@ -87,7 +87,6 @@ flutter:
   assets:
     - assets/images/
     - assets/afp/
-    - assets/lume_sources/
     - assets/amll/amll-bundle.js
     - assets/amll/amll-core.css
     - assets/amll/lyric_player.html

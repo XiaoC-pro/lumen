@@ -6,7 +6,25 @@ import 'package:mintmusic/features/plugin/platform/v2_prelude.dart';
 
 /// v2 插件的网易 eapi（RSA encSecKey）与 QQ 歌词（QRC 解密后 unzipSync）都要求
 /// 同步加密/解压。旧桥是异步 Promise → 结果为空 → 网易请求失败、歌词解密失败。
+Future<bool> hasNode() async {
+  try {
+    final node = await Process.run('node', ['--version']);
+    return node.exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
+  final bool nodeAvailable = () {
+    try {
+      return Process.runSync('node', ['--version']).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }();
+  final nodeSkip = nodeAvailable ? null : '当前环境没有 node，跳过 JS 校验';
+
   late String prelude;
   late String engine;
 
@@ -55,8 +73,7 @@ void main() {
 
   test('@ceru/crypto 的 AES-128-ECB 与 Node crypto 逐字节一致（网易 eapi）',
       () async {
-    final node = await Process.run('node', ['--version']);
-    if (node.exitCode != 0) markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+    if (!await hasNode()) markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
     final dir = await Directory.systemTemp.createTemp('mintmusic-v2-crypto');
     try {
       final file = File('${dir.path}/crypto.js');
@@ -95,6 +112,10 @@ if (mintAes(plain, 'e82ckenh8dichen8') !== nodeAes(plain, 'e82ckenh8dichen8')) {
 if (mintAes(plain, 'e82ckenh8dichen8').indexOf(',') >= 0) bad.push('hex-format');
 console.log(JSON.stringify({ bad: bad }));
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+        return;
+      }
       final result = await Process.run(
         'node',
         [file.path],
@@ -107,5 +128,5 @@ console.log(JSON.stringify({ bad: bad }));
     } finally {
       if (dir.existsSync()) await dir.delete(recursive: true);
     }
-  });
+  }, skip: nodeSkip);
 }

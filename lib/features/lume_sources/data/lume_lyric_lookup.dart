@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:mintmusic/features/player/domain/models/song.dart';
 
+import '../domain/lume_source_rule.dart';
+import 'lume_source_repository.dart';
+
 /// 一次歌词兜底查询的结果：原文 + 网易云翻译（有则带）。
 class LumeLyricBundle {
   const LumeLyricBundle({this.lrc, this.tlyric});
@@ -65,7 +68,7 @@ class LumeLyricLookup {
   };
 
   static const Map<String, String> _lrclibHeaders = {
-    'User-Agent': 'Lume/6.0.1 (https://github.com/XiaoC-pro/lume)',
+    'User-Agent': 'Lumen/1.0.0 (https://github.com/XiaoC-pro/lumen)',
   };
 
   /// 是否该由本类兜底：只有聚合源的歌才需要。
@@ -117,6 +120,14 @@ class LumeLyricLookup {
     if (neteaseLrc != null) {
       return LumeLyricBundle(lrc: neteaseLrc, tlyric: translation);
     }
+    // 用户添加的歌词源排在内置源前面：它们是用户自己挑的第三方词库，
+    // 命中了就用；没命中再落到内置的咪咕/酷狗/QQ/LRCLIB。
+    final artist = song.artist.trim();
+    final keyword = artist.isEmpty || artist == '未知歌手'
+        ? title
+        : '$title $artist';
+    final fromRules = await _guard(() => _fromRuleSources(keyword));
+    if (fromRules != null) return fromRules;
     for (final future in others) {
       final bundle = await future;
       final lrc = _nonEmpty(bundle?.lrc);
@@ -125,6 +136,22 @@ class LumeLyricLookup {
         lrc: lrc,
         tlyric: translation ?? _nonEmpty(bundle?.tlyric),
       );
+    }
+    return null;
+  }
+
+  /// 逐个尝试「歌词源」分类下的已启用规则：按「歌名 歌手」搜词，
+  /// 哪条先给出非空歌词就用哪条。
+  Future<LumeLyricBundle?> _fromRuleSources(String keyword) async {
+    final runtime = await LumeRuleRuntime.ensure();
+    final rules = runtime.store
+        .enabledRulesInCategory(LumeSourceCategory.lyric)
+        .where((rule) => rule.lyric.url.isNotEmpty);
+    for (final rule in rules) {
+      final result = await runtime.engine.fetchLyric(rule, rule.lyric, keyword);
+      final lrc = _nonEmpty(result?.lrc);
+      if (lrc == null) continue;
+      return LumeLyricBundle(lrc: lrc, tlyric: _nonEmpty(result?.tlyric));
     }
     return null;
   }

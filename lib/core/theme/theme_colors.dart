@@ -107,11 +107,11 @@ class ThemeColors {
   }
 
   static const dark = ThemeColors(
-    primary: Color(0xFF1DB954),
-    primaryLight: Color(0xFF1ED760),
-    primaryDark: Color(0xFF158C3F),
-    accent: Color(0xFF1DB954),
-    accentLight: Color(0xFF1ED760),
+    primary: Color(0xFFEC4949),
+    primaryLight: Color(0xFFF85B5B),
+    primaryDark: Color(0xFFC92929),
+    accent: Color(0xFFEC4949),
+    accentLight: Color(0xFFF85B5B),
     background: Color(0xFF121212),
     surface: Color(0xFF282828),
     surfaceVariant: Color(0xFF333333),
@@ -125,17 +125,17 @@ class ThemeColors {
     divider: Color(0xFF333333),
     disabled: Color(0xFF404040),
     miniPlayerBackground: Color(0xFF282828),
-    miniPlayerProgress: Color(0xFF1DB954),
+    miniPlayerProgress: Color(0xFFEC4949),
     coverShadow: Color(0x40000000),
     shadow: Color(0x40000000),
   );
 
   static const light = ThemeColors(
-    primary: Color(0xFF1DB954),
-    primaryLight: Color(0xFF1ED760),
-    primaryDark: Color(0xFF158C3F),
-    accent: Color(0xFF1DB954),
-    accentLight: Color(0xFF1ED760),
+    primary: Color(0xFFEC4949),
+    primaryLight: Color(0xFFF85B5B),
+    primaryDark: Color(0xFFC92929),
+    accent: Color(0xFFEC4949),
+    accentLight: Color(0xFFF85B5B),
     background: Color(0xFFF5F5F5),
     surface: Color(0xFFFFFFFF),
     surfaceVariant: Color(0xFFF0F0F0),
@@ -149,7 +149,7 @@ class ThemeColors {
     divider: Color(0xFFE5E5E5),
     disabled: Color(0xFFE0E0E0),
     miniPlayerBackground: Color(0xFFFFFFFF),
-    miniPlayerProgress: Color(0xFF1DB954),
+    miniPlayerProgress: Color(0xFFEC4949),
     coverShadow: Color(0x1A000000),
     shadow: Color(0x1A000000),
   );

@@ -6,6 +6,7 @@ import '../../features/player/domain/models/song.dart';
 import '../../features/library/domain/models/playlist.dart';
 import '../services/share_poster_generator.dart';
 import '../services/share_service.dart';
+import 'coda_glass.dart';
 
 class SharePreviewDialog extends StatefulWidget {
   final Song? song;
@@ -19,10 +20,9 @@ class SharePreviewDialog extends StatefulWidget {
     Song? song,
     Playlist? playlist,
   }) {
-    return showModalBottomSheet(
+    return showCodaGlassSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => SharePreviewDialog(song: song, playlist: playlist),
     );
   }
@@ -129,7 +129,6 @@ class _SharePreviewDialogState extends State<SharePreviewDialog> {
     return Container(
       margin: EdgeInsets.only(bottom: bottomInset),
       decoration: const BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(

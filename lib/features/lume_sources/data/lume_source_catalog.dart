@@ -8,12 +8,18 @@ import '../domain/lume_source_rule.dart';
 /// 规则目录里的一条：指向一份规则 JSON。
 class LumeCatalogEntry {
   const LumeCatalogEntry({
+    this.id = '',
     required this.name,
     required this.url,
     this.description = '',
     this.version = 1,
     this.author = '',
+    this.category = LumeSourceCategory.audio,
   });
+
+  /// 索引里声明的规则 id。老索引没写 id 时为空串：这种条目没法和本地规则
+  /// 对账，管理页只显示「添加」按钮，不出「更新」角标。
+  final String id;
 
   final String name;
   final String url;
@@ -21,12 +27,17 @@ class LumeCatalogEntry {
   final int version;
   final String author;
 
+  /// 仓库里这条源声明的用途分类（索引 JSON 的 `category` 字段，
+  /// 缺省按音频源处理）。
+  final LumeSourceCategory category;
+
   factory LumeCatalogEntry.fromJson(Map<String, dynamic> json, Uri base) {
     final rawUrl = json['url']?.toString() ?? '';
     final resolved = rawUrl.isEmpty
         ? rawUrl
         : base.resolve(rawUrl).toString();
     return LumeCatalogEntry(
+      id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '未命名源',
       url: resolved,
       description: json['description']?.toString() ?? '',
@@ -34,6 +45,7 @@ class LumeCatalogEntry {
           ? json['version'] as int
           : int.tryParse(json['version']?.toString() ?? '') ?? 1,
       author: json['author']?.toString() ?? '',
+      category: LumeSourceCategory.parse(json['category']?.toString()),
     );
   }
 }
@@ -61,22 +73,22 @@ class LumeSourceCatalog {
                 validateStatus: (status) => status != null && status < 500,
                 headers: const {
                   'User-Agent':
-                      'Mozilla/5.0 (Linux; Android 14) Lume/1.0 (+rules)',
+                      'Mozilla/5.0 (Linux; Android 14) Lumen/1.0 (+rules)',
                 },
               ),
             );
 
   final Dio _dio;
 
-  /// 默认镜像：jsDelivr → raw.githubusercontent → gitee 镜像，按顺序试。
+  /// 默认镜像：jsDelivr → raw.githubusercontent → gh-proxy，按顺序试。
   ///
-  /// 仓库是占位路径：你自己 fork/建一个 `lume-sources` 仓库，把
-  /// `docs/lume-sources/` 里的索引和规则推上去，然后把这里改成你的地址；
+  /// 指向本应用的官方规则仓库 XiaoC-pro/lumen（docs/lume-sources/）。
+  /// 应用不内置任何规则；这里是「用户自己从仓库拉取」的默认下载地址，
   /// 也可以在 App 里填自定义镜像，不用改代码。
   static const List<String> defaultMirrors = <String>[
-    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lume@main/docs/lume-sources/lume-sources.json',
-    'https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
-    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
+    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lumen@main/docs/lume-sources/lume-sources.json',
+    'https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
+    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
   ];
 
   Future<String> _get(String url) async {
@@ -125,9 +137,13 @@ class LumeSourceCatalog {
   }
 
   /// 把索引里的规则逐个拉下来，坏掉的单条跳过，不影响其它。
-  Future<List<LumeSourceRule>> fetchRules(Iterable<LumeCatalogEntry> entries) async {
+  Future<List<LumeSourceRule>> fetchRules(
+    Iterable<LumeCatalogEntry> entries, {
+    LumeSourceCategory? category,
+  }) async {
     final rules = <LumeSourceRule>[];
     for (final entry in entries) {
+      if (category != null && entry.category != category) continue;
       try {
         final raw = await _get(normalizeUrl(entry.url));
         final rule = LumeSourceRule.tryParse(raw);

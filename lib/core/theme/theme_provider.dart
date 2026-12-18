@@ -10,7 +10,7 @@ export 'theme_colors.dart';
 /// 应用主题模式：浅色 / 深色 / 跟随系统。
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.light);
 
-final themePrimaryColorProvider = StateProvider<String>((ref) => '#1DB954');
+final themePrimaryColorProvider = StateProvider<String>((ref) => '#EC4949');
 
 /// 系统当前的亮/暗偏好。
 ///
@@ -49,7 +49,7 @@ Color _parseThemeColor(String hex) {
     final code = hex.replaceFirst('#', '');
     return Color(int.parse('FF$code', radix: 16));
   } catch (_) {
-    return const Color(0xFF1DB954);
+    return const Color(0xFFEC4949);
   }
 }
 

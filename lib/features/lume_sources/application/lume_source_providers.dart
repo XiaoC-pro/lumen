@@ -140,6 +140,57 @@ class LumeSourcesNotifier extends StateNotifier<AsyncValue<List<LumeSourceRule>>
     return (added: added, mirror: index.mirror);
   }
 
+  /// 按分类从镜像同步（只装某一个类别的源）。
+  Future<({int added, String mirror})> syncCatalogCategory(
+    LumeSourceCategory category,
+  ) async {
+    final index = await _catalog.fetchIndex(preferredMirror: mirror);
+    final rules = await _catalog.fetchRules(
+      index.entries,
+      category: category,
+    );
+    if (rules.isEmpty) throw Exception('镜像里没有这个分类的可用规则');
+    final runtime = await LumeRuleRuntime.ensure();
+    final existing = <String, LumeSourceRule>{
+      for (final rule in runtime.store.rules) rule.id: rule,
+    };
+    var added = 0;
+    for (final rule in rules) {
+      final old = existing[rule.id];
+      if (old == null) {
+        added += 1;
+        existing[rule.id] = rule;
+      } else if (rule.version >= old.version) {
+        existing[rule.id] = rule.copyWith(
+          enabled: old.enabled,
+          category: rule.category,
+        );
+        added += 1;
+      }
+    }
+    await runtime.store.replaceAll(existing.values.toList(growable: false));
+    await refresh();
+    return (added: added, mirror: index.mirror);
+  }
+
+  /// 从仓库条目拉最新版本并覆盖本地同名源（版本不比本地新就跳过）。
+  /// 返回 null 表示本地已是最新。
+  Future<LumeSourceRule?> updateEntry(LumeCatalogEntry entry) async {
+    final rule = await _catalog.fetchRuleFromUrl(entry.url);
+    if (rule == null) throw Exception('拉取 ${entry.name} 失败');
+    final runtime = await LumeRuleRuntime.ensure();
+    final old = runtime.store.byId(rule.id);
+    if (old != null && rule.version <= old.version) return null;
+    await runtime.store.upsert(
+      rule.copyWith(
+        enabled: old?.enabled ?? true,
+        category: rule.category,
+      ),
+    );
+    await refresh();
+    return rule;
+  }
+
   /// 导出当前规则，方便自己建镜像仓库。
   String exportJson() {
     final list = state.valueOrNull ?? const <LumeSourceRule>[];
@@ -163,12 +214,31 @@ final lumeEnabledSourceCountProvider = Provider<int>((ref) {
 ///
 /// id 统一带 `lume:` 前缀，`MusicSourceManager` 靠这个前缀把请求路由到规则引擎，
 /// 不会和 LX 插件源的 id 撞车。
+/// 只有音频源会出现在音源选择器里：搜索/歌词/榜单/歌手页源在各自链路里生效。
 final lumeSourceInfosProvider = Provider<List<SourceInfo>>((ref) {
   final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
   return [
     for (final rule in rules)
-      if (rule.enabled) SourceInfo(id: rule.sourceId, name: rule.name),
+      if (rule.enabled && rule.category == LumeSourceCategory.audio)
+        SourceInfo(id: rule.sourceId, name: rule.name),
   ];
+});
+
+/// 某个分类下的全部规则（管理页按类别分 Tab 展示）。
+final lumeSourcesByCategoryProvider =
+    Provider.family<List<LumeSourceRule>, LumeSourceCategory>((ref, category) {
+  final rules = ref.watch(lumeSourcesProvider).valueOrNull ?? const [];
+  return rules.where((rule) => rule.category == category).toList();
+});
+
+/// 远端仓库目录（管理页展示「可添加 / 可更新」用）。
+/// 拉取失败时返回空列表，页面显示离线提示。
+final lumeRemoteEntriesProvider =
+    FutureProvider.autoDispose<List<LumeCatalogEntry>>((ref) async {
+  final notifier = ref.watch(lumeSourcesProvider.notifier);
+  final index = await LumeSourceCatalog()
+      .fetchIndex(preferredMirror: notifier.mirror);
+  return index.entries;
 });
 
 /// 聚合器：搜索去重、自动换源、榜单。
@@ -209,6 +279,21 @@ final lumeSourceHealthProvider =
     final watch = Stopwatch()..start();
     try {
       final engine = (await LumeRuleRuntime.ensure()).engine;
+      if (rule.category == LumeSourceCategory.lyric) {
+        final result = await engine.fetchLyric(rule, rule.lyric, '周杰伦 晴天');
+        if (result == null || (result.lrc.isEmpty && result.tlyric.isEmpty)) {
+          return LumeSourceHealth(
+            ok: false,
+            detail: '搜不到歌词',
+            millis: watch.elapsedMilliseconds,
+          );
+        }
+        return LumeSourceHealth(
+          ok: true,
+          detail: result.tlyric.isEmpty ? '歌词可用' : '歌词+翻译可用',
+          millis: watch.elapsedMilliseconds,
+        );
+      }
       final tracks = await engine.search(rule, '周杰伦', limit: 3);
       if (tracks.isEmpty) {
         return LumeSourceHealth(

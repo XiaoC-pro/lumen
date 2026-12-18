@@ -5,11 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/l10n/l10n.dart';
 import '../../features/player/application/sleep_timer_provider.dart';
-
-const _sheetAnimationStyle = AnimationStyle(
-  duration: Duration(milliseconds: 220),
-  reverseDuration: Duration(milliseconds: 180),
-);
+import 'coda_glass.dart';
 
 /// 功能菜单中的「定时关闭」选项行。
 /// 定时开启时在右侧显示实时倒计时。
@@ -67,10 +63,8 @@ class SleepTimerMenuTile extends ConsumerWidget {
 
 /// 打开定时关闭设置窗口。窗口内实时显示剩余倒计时。
 Future<void> showSleepTimerPicker(BuildContext context) {
-  return showModalBottomSheet(
+  return showCodaGlassSheet(
     context: context,
-    sheetAnimationStyle: _sheetAnimationStyle,
-    backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (ctx) => const _SleepTimerPickerSheet(),
   );
@@ -106,7 +100,6 @@ class _SleepTimerPickerSheetState extends ConsumerState<_SleepTimerPickerSheet> 
 
     return Container(
       decoration: const BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),

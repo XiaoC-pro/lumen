@@ -16,7 +16,7 @@
 - 设备通讯录、短信、通话记录或精准位置；
 - 使用行为统计、崩溃分析数据或广告标识符。
 
-Lume 不要求注册开发者账号。应用中的“Lume 推荐”是可选功能，只有你主动选择登录第三方音乐平台账号后才会启用。
+Lume 不要求注册开发者账号。应用中的“Lumen 推荐”是可选功能，只有你主动选择登录第三方音乐平台账号后才会启用。
 
 ## 本地保存的数据
 
@@ -91,4 +91,4 @@ Lume 的音乐搜索、播放、歌词、封面、账号登录与规则同步依
 
 ## 联系我们
 
-对本政策有疑问，请通过 [GitHub Issues](https://github.com/XiaoC-pro/lume/issues) 联系项目维护者。请勿在公开 Issue 中粘贴账号 Cookie、Token 或其他敏感信息。
+对本政策有疑问，请通过 [GitHub Issues](https://github.com/XiaoC-pro/lumen/issues) 联系项目维护者。请勿在公开 Issue 中粘贴账号 Cookie、Token 或其他敏感信息。

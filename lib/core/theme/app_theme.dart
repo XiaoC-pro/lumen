@@ -105,7 +105,7 @@ class AppTheme {
           activeTrackColor: AppColors.primary,
           inactiveTrackColor: Color(0xFFE0E0E0),
           thumbColor: AppColors.primary,
-          overlayColor: Color(0x1F1DB954),
+          overlayColor: Color(0x1FEC4949),
           trackHeight: 3,
         ),
         iconTheme: const IconThemeData(

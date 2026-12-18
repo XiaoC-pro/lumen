@@ -105,7 +105,11 @@ class DynamicIslandLyricOverlay {
         'maxLineNum': settings.maxLineNum,
         'fontSize': settings.fontSize,
         'opacityPercent': settings.opacityPercent,
-        'windowScalePercent': settings.windowScalePercent,
+        // iOS 6.9.0 retires manual window/font scaling. Keep the legacy key
+        // populated (at its neutral value) for Android-era channel parity.
+        'windowScalePercent': Platform.isIOS
+            ? 100
+            : settings.windowScalePercent,
         'playedColor': settings.playedColor,
         'unplayColor': settings.unplayColor,
         'showTranslation': settings.showTranslation,

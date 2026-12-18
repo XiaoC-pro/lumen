@@ -340,6 +340,7 @@ class MainActivity : AudioServiceActivity() {
                     } catch (error: Throwable) {
                         // AudioEffect support varies by vendor and by output route.
                         // A failed effect must never make playback fail.
+                        android.util.Log.w(AUDIO_EFFECTS_TAG, "apply failed", error)
                         releaseEffects()
                         result.success(false)
                     }
@@ -404,7 +405,8 @@ class MainActivity : AudioServiceActivity() {
                     eq.setBandLevel(index.toShort(), level.toShort())
                 }
                 eq.enabled = true
-            } catch (_: Throwable) {
+            } catch (error: Throwable) {
+                android.util.Log.w(AUDIO_EFFECTS_TAG, "equalizer apply failed", error)
                 release(equalizer)
                 equalizer = null
             }
@@ -426,7 +428,8 @@ class MainActivity : AudioServiceActivity() {
                     bass.setStrength(strength.toShort())
                 }
                 bass.enabled = true
-            } catch (_: Throwable) {
+            } catch (error: Throwable) {
+                android.util.Log.w(AUDIO_EFFECTS_TAG, "bassBoost apply failed", error)
                 release(bassBoost)
                 bassBoost = null
             }
@@ -499,7 +502,8 @@ class MainActivity : AudioServiceActivity() {
                     "dynamicsProcessing applied channels=$channels " +
                         "leftDb=$leftDb rightDb=$rightDb",
                 )
-            } catch (_: Throwable) {
+            } catch (error: Throwable) {
+                android.util.Log.w(AUDIO_EFFECTS_TAG, "dynamicsProcessing apply failed", error)
                 release(balance)
                 balance = null
             }
@@ -568,7 +572,8 @@ class MainActivity : AudioServiceActivity() {
                 }, Visualizer.getMaxCaptureRate() / 3, false, true)
                 v.enabled = true
                 visualizer = v
-            } catch (_: Throwable) {
+            } catch (error: Throwable) {
+                android.util.Log.w(AUDIO_EFFECTS_TAG, "visualizer setup failed", error)
                 release(visualizer)
                 visualizer = null
             }

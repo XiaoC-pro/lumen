@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/widgets/coda_glass.dart';
+import '../data/lume_source_catalog.dart';
 import '../application/lume_source_providers.dart';
 import '../domain/lume_source_rule.dart';
 
@@ -17,11 +19,23 @@ class LumeSourcesPage extends ConsumerStatefulWidget {
   ConsumerState<LumeSourcesPage> createState() => _LumeSourcesPageState();
 }
 
-class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
+class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _mirrorController = TextEditingController();
 
   bool _busy = false;
   String? _status;
+
+  /// 分类 Tab：0=全部，1..5 对应五类源。
+  late final TabController _tab = TabController(length: 6, vsync: this)
+    ..addListener(_onTabChanged);
+  int _tabIndex = 0;
+
+  void _onTabChanged() {
+    if (mounted && _tab.indexIsChanging == false) {
+      setState(() => _tabIndex = _tab.index);
+    }
+  }
 
   @override
   void initState() {
@@ -33,6 +47,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
   @override
   void dispose() {
     _mirrorController.dispose();
+    _tab.dispose();
     super.dispose();
   }
 
@@ -60,7 +75,25 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('音乐源规则'),
+        bottom: TabBar(
+          controller: _tab,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: const [
+            Tab(text: '全部'),
+            Tab(text: '音频源'),
+            Tab(text: '搜索源'),
+            Tab(text: '歌词源'),
+            Tab(text: '榜单源'),
+            Tab(text: '歌手页源'),
+          ],
+        ),
         actions: [
+          IconButton(
+            tooltip: '一键更新：把本地源全部升到仓库最新版',
+            onPressed: _busy ? null : _updateAll,
+            icon: const Icon(Icons.cloud_sync_outlined),
+          ),
           IconButton(
             tooltip: '体检：逐个源跑一次真实请求',
             onPressed: _busy ? null : () => _checkAll(context),
@@ -146,18 +179,28 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
           const SizedBox(height: 8),
           rulesAsync.when(
             data: (rules) {
-              if (rules.isEmpty) {
+              final selectedCategory = _tabIndex == 0
+                  ? null
+                  : LumeSourceCategory.values[_tabIndex - 1];
+              final visible = selectedCategory == null
+                  ? rules
+                  : rules
+                      .where((rule) => rule.category == selectedCategory)
+                      .toList();
+              if (visible.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
-                    '还没有任何规则。点右上角的「+链接」装一条，或者在上面同步内置镜像。',
+                    selectedCategory == null
+                        ? '还没有任何规则。点右上角的「+链接」装一条，或者在上面同步内置镜像。'
+                        : '这个分类下还没有源，可以在下面的「仓库可添加」里装。',
                     style: theme.textTheme.bodySmall,
                   ),
                 );
               }
               return Column(
                 children: [
-                  for (final rule in rules)
+                  for (final rule in visible)
                     Card(
                       child: ListTile(
                         leading: Icon(
@@ -179,6 +222,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
                               ),
                             Text(
                               '${rule.kind.wireName} · v${rule.version}'
+                              ' · ${rule.category.label}'
                               ' · ${rule.author.isEmpty ? '本地' : rule.author}'
                               ' · id ${rule.id}',
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -191,6 +235,9 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (_updateBadge(rule, entriesAsync)
+                                case final Widget badge)
+                              badge,
                             Switch(
                               value: rule.enabled,
                               onChanged: _busy
@@ -215,7 +262,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
                       ),
                     ),
                 ],
-              );
+                  );
             },
             loading: () => const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
@@ -223,6 +270,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
             ),
             error: (error, _) => Text('规则加载失败：$error'),
           ),
+          _availableSection(context, theme, rulesAsync, entriesAsync),
           const SizedBox(height: 16),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
@@ -232,7 +280,11 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
               Text(
                 '一条规则就是一个 JSON 文件。api 类型填接口地址和 JSON 字段路径；'
                 'html 类型填页面地址和 CSS 选择器（`表达式@text` 取文本、'
-                '`表达式@href` 取属性）。播放链接三种解析方式：api 再请求一次接口、'
+                '`表达式@href` 取属性）。category 决定源归到哪个分类：'
+                'audio 音频源（搜歌+直链）、search 搜索源、lyric 歌词源、'
+                'chart 榜单源、artist 歌手页源；歌词源在 lyric 段声明'
+                '「歌名 歌手」搜索接口和 lrc/tlyric 字段路径。'
+                '播放链接三种解析方式：api 再请求一次接口、'
                 'regex 从网页源码里抓直链、template 直接拼。',
                 style: theme.textTheme.bodySmall,
               ),
@@ -242,6 +294,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
                 '  "id": "my-source",\n'
                 '  "name": "我的源",\n'
                 '  "kind": "api",\n'
+                '  "category": "audio",\n'
                 '  "enabled": true,\n'
                 '  "search": {\n'
                 '    "url": "https://example.com/api/search?kw={keyword}&page={page}",\n'
@@ -265,6 +318,146 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
     );
   }
 
+  /// 远端目录（本地缓存型 FutureProvider；镜像同步后 autoDispose 会重拉）。
+  AsyncValue<List<LumeCatalogEntry>> get entriesAsync =>
+      ref.watch(lumeRemoteEntriesProvider);
+
+  LumeCatalogEntry? _remoteEntryFor(
+    LumeSourceRule rule,
+    List<LumeCatalogEntry> entries,
+  ) {
+    for (final entry in entries) {
+      if (entry.id == rule.id) return entry;
+    }
+    return null;
+  }
+
+  /// 本地源落后于仓库时显示「更新」角标按钮。
+  Widget? _updateBadge(
+    LumeSourceRule rule,
+    AsyncValue<List<LumeCatalogEntry>> entriesAsync,
+  ) {
+    final entries = entriesAsync.valueOrNull;
+    if (entries == null) return null;
+    final entry = _remoteEntryFor(rule, entries);
+    if (entry == null || entry.id.isEmpty || entry.version <= rule.version) {
+      return null;
+    }
+    return TextButton(
+      onPressed: _busy ? null : () => _updateOne(entry),
+      child: const Text('更新'),
+    );
+  }
+
+  /// 仓库里还没装的源：按当前 Tab 分类展示，一键装上。
+  Widget _availableSection(
+    BuildContext context,
+    ThemeData theme,
+    AsyncValue<List<LumeSourceRule>> rulesAsync,
+    AsyncValue<List<LumeCatalogEntry>> entriesAsync,
+  ) {
+    final entries = entriesAsync.valueOrNull;
+    final rules = rulesAsync.valueOrNull ?? const <LumeSourceRule>[];
+    if (entriesAsync.isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    if (entriesAsync.hasError || entries == null || entries.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          entriesAsync.hasError ? '仓库目录拉取失败，可稍后再试' : '仓库目录为空',
+          style: theme.textTheme.bodySmall,
+        ),
+      );
+    }
+    final installed = rules.map((rule) => rule.id).toSet();
+    final selectedCategory = _tabIndex == 0
+        ? null
+        : LumeSourceCategory.values[_tabIndex - 1];
+    final available = [
+      for (final entry in entries)
+        if (!installed.contains(entry.id))
+          if (selectedCategory == null || entry.category == selectedCategory)
+            entry,
+    ];
+    if (available.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        Text('仓库可添加', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        for (final entry in available)
+          Card(
+            child: ListTile(
+              dense: true,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(entry.name),
+              subtitle: Text(
+                '${entry.category.label} · v${entry.version}'
+                '${entry.author.isEmpty ? '' : ' · ${entry.author}'}',
+                style: theme.textTheme.bodySmall,
+              ),
+              trailing: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() async {
+                          await ref
+                              .read(lumeSourcesProvider.notifier)
+                              .addFromUrl(entry.url);
+                          return '已添加 ${entry.name}';
+                        }),
+                child: const Text('添加'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _updateOne(LumeCatalogEntry entry) async {
+    await _run(() async {
+      final result = await ref
+          .read(lumeSourcesProvider.notifier)
+          .updateEntry(entry);
+      return result == null ? '${entry.name} 已是最新' : '已更新 ${entry.name}';
+    });
+  }
+
+  /// 一键更新：遍历仓库条目，把所有本地落后（或缺失）的源升到最新。
+  Future<void> _updateAll() async {
+    await _run(() async {
+      final notifier = ref.read(lumeSourcesProvider.notifier);
+      final entries = await ref.read(lumeRemoteEntriesProvider.future);
+      final local = {
+        for (final rule in ref.read(lumeSourcesProvider).valueOrNull ??
+            const <LumeSourceRule>[])
+          rule.id: rule,
+      };
+      var updated = 0;
+      final failed = <String>[];
+      for (final entry in entries) {
+        if (entry.id.isEmpty) continue; // 老索引没 id，没法对账，交给「同步目录」
+        final old = local[entry.id];
+        if (old == null) continue; // 新源走下面的「仓库可添加」
+        if (entry.version <= old.version) continue;
+        try {
+          final result = await notifier.updateEntry(entry);
+          if (result != null) updated += 1;
+        } catch (_) {
+          failed.add(entry.name);
+        }
+      }
+      final note = failed.isEmpty ? '' : '，失败：${failed.join('、')}';
+      return updated == 0
+          ? '所有源都已是最新$note'
+          : '已更新 $updated 个源$note';
+    });
+  }
+
   /// 体检：对每个源跑一次「搜索 + 解析播放地址」，让用户直接看到哪些源还能用。
   Future<void> _checkAll(BuildContext context) async {
     final rules =
@@ -273,7 +466,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
     final results = <String, LumeSourceHealth>{};
     var index = 0;
     var started = false;
-    await showDialog<void>(
+    await showCodaGlassDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
@@ -292,6 +485,8 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
           }
           final theme = Theme.of(context);
           return AlertDialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
             title: Text('源体检 ${index}/${rules.length}'),
             content: SizedBox(
               width: double.maxFinite,
@@ -374,9 +569,11 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
   }
 
   Future<void> _showExport(BuildContext context, String json) async {
-    await showDialog<void>(
+    await showCodaGlassDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: const Text('规则导出'),
         content: SizedBox(
           width: double.maxFinite,
@@ -413,9 +610,11 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage> {
     int maxLines = 1,
   }) {
     final controller = TextEditingController();
-    return showDialog<String>(
+    return showCodaGlassDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(title),
         content: TextField(
           controller: controller,

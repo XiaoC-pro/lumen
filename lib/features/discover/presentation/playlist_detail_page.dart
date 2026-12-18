@@ -11,6 +11,7 @@ import '../../../shared/widgets/music_cover_image.dart';
 import '../../../shared/widgets/song_action_sheet.dart';
 import '../../../shared/widgets/song_list_item.dart';
 import '../../../shared/widgets/song_selection.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/discover_providers.dart';
 import '../domain/models/playlist.dart';
 import '../../library/application/playlist_providers.dart';
@@ -515,12 +516,10 @@ class _PlaylistDetailPageState extends ConsumerState<PlaylistDetailPage> {
 
   void _showMoreActions(BuildContext context, ThemeColors colors, playlist) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: colors.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: SafeArea(

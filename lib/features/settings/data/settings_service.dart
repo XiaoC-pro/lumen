@@ -12,7 +12,7 @@ class SettingsService {
   String getThemeMode() => _prefs.getString('theme_mode') ?? 'light';
   Future<void> setThemeMode(String v) => _prefs.setString('theme_mode', v);
   String getThemePrimaryColor() =>
-      _prefs.getString('theme_primary_color') ?? '#1DB954';
+      _prefs.getString('theme_primary_color') ?? '#EC4949';
   Future<void> setThemePrimaryColor(String v) =>
       _prefs.setString('theme_primary_color', v);
 
@@ -123,6 +123,18 @@ class SettingsService {
   // -- music source --
   String getMusicSource() => _prefs.getString('music_source') ?? '网易云';
   Future<void> setMusicSource(String v) => _prefs.setString('music_source', v);
+
+  /// 听歌识曲 AudD 兜底：API token（空串 = 使用公开试用 token）。
+  String getRecognizeAuddToken() =>
+      _prefs.getString('recognize_audd_token') ?? '';
+  Future<void> setRecognizeAuddToken(String v) =>
+      _prefs.setString('recognize_audd_token', v);
+
+  /// 是否启用 AudD 兜底（默认开）。
+  bool getRecognizeAuddFallback() =>
+      _prefs.getBool('recognize_audd_fallback') ?? true;
+  Future<void> setRecognizeAuddFallback(bool v) =>
+      _prefs.setBool('recognize_audd_fallback', v);
 
   // -- source quality per platform (stored as JSON) --
   Map<String, String> getSourceQuality() {

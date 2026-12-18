@@ -42,7 +42,25 @@ exports.manifest = {
 exports.activate = function(ctx) {};
 ''';
 
+Future<bool> hasNode() async {
+  try {
+    final node = await Process.run('node', ['--version']);
+    return node.exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
+  final bool nodeAvailable = () {
+    try {
+      return Process.runSync('node', ['--version']).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }();
+  final nodeSkip = nodeAvailable ? null : '当前环境没有 node，跳过 JS 校验';
+
   group('V3ArtifactReader', () {
     test('statically reads a v3 manifest without executing plugin code', () {
       final artifact = V3ArtifactReader.readRequired(v3Sample);
@@ -178,8 +196,7 @@ exports.manifest = {
     });
 
     test('is syntactically valid JavaScript', () async {
-      final node = await Process.run('node', ['--version']);
-      if (node.exitCode != 0) {
+      if (!await hasNode()) {
         markTestSkipped('当前环境没有 node，跳过 JS 语法校验');
         return;
       }
@@ -195,7 +212,7 @@ exports.manifest = {
           reason: '${entry.key}.js 不是合法的 JavaScript',
         );
       }
-    });
+    }, skip: nodeSkip);
 
     test('reads embedded base64 wasm resources from plugin source', () {
       const code = 'const resources = {"temari.wasm":'
@@ -221,8 +238,7 @@ exports.manifest = {
     );
 
     setUp(() async {
-      final node = await Process.run('node', ['--version']);
-      if (node.exitCode != 0) {
+      if (!await hasNode()) {
         markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
       }
       dir = await Directory.systemTemp.createTemp('mintmusic-v3-node');
@@ -233,6 +249,10 @@ exports.manifest = {
     });
 
     Future<dynamic> runNode(String script) async {
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return null;
+      }
       final file = File('${dir.path}/script.js');
       await file.writeAsString(script);
       final result = await Process.run('node', [file.path]);
@@ -435,6 +455,10 @@ ctx.accounts.register('am-card', {
   console.log(JSON.stringify({ error: e.message || String(e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -472,6 +496,10 @@ globalThis.__mintV3AccountLogin = function (id, values, operation) {
 };
 $expr
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -562,6 +590,10 @@ invoke('tracks.search', [
   .then(function () { console.log(JSON.stringify(recorded)); })
   .catch(function (e) { console.log('ERROR:' + (e && (e.stack || e.message))); });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final result = await Process.run(
         'node',
         [script.path],
@@ -665,6 +697,10 @@ ctx.server.serve(function (request) {
   console.log(JSON.stringify({ error: e.message || String(e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -767,6 +803,10 @@ ctx.server.serve(function (request) {
   console.log(JSON.stringify({ error: e.message || String(e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -860,6 +900,10 @@ ctx.wasm.instantiate('demo.wasm', {}).then(function (result) {
   console.log(JSON.stringify({ error: e.stack || String(e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -963,6 +1007,10 @@ ctx.wasm.instantiate('librempeg.wasm', {}).then(function (wasi) {
   console.log(JSON.stringify({ error: e.stack || String(e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -1042,6 +1090,10 @@ ctx.wasm.instantiate('grow.wasm', {}).then(function (result) {
   console.log(JSON.stringify({ error: String(e && e.stack ? e.stack : e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -1104,6 +1156,10 @@ ctx.wasm.instantiate('write.wasm', {}).then(function (result) {
   console.log(JSON.stringify({ error: String(e && e.stack ? e.stack : e) }));
 });
 ''');
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 行为校验');
+        return;
+      }
       final run = await Process.run(
         'node',
         [script.path],
@@ -1118,7 +1174,7 @@ ctx.wasm.instantiate('write.wasm', {}).then(function (result) {
       expect((writes.first as Map<String, dynamic>)['offset'], 2);
       expect((writes.first as Map<String, dynamic>)['data'], 'BwgJ');
     });
-  });
+  }, skip: nodeSkip);
 
   group('lyric romanization setting', () {
     test('defaults to off, matching CeruMusic v3 显示音译', () {

@@ -6,10 +6,12 @@ import '../../../core/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import '../data/audio_processor.dart';
 import '../data/audio_fingerprint_service.dart';
+import '../data/audd_recognition_service.dart';
 import '../../plugin/application/music_source_manager.dart';
 import '../../plugin/application/plugin_providers.dart';
 import '../data/recognize_repository.dart';
 import '../domain/models/recognize_result.dart';
+import '../../settings/application/settings_providers.dart';
 
 enum RecognizeStatus {
   idle,
@@ -64,6 +66,7 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
   final AudioProcessor _processor = AudioProcessor();
   final AudioFingerprintService _afpService = AudioFingerprintService();
   final RecognizeRepository _repository;
+  final AuddRecognitionService _audd;
   StreamSubscription? _recordSub;
   Timer? _timer;
   bool _active = false;
@@ -71,12 +74,18 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
   bool _wasPlaying = false;
   List<RecognizeResult> _accumulatedResults = [];
 
+  /// AFP 模块不可用时的纯 AudD 模式：照常录音，结束后整段送 AudD。
+  bool _auddOnly = false;
+
   static const int _maxDuration = 15;
   static const int _sliceDurationMs = 3000;
 
-  RecognizeNotifier({required MusicSourceManager manager})
-      : _repository = RecognizeRepository(manager),
-        super(const RecognizeState());
+  RecognizeNotifier({
+    required MusicSourceManager manager,
+    AuddRecognitionService? audd,
+  }) : _repository = RecognizeRepository(manager),
+       _audd = audd ?? AuddRecognitionService(),
+       super(const RecognizeState());
 
   Future<bool> requestPermission() async {
     state = state.copyWith(status: RecognizeStatus.initializing);
@@ -96,6 +105,7 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
     if (_active) return;
     _active = true;
     _accumulatedResults = [];
+    _auddOnly = false;
 
     // 对标 CeruMusic: 暂停当前播放
     _pausePlayback();
@@ -115,13 +125,18 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
       );
       if (!afpReady) {
         debugPrint('[Recognize] AFP 初始化失败');
-        state = state.copyWith(
-          status: RecognizeStatus.failed,
-          errorMessage: tr('音频指纹模块初始化失败，请重试'),
-        );
-        _active = false;
-        _resumePlayback();
-        return;
+        if (_audd.fallbackEnabled) {
+          debugPrint('[Recognize] falling back to AudD-only mode');
+          _auddOnly = true;
+        } else {
+          state = state.copyWith(
+            status: RecognizeStatus.failed,
+            errorMessage: tr('音频指纹模块初始化失败，请重试'),
+          );
+          _active = false;
+          _resumePlayback();
+          return;
+        }
       }
 
       // 对标 CeruMusic: recorder.start(SLICE_DURATION)
@@ -151,6 +166,8 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
       // 对标 CeruMusic: recorder.ondataavailable → tryRecognize(blob)
       _recordSub = _processor.onData(_sliceDurationMs).listen((_) async {
         if (!_active || _processing) return;
+        // AudD-only 模式不做切片指纹，攒完整段后一次性识别。
+        if (_auddOnly) return;
         _processing = true;
         try {
           await _tryRecognizeSlice().timeout(
@@ -164,13 +181,21 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
         }
       });
 
-      // 全局超时保护
+      // 全局超时保护（AudD-only 模式在 10s 时提前送识别）
       Future.delayed(const Duration(seconds: 30), () {
         if (_active) {
           debugPrint('[Recognize] GLOBAL TIMEOUT: force stopping');
           _forceStop();
         }
       });
+      if (_auddOnly) {
+        Future.delayed(const Duration(seconds: 10), () {
+          if (_active && _auddOnly) {
+            debugPrint('[Recognize] AudD-only: 10s reached, recognizing');
+            _stopAndRecognize();
+          }
+        });
+      }
     } catch (e) {
       debugPrint('[Recognize] startRecording failed: $e');
       state = state.copyWith(
@@ -246,6 +271,7 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
   /// 文件上传识别（对标 CeruMusic onFilePicked()）
   Future<void> recognizeFromFile() async {
     if (_active) return;
+    _auddOnly = false;
 
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -270,6 +296,24 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
         onTimeout: () => false,
       );
       if (!afpReady) {
+        if (_audd.fallbackEnabled) {
+          // AFP 不可用 → 解码文件后直接走 AudD 文件识别
+          final fileBytes = await File(filePath).readAsBytes();
+          final decoded = AudioProcessor.decodeWavToMonoFloat(fileBytes);
+          if (decoded.isEmpty) {
+            state = state.copyWith(
+              status: RecognizeStatus.failed,
+              errorMessage: tr('无法解码音频文件'),
+            );
+          } else {
+            await _tryAuddFallback(
+              reason: '文件识别 AFP 不可用',
+              pcmOverride: decoded,
+            );
+          }
+          _active = false;
+          return;
+        }
         state = state.copyWith(
           status: RecognizeStatus.failed,
           errorMessage: tr('音频指纹模块初始化失败'),
@@ -329,10 +373,7 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
           results: results,
         );
       } else {
-        state = state.copyWith(
-          status: RecognizeStatus.failed,
-          errorMessage: tr('未识别到歌曲'),
-        );
+        await _tryAuddFallback(reason: '文件识别插件无结果', pcmOverride: pcm);
       }
     } catch (e) {
       debugPrint('[Recognize] file recognition failed: $e');
@@ -378,6 +419,13 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
       return;
     }
 
+    // AudD-only 模式：直接把整段 PCM 交给 AudD。
+    if (_auddOnly) {
+      await _tryAuddFallback(reason: 'AFP 不可用，AudD-only 识别');
+      _resumePlayback();
+      return;
+    }
+
     // 最后一次尝试：从缓冲区获取全部数据识别
     try {
       state = state.copyWith(status: RecognizeStatus.processing);
@@ -398,10 +446,8 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
       final duration = pcm.length / 8000.0;
 
       if (fingerprint == null) {
-        state = state.copyWith(
-          status: RecognizeStatus.failed,
-          errorMessage: tr('指纹生成失败'),
-        );
+        // 指纹生成失败 → AudD 兜底
+        await _tryAuddFallback(reason: '指纹生成失败');
         _resumePlayback();
         return;
       }
@@ -419,19 +465,63 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
           results: results,
         );
       } else {
+        await _tryAuddFallback(reason: '插件识别无结果');
+      }
+    } catch (e) {
+      await _tryAuddFallback(reason: '插件识别异常: $e');
+    }
+
+    _resumePlayback();
+  }
+
+  /// AudD 兜底：把 PCM 片段送去 AudD，成功则覆盖为识别结果。
+  ///
+  /// [pcmOverride] 用于文件识别（数据来自文件而非麦克风缓冲区）。
+  Future<void> _tryAuddFallback({
+    required String reason,
+    Float64List? pcmOverride,
+  }) async {
+    try {
+      final Float64List pcm = pcmOverride ?? _processor.getPcm8kFromBuffer();
+      if (pcm.length < 8000) {
+        debugPrint('[Audd] fallback skipped (pcm too short): $reason');
+        if (!_auddOnly) {
+          state = state.copyWith(
+            status: RecognizeStatus.failed,
+            errorMessage: tr('录音时间过短'),
+          );
+        }
+        return;
+      }
+      debugPrint('[Audd] fallback triggered: $reason');
+      state = state.copyWith(status: RecognizeStatus.uploading);
+      final results = await _audd.recognizePcm(pcm).timeout(
+            const Duration(seconds: 25),
+            onTimeout: () => throw TimeoutException('AudD请求超时'),
+          );
+      if (results.isNotEmpty) {
+        state = state.copyWith(
+          status: RecognizeStatus.success,
+          results: results,
+        );
+      } else if (_auddOnly) {
+        state = state.copyWith(
+          status: RecognizeStatus.failed,
+          errorMessage: tr('未能识别到歌曲（AudD 亦无结果）'),
+        );
+      } else {
         state = state.copyWith(
           status: RecognizeStatus.failed,
           errorMessage: tr('未能识别到歌曲'),
         );
       }
     } catch (e) {
+      debugPrint('[Audd] fallback failed: $e');
       state = state.copyWith(
         status: RecognizeStatus.failed,
         errorMessage: tr('识别失败：$e'),
       );
     }
-
-    _resumePlayback();
   }
 
   void _forceStop() {
@@ -440,10 +530,22 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
     _timer?.cancel();
     _recordSub?.cancel();
     _processor.stopRecording();
-    state = state.copyWith(
-      status: RecognizeStatus.failed,
-      errorMessage: tr('识别超时，请重试'),
-    );
+    // 超时也要给 AudD 一次机会（缓冲区有数据时）
+    if (_audd.fallbackEnabled) {
+      _tryAuddFallback(reason: '录音超时').then((_) {
+        if (state.status != RecognizeStatus.success) {
+          state = state.copyWith(
+            status: RecognizeStatus.failed,
+            errorMessage: tr('识别超时，请重试'),
+          );
+        }
+      });
+    } else {
+      state = state.copyWith(
+        status: RecognizeStatus.failed,
+        errorMessage: tr('识别超时，请重试'),
+      );
+    }
     _resumePlayback();
   }
 
@@ -456,6 +558,7 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
     _recordSub = null;
     await _processor.stopRecording();
     _accumulatedResults = [];
+    _auddOnly = false;
     state = const RecognizeState();
     _resumePlayback();
   }
@@ -463,6 +566,7 @@ class RecognizeNotifier extends StateNotifier<RecognizeState> {
   void backToInitial() {
     _active = false;
     _accumulatedResults = [];
+    _auddOnly = false;
     state = const RecognizeState();
   }
 
@@ -514,5 +618,9 @@ final recognizeProvider =
     StateNotifierProvider<RecognizeNotifier, RecognizeState>((ref) {
       return RecognizeNotifier(
         manager: ref.read(musicSourceManagerProvider),
+        audd: AuddRecognitionService(
+          tokenProvider: () => ref.read(auddTokenProvider),
+          fallbackEnabled: () => ref.read(auddFallbackProvider),
+        ),
       );
     });

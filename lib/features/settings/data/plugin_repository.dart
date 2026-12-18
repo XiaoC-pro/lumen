@@ -77,7 +77,7 @@ class PluginRepository {
       url,
       options: Options(
         responseType: ResponseType.plain,
-        headers: {'User-Agent': 'MintMusic/1.0'},
+        headers: {'User-Agent': 'Lumen/1.0'},
         receiveTimeout: const Duration(seconds: 30),
       ),
     );

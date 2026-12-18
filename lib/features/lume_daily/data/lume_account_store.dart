@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,7 +26,7 @@ extension LumeMusicProviderX on LumeMusicProvider {
 
 /// 一次登录后保存在应用私有存储中的平台会话。
 ///
-/// Cookie 只交给本应用使用，用于拉取「Lume 推荐」，不参与其他模块。
+/// Cookie 只交给本应用使用，用于拉取「Lumen 推荐」，不参与其他模块。
 class LumeAccountSession {
   const LumeAccountSession({
     required this.provider,

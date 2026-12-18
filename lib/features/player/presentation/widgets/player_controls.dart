@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../domain/models/play_mode.dart';
+import '../../../../shared/widgets/coda_glass.dart';
 import '../../../settings/application/settings_providers.dart';
 
 /// 根据音质标识和时长（秒）估算文件大小
@@ -54,6 +55,8 @@ class PlayerProgressBar extends StatefulWidget {
 class _PlayerProgressBarState extends State<PlayerProgressBar> {
   bool _isDragging = false;
   double _dragProgress = 0.0;
+  final GlobalKey _qualityChipKey = GlobalKey();
+  OverlayEntry? _qualityOverlay;
 
   String _formatDuration(Duration d) {
     final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -70,66 +73,160 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
   }
 
   void _showQualityPicker() {
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-    showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        overlay.size.width / 2 - 60,
-        overlay.size.height - 320,
-        overlay.size.width / 2 + 60,
-        overlay.size.height - 180,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      color: const Color(0xFF282828),
-      elevation: 8,
-      items: widget.availableQualities.map((q) {
-        final displayName = getQualityDisplayName(q);
-        final sizeStr = _estimateSize(q, widget.duration.inSeconds);
-        return PopupMenuItem<String>(
-          value: q,
-          height: 40,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: q == widget.currentQuality
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.7),
-                      fontWeight: q == widget.currentQuality
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
-                  ),
-                  if (sizeStr.isNotEmpty)
-                    Text(
-                      sizeStr,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
-                    ),
-                ],
-              ),
-              if (q == widget.currentQuality)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Icon(Icons.check, size: 14, color: Colors.white),
-                ),
-            ],
-          ),
-        );
-      }).toList(),
-    ).then((selected) {
-      if (selected != null && selected != widget.currentQuality) {
-        widget.onQualityTap?.call(selected);
+    final overlayBox =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    // 菜单锚定在音质 chip 上方：横屏/竖屏/平板都跟随按钮位置，
+    // 不再用写死的屏幕坐标（旧写法在横屏下会飘到歌词区中间）。
+    final chipBox =
+        _qualityChipKey.currentContext?.findRenderObject() as RenderBox?;
+    if (chipBox != null && chipBox.attached) {
+      final chipTopLeft = chipBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+      final chipSize = chipBox.size;
+      // 估算菜单尺寸，让玻璃菜单底边贴着 chip 上沿、右缘对齐 chip
+      // 右缘：菜单出现在 chip 正上方，横屏/竖屏都成立。
+      final menuH =
+          widget.availableQualities.length * 46.0 + 16.0;
+      const menuW = 200.0;
+      final bandBottom = (chipTopLeft.dy - 8).clamp(
+        menuH,
+        overlayBox.size.height,
+      );
+      final bandTop = bandBottom - menuH;
+    final bandRight = chipTopLeft.dx + chipSize.width;
+    final bandLeft = (bandRight - menuW).clamp(0.0, overlayBox.size.width);
+    _showGlassQualityMenu(
+      left: bandLeft,
+      top: bandTop,
+      width: menuW,
+      height: menuH,
+    );
+    } else {
+      // 兜底：chip 尚未布局（极少发生），退回屏幕中下方。
+      _showGlassQualityMenu(
+        left: overlayBox.size.width / 2 - 100,
+        top: overlayBox.size.height - 320,
+        width: 200,
+        height: widget.availableQualities.length * 46.0 + 16.0,
+      );
+    }
+  }
+
+  /// 毛玻璃音质菜单：替代 showMenu 实色弹层（Coda 玻璃质感统一）。
+  void _showGlassQualityMenu({
+    required double left,
+    required double top,
+    required double width,
+    required double height,
+  }) {
+    _removeQualityOverlay();
+    void select(String? q) {
+      _removeQualityOverlay();
+      if (q != null && q != widget.currentQuality) {
+        widget.onQualityTap?.call(q);
       }
-    });
+    }
+
+    _qualityOverlay = OverlayEntry(
+      builder: (overlayContext) => Stack(
+        children: [
+          // 点击菜单外任意区域关闭。
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => select(null),
+            ),
+          ),
+          Positioned(
+            left: left,
+            top: top,
+            width: width,
+            child: CodaFloatingShadow(
+              child: CodaGlassPanel(
+                borderRadius: 16,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final q in widget.availableQualities)
+                        InkWell(
+                          onTap: () => select(q),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 9,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        getQualityDisplayName(q),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: q == widget.currentQuality
+                                              ? Colors.white
+                                              : Colors.white
+                                                  .withValues(alpha: 0.7),
+                                          fontWeight:
+                                              q == widget.currentQuality
+                                                  ? FontWeight.w600
+                                                  : FontWeight.normal,
+                                        ),
+                                      ),
+                                      if (_estimateSize(
+                                            q,
+                                            widget.duration.inSeconds,
+                                          ).isNotEmpty)
+                                        Text(
+                                          _estimateSize(
+                                            q,
+                                            widget.duration.inSeconds,
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                if (q == widget.currentQuality)
+                                  const Icon(
+                                    Icons.check,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    Overlay.of(context).insert(_qualityOverlay!);
+  }
+
+  void _removeQualityOverlay() {
+    _qualityOverlay?.remove();
+    _qualityOverlay = null;
+  }
+
+  @override
+  void dispose() {
+    _removeQualityOverlay();
+    super.dispose();
   }
 
   @override
@@ -245,6 +342,7 @@ class _PlayerProgressBarState extends State<PlayerProgressBar> {
                 if (widget.availableQualities.isNotEmpty)
                   GestureDetector(
                     onTap: _showQualityPicker,
+                    key: _qualityChipKey,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,

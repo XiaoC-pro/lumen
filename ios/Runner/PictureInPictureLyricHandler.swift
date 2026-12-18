@@ -6,19 +6,25 @@ import QuartzCore
 import Flutter
 
 /// Content host for the video-call PiP window. Auto Layout keeps this view
-/// pinned to the system-managed controller view; layoutSubviews synchronizes
-/// the sample-buffer layer whenever iOS changes the PiP window's bounds.
+/// pinned to the system-managed controller view. The sample-buffer layer must
+/// fill that host: AVKit sizes the PiP window from the preferred content size
+/// and expects the active video-call content to occupy the entire bounds.
 @available(iOS 16.0, *)
 private final class PictureInPictureLyricContentView: UIView {
     weak var renderedLayer: CALayer?
+    weak var lyricCanvas: PictureInPictureLyricRenderer?
 
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let renderedLayer = renderedLayer else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        // The renderer's buffer has the same aspect ratio as the preferred
+        // content size. Filling the host lets videoGravity resize only for the
+        // system's final rounding, and lets the font follow the real PiP size.
         renderedLayer.frame = bounds
         CATransaction.commit()
+        lyricCanvas?.frame = bounds
     }
 }
 
@@ -41,7 +47,7 @@ final class PictureInPictureLyricHandler: NSObject {
 
     private let channel: FlutterMethodChannel
     private let displayLayer = AVSampleBufferDisplayLayer()
-    private let renderer = PictureInPictureLyricRenderer()
+    private let renderer = PictureInPictureLyricRenderer(frame: .zero)
     private var timebase: CMTimebase?
     private var sampleBufferController: AVPictureInPictureController!
     private var videoCallController: AVPictureInPictureController!
@@ -66,8 +72,8 @@ final class PictureInPictureLyricHandler: NSObject {
     private var showTranslation = true
     private var maxLineNum = 2
     private var opacityPercent = 80
-    private var windowScalePercent = 100
     private var layoutWindowSize = CGSize(width: 300, height: 100)
+    private static let sourceSize = CGSize(width: 300, height: 100)
     private var playedColor: UInt32 = 0xFFFFFFFF
     private var unplayColor: UInt32 = 0xFF8E8E93
 
@@ -140,6 +146,10 @@ final class PictureInPictureLyricHandler: NSObject {
         videoCallContentView.clipsToBounds = true
         videoCallContentView.isUserInteractionEnabled = false
         videoCallContentView.renderedLayer = displayLayer
+        renderer.frame = videoCallContentView.bounds
+        renderer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        videoCallContentView.addSubview(renderer)
+        videoCallContentView.lyricCanvas = renderer
         videoCallContentView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(videoCallContentView)
         NSLayoutConstraint.activate([
@@ -157,6 +167,11 @@ final class PictureInPictureLyricHandler: NSObject {
         callController.delegate = self
         callController.requiresLinearPlayback = true
         callController.canStartPictureInPictureAutomaticallyFromInline = false
+        // Ask AVKit for the minimal control style on controllers that expose
+        // the same property used by the open-source custom PiP references.
+        if callController.responds(to: NSSelectorFromString("setControlsStyle:")) {
+            callController.setValue(1, forKey: "controlsStyle")
+        }
         videoCallController = callController
     }
 
@@ -250,9 +265,6 @@ final class PictureInPictureLyricHandler: NSObject {
         }
         if let value = args["opacityPercent"] as? NSNumber {
             opacityPercent = max(0, min(100, value.intValue))
-        }
-        if let value = args["windowScalePercent"] as? NSNumber {
-            windowScalePercent = max(60, min(120, value.intValue))
         }
         if let value = args["playedColor"] as? NSNumber {
             playedColor = UInt32(truncatingIfNeeded: value.uint64Value)
@@ -395,9 +407,12 @@ final class PictureInPictureLyricHandler: NSObject {
 
     private func tick() {
         guard sessionRequested || liveController != nil else { return }
-        guard displayLayer.opacity > 0 else { return }
-        guard let timebase = timebase else { return }
         let now = CACurrentMediaTime()
+        // The native lyric view owns typography and the horizontal marquee.
+        // Advance it first so scrolling keeps moving even while the sample
+        // clock is paused or AVKit is temporarily busy.
+        renderer.advance(to: now)
+        guard displayLayer.opacity > 0 else { return }
         if isPlaying {
             let index = indexForPosition(currentPositionMs(at: now))
             if index != activeIndex {
@@ -405,6 +420,25 @@ final class PictureInPictureLyricHandler: NSObject {
                 redrawPending = true
             }
         }
+        let placeholder = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "Lume 画中画歌词"
+            : title
+        let nextSize = renderer.update(
+            lines: lines,
+            activeIndex: activeIndex,
+            maxLineNum: maxLineNum,
+            opacityPercent: opacityPercent,
+            playedColor: playedColor,
+            unplayColor: unplayColor,
+            showTranslation: showTranslation,
+            placeholder: placeholder
+        )
+        if abs(nextSize.width - layoutWindowSize.width) > 0.01 ||
+            abs(nextSize.height - layoutWindowSize.height) > 0.01 {
+            layoutWindowSize = nextSize
+            applyWindowSize(nextSize)
+        }
+        guard let timebase = timebase else { return }
         guard displayLayer.isReadyForMoreMediaData else { return }
         if displayLayer.status == .failed || displayLayer.requiresFlushToResumeDecoding {
             displayLayer.flush()
@@ -428,28 +462,14 @@ final class PictureInPictureLyricHandler: NSObject {
         if lastPresentationTime.isValid && CMTimeCompare(presentationTime, lastPresentationTime) <= 0 {
             presentationTime = CMTimeAdd(lastPresentationTime, PictureInPictureLyricRenderer.frameDuration)
         }
-
-        let placeholder = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "Lume 画中画歌词"
-            : title
-        guard let frame = renderer.makeFrame(
+        // AVKit still receives a live sample stream so the video-call PiP
+        // route reports ready. The buffer is transparent; all visible lyrics
+        // are drawn at fixed UIKit point sizes by `renderer` above it.
+        guard let sampleBuffer = renderer.makeSampleBuffer(
             presentationTime: presentationTime,
-            lines: lines,
-            activeIndex: activeIndex,
-            maxLineNum: maxLineNum,
-            opacityPercent: opacityPercent,
-            playedColor: playedColor,
-            unplayColor: unplayColor,
-            showTranslation: showTranslation,
-            placeholder: placeholder,
-            windowScalePercent: windowScalePercent
+            pointSize: layoutWindowSize
         ) else { return }
-        if abs(frame.windowSize.width - layoutWindowSize.width) > 0.01 ||
-            abs(frame.windowSize.height - layoutWindowSize.height) > 0.01 {
-            layoutWindowSize = frame.windowSize
-            applyWindowSize(layoutWindowSize)
-        }
-        displayLayer.enqueue(frame.sampleBuffer)
+        displayLayer.enqueue(sampleBuffer)
         lastPresentationTime = presentationTime
         redrawPending = false
     }
@@ -481,13 +501,17 @@ final class PictureInPictureLyricHandler: NSObject {
             sourceWidthConstraint?.isActive = false
             sourceHeightConstraint?.isActive = false
             videoCallSourceHost.removeFromSuperview()
-            // Behind the opaque Flutter root view: never visible inline.
-            window.insertSubview(videoCallSourceHost, at: 0)
+            // Keep the anchor above Flutter in the hierarchy so UIKit/AVKit
+            // treats it as an active source whose geometry updates propagate.
+            // It is a clear, interaction-disabled view with no content of its
+            // own, so it stays visually absent. The lyric display layer lives
+            // inside the PiP content controller, never in this inline anchor.
+            window.addSubview(videoCallSourceHost)
             let width = videoCallSourceHost.widthAnchor.constraint(
-                equalToConstant: windowSize.width
+                equalToConstant: Self.sourceSize.width
             )
             let height = videoCallSourceHost.heightAnchor.constraint(
-                equalToConstant: windowSize.height
+                equalToConstant: Self.sourceSize.height
             )
             NSLayoutConstraint.activate([
                 videoCallSourceHost.centerXAnchor.constraint(equalTo: window.centerXAnchor),
@@ -498,8 +522,12 @@ final class PictureInPictureLyricHandler: NSObject {
             sourceWidthConstraint = width
             sourceHeightConstraint = height
         }
-        sourceWidthConstraint?.constant = windowSize.width
-        sourceHeightConstraint?.constant = windowSize.height
+        // Mirror the current requested PiP size in the source anchor. This is
+        // the same source geometry update used by working custom-PiP
+        // implementations; preferredContentSize alone does not resize the
+        // live system window.
+        sourceWidthConstraint?.constant = layoutWindowSize.width
+        sourceHeightConstraint?.constant = layoutWindowSize.height
         window.layoutIfNeeded()
         return true
     }
@@ -513,9 +541,11 @@ final class PictureInPictureLyricHandler: NSObject {
             displayLayer.frame = sampleSourceHost.bounds
         case .videoCall:
             let view = videoCallContentController.view!
+            videoCallContentView.setNeedsLayout()
             view.layoutIfNeeded()
             videoCallContentView.layoutIfNeeded()
             displayLayer.frame = videoCallContentView.bounds
+            renderer.frame = videoCallContentView.bounds
         }
         CATransaction.commit()
     }
@@ -524,11 +554,20 @@ final class PictureInPictureLyricHandler: NSObject {
         let targetLayer: CALayer = route == .sampleBuffer
             ? sampleSourceHost.layer
             : videoCallContentView.layer
+        if route == .videoCall {
+            renderer.isHidden = false
+        }
         if displayLayer.superlayer !== targetLayer {
             displayLayer.removeFromSuperlayer()
             displayLayer.opacity = 1
             layoutDisplayLayer(for: route)
-            targetLayer.addSublayer(displayLayer)
+            if route == .videoCall {
+                // Keep the transparent readiness layer beneath the native
+                // UIKit lyric canvas, which provides every visible pixel.
+                targetLayer.insertSublayer(displayLayer, below: renderer.layer)
+            } else {
+                targetLayer.addSublayer(displayLayer)
+            }
         } else {
             displayLayer.opacity = 1
             layoutDisplayLayer(for: route)
@@ -542,6 +581,10 @@ final class PictureInPictureLyricHandler: NSObject {
         CATransaction.setDisableActions(true)
         displayLayer.opacity = 0
         displayLayer.flushAndRemoveImage()
+        // The native canvas now owns the visible lyrics as well; hide it
+        // inside the same disabled-actions transaction before the system
+        // captures its closing snapshot.
+        renderer.isHidden = true
         CATransaction.commit()
         CATransaction.flush()
     }
@@ -554,15 +597,23 @@ final class PictureInPictureLyricHandler: NSObject {
         displayLayer.opacity = 0
         displayLayer.flushAndRemoveImage()
         displayLayer.removeFromSuperlayer()
+        renderer.isHidden = true
         CATransaction.commit()
         CATransaction.flush()
     }
 
     private func applyWindowSize(_ size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
+        layoutWindowSize = size
         videoCallContentController.preferredContentSize = size
+        // AVKit derives the PiP window's aspect and size from the video-call
+        // source geometry and preferredContentSize together. Updating only the
+        // controller left the real floating window at its old size (the
+        // 6.9.0 regression). Keep the source anchor, host and transaction in
+        // lockstep, then flush the layout to Core Animation.
         sourceWidthConstraint?.constant = size.width
         sourceHeightConstraint?.constant = size.height
+        videoCallSourceHost.setNeedsLayout()
         UIView.performWithoutAnimation {
             let contentView = videoCallContentController.view!
             if !videoCallController.isPictureInPictureActive {
@@ -575,9 +626,51 @@ final class PictureInPictureLyricHandler: NSObject {
             contentView.layoutIfNeeded()
             videoCallContentView.setNeedsLayout()
             videoCallContentView.layoutIfNeeded()
+            CATransaction.flush()
         }
         if let route = activeRoute {
             layoutDisplayLayer(for: route)
+        }
+    }
+
+    // MARK: - Minimal floating surface
+
+    /// AVKit's PiP host is private. Publicly it only offers a translucent dark
+    /// material, even when the hosted layer's pixels are transparent. The
+    /// open-source CustomPictureInPicture / GlobalRefresh projects style the
+    /// hosted window directly; apply the same narrow approach here: clear
+    /// backdrop colours only, never hide controls or replace system views.
+    /// The lyric renderer's BGRA alpha then controls the visible black card.
+    private func clearSystemPiPMaterial(_ view: UIView) {
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.layer.isOpaque = false
+        view.layer.backgroundColor = UIColor.clear.cgColor
+        if let effectView = view as? UIVisualEffectView {
+            effectView.effect = nil
+            effectView.backgroundColor = .clear
+        }
+        for child in view.subviews {
+            clearSystemPiPMaterial(child)
+        }
+    }
+
+    private func applyMinimalSystemChrome() {
+        guard sessionRequested else { return }
+        let appWindows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+        for window in appWindows where window !== attachedWindow && !window.isHidden {
+            clearSystemPiPMaterial(window)
+        }
+    }
+
+    private func scheduleMinimalSystemChrome() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+            self?.applyMinimalSystemChrome()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self] in
+            self?.applyMinimalSystemChrome()
         }
     }
 
@@ -716,6 +809,7 @@ extension PictureInPictureLyricHandler: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
         sessionRequested = true
         startTimer()
+        scheduleMinimalSystemChrome()
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
@@ -724,6 +818,12 @@ extension PictureInPictureLyricHandler: AVPictureInPictureControllerDelegate {
         if activating {
             completeStart(true, nil)
         }
+        scheduleMinimalSystemChrome()
+        // Re-assert the latest content-derived geometry after AVKit has created
+        // the live window. A size change that raced the start transition can
+        // otherwise leave the system presentation on its initial 300×100
+        // canvas until the next lyric boundary (the intermittent-stall report).
+        applyWindowSize(layoutWindowSize)
         tick()
     }
 

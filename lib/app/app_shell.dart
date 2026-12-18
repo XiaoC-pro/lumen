@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/constants/app_routes.dart';
 import '../../core/l10n/l10n.dart';
-import '../../core/theme/app_spacing.dart';
+import '../../core/theme/coda_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../core/utils/responsive_layout.dart';
 import '../../features/player/presentation/mini_player.dart';
@@ -13,6 +14,8 @@ import '../../features/download/application/download_providers.dart';
 import '../../features/plugin/presentation/plugin_ui_bridge.dart';
 import '../../features/settings/application/update_providers.dart';
 import '../../features/settings/presentation/update_dialog.dart';
+import '../../shared/widgets/coda_glass.dart';
+import '../../shared/widgets/coda_glass_tab_bar.dart';
 
 /// Navigation item configuration for sidebar/bottom nav.
 class _NavItem {
@@ -132,7 +135,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.watch(lyricControllerProvider.notifier);
     final isSettingsPage = widget.navigationShell.currentIndex == 4;
     final showSidebar = ResponsiveLayout.shouldShowSidebar(context);
-    final isTablet = ResponsiveLayout.isTablet(context);
 
     if (showSidebar) {
       return _buildTabletLayout(colors, isSettingsPage);
@@ -140,96 +142,171 @@ class _AppShellState extends ConsumerState<AppShell> {
     return _buildPhoneLayout(colors, isSettingsPage);
   }
 
-  /// Phone layout: bottom navigation bar (current behavior).
+  /// 内容页底部 clearance（Coda FloatingChrome）：
+  /// 仅底栏 82；底栏+迷你条 142。
+  Widget _withBottomClearance({
+    required BuildContext context,
+    required Widget child,
+    required double clearance,
+  }) {
+    final mq = MediaQuery.of(context);
+    return MediaQuery(
+      data: mq.copyWith(
+        padding: mq.padding.copyWith(
+          bottom: clearance + mq.padding.bottom * 0,
+        ),
+      ),
+      child: RepaintBoundary(child: child),
+    );
+  }
+
+  /// Phone layout: Coda 浮动玻璃 chrome（玻璃底栏 + 悬浮迷你条）。
   Widget _buildPhoneLayout(ThemeColors colors, bool isSettingsPage) {
+    final isLandscape = ResponsiveLayout.isLandscape(context);
+    final audioReady = ref.watch(audioServiceReadyProvider);
+    final hasSong = audioReady &&
+        ref.watch(
+          playbackControllerProvider.select((s) => s.currentSong != null),
+        );
+
+    if (isLandscape) {
+      return _buildPhoneLandscapeLayout(colors, isSettingsPage);
+    }
+
+    // Coda clearance：迷你条可见 → 142（52+8+64+6+12）；否则 82。
+    final clearance = hasSong
+        ? CodaLayout.fullChromeClearance
+        : CodaLayout.tabBarClearance;
+
     return Scaffold(
       backgroundColor: colors.background,
       body: Stack(
         children: [
-          RepaintBoundary(child: widget.navigationShell),
+          _withBottomClearance(
+            context: context,
+            clearance: clearance,
+            child: widget.navigationShell,
+          ),
+          // 听歌识曲悬浮入口：挂在迷你播放条上方右侧，全页面可见
           if (!isSettingsPage)
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 5,
+              right: 14,
+              bottom: clearance + 6,
+              child: RepaintBoundary(
+                child: CodaGlassIconButton(
+                  icon: Icons.mic,
+                  onTap: () => context.push(AppRoutes.recognize),
+                  tooltip: context.tr('听歌识曲'),
+                ),
+              ),
+            ),
+          if (hasSong && !isSettingsPage)
+            Positioned(
+              left: CodaLayout.chromeHorizontalMargin,
+              right: CodaLayout.chromeHorizontalMargin,
+              bottom:
+                  CodaLayout.chromeBottomMargin + CodaLayout.tabBarHeight +
+                      CodaLayout.chromeBarSpacing,
               child: RepaintBoundary(child: const MiniPlayer()),
             ),
-          const PluginUiBridge(),
-        ],
-      ),
-      bottomNavigationBar: RepaintBoundary(
-        child: Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            boxShadow: [
-              BoxShadow(
-                color: colors.shadow,
-                blurRadius: 8,
-                offset: const Offset(0, -2),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: BottomNavigationBar(
-                currentIndex: widget.navigationShell.currentIndex,
-                onTap: (index) => widget.navigationShell.goBranch(index),
-                type: BottomNavigationBarType.fixed,
-                backgroundColor: Colors.transparent,
-                elevation: 0,
-                selectedItemColor: colors.primary,
-                unselectedItemColor: colors.textHint,
-                selectedFontSize: 11,
-                unselectedFontSize: 11,
+          Positioned(
+            left: CodaLayout.chromeHorizontalMargin,
+            right: CodaLayout.chromeHorizontalMargin,
+            bottom: CodaLayout.chromeBottomMargin,
+            child: RepaintBoundary(
+              child: CodaGlassTabBar(
                 items: [
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.explore),
-                    activeIcon: const Icon(Icons.explore),
-                    label: context.tr('发现'),
-                  ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.library_music),
-                    activeIcon: const Icon(Icons.library_music),
-                    label: context.tr('歌单'),
-                  ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.folder),
-                    activeIcon: const Icon(Icons.folder),
-                    label: context.tr('本地'),
-                  ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.download),
-                    activeIcon: const Icon(Icons.download),
-                    label: context.tr('下载'),
-                  ),
-                  BottomNavigationBarItem(
-                    icon: const Icon(Icons.settings),
-                    activeIcon: const Icon(Icons.settings),
-                    label: context.tr('设置'),
-                  ),
+                  for (final item in _navItems)
+                    CodaGlassTabItem(
+                      icon: item.icon,
+                      activeIcon: item.activeIcon,
+                      label: context.tr(item.label),
+                    ),
                 ],
+                currentIndex: widget.navigationShell.currentIndex,
+                onTap: (index) => widget.navigationShell.goBranch(
+                  index,
+                  // Coda：重复点已选 tab → 触发该页回顶（回到分支根）
+                  initialLocation:
+                      index == widget.navigationShell.currentIndex,
+                ),
               ),
             ),
           ),
-        ),
+          const PluginUiBridge(),
+        ],
       ),
     );
   }
 
-  /// Tablet layout: sidebar navigation + content area (inspired by Mio-Music HomeLayout).
+  /// 手机横屏：Coda LandscapeChromeBar 取代底部栏 ——
+  /// 高 52、底距 12、左快捷胶囊 + 中央迷你播放条（58%）+ 右快捷胶囊。
+  Widget _buildPhoneLandscapeLayout(ThemeColors colors, bool isSettingsPage) {
+    final audioReady = ref.watch(audioServiceReadyProvider);
+    final hasSong = audioReady &&
+        ref.watch(
+          playbackControllerProvider.select((s) => s.currentSong != null),
+        );
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
+        children: [
+          _withBottomClearance(
+            context: context,
+            clearance: CodaLayout.landscapeBarClearance,
+            child: widget.navigationShell,
+          ),
+          if (hasSong && !isSettingsPage)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: CodaLayout.landscapeBarBottomMargin +
+                  CodaLayout.landscapeBarHeight,
+              child: RepaintBoundary(child: const MiniPlayer()),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: CodaLayout.landscapeBarBottomMargin,
+            child: _LandscapeChromeBar(
+              colors: colors,
+              currentIndex: widget.navigationShell.currentIndex,
+              hasSong: hasSong,
+              onGoBranch: (index) => widget.navigationShell.goBranch(
+                index,
+                initialLocation:
+                    index == widget.navigationShell.currentIndex,
+              ),
+            ),
+          ),
+          const PluginUiBridge(),
+        ],
+      ),
+    );
+  }
+
+  /// Tablet layout: Coda 侧栏（宽 332）+ 内容区。
   Widget _buildTabletLayout(ThemeColors colors, bool isSettingsPage) {
     final currentIndex = widget.navigationShell.currentIndex;
     final isLandscape = ResponsiveLayout.isLandscape(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final audioReady = ref.watch(audioServiceReadyProvider);
+    final hasSong = audioReady &&
+        ref.watch(
+          playbackControllerProvider.select((s) => s.currentSong != null),
+        );
+    final clearance = hasSong
+        ? CodaLayout.fullChromeClearance
+        : CodaLayout.tabBarClearance;
 
     return Scaffold(
       backgroundColor: colors.background,
       body: Row(
         children: [
-          // ── Sidebar ──────────────────────────────────────────────
+          // ── Sidebar（Coda SidebarView：outerInset 8 / hitSize 44 / 分组）──
           Container(
-            width: isLandscape ? ResponsiveLayout.sidebarWidth : 72,
+            width: isLandscape ? CodaLayout.sidebarWidth : 72,
             decoration: BoxDecoration(
               color: isDark
                   ? colors.surface.withValues(alpha: 0.95)
@@ -285,7 +362,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       ),
                     ),
 
-                  // Navigation items
+                  // Navigation items（音乐组）
                   Expanded(
                     child: ListView.builder(
                       padding: EdgeInsets.symmetric(
@@ -301,10 +378,26 @@ class _AppShellState extends ConsumerState<AppShell> {
                           isActive: isActive,
                           isExpanded: isLandscape,
                           colors: colors,
-                          onTap: () => widget.navigationShell.goBranch(index),
+                          onTap: () => widget.navigationShell.goBranch(
+                            index,
+                            initialLocation: isActive,
+                          ),
                         );
                       },
                     ),
+                  ),
+                  // 听歌识曲入口（非分支路由，直接 push）
+                  _SidebarNavItem(
+                    item: const _NavItem(
+                      icon: Icons.mic_none,
+                      activeIcon: Icons.mic,
+                      label: '识曲',
+                      route: AppRoutes.recognize,
+                    ),
+                    isActive: false,
+                    isExpanded: isLandscape,
+                    colors: colors,
+                    onTap: () => context.push(AppRoutes.recognize),
                   ),
                 ],
               ),
@@ -315,12 +408,18 @@ class _AppShellState extends ConsumerState<AppShell> {
           Expanded(
             child: Stack(
               children: [
-                RepaintBoundary(child: widget.navigationShell),
-                if (!isSettingsPage)
+                _withBottomClearance(
+                  context: context,
+                  clearance: clearance,
+                  child: widget.navigationShell,
+                ),
+                if (hasSong && !isSettingsPage)
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 5,
+                    bottom: CodaLayout.chromeBottomMargin +
+                        CodaLayout.tabBarHeight +
+                        CodaLayout.chromeBarSpacing,
                     child: RepaintBoundary(child: const MiniPlayer()),
                   ),
                 const PluginUiBridge(),
@@ -333,7 +432,124 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// Sidebar navigation item widget.
+/// 手机横屏快捷条：左快捷胶囊 + 中央迷你播放条占位 + 右快捷胶囊。
+///
+/// 快捷项宽 clamp 46–68（Coda LandscapeChromeBar）。
+class _LandscapeChromeBar extends StatelessWidget {
+  final ThemeColors colors;
+  final int currentIndex;
+  final bool hasSong;
+  final ValueChanged<int> onGoBranch;
+
+  const _LandscapeChromeBar({
+    required this.colors,
+    required this.currentIndex,
+    required this.hasSong,
+    required this.onGoBranch,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final sideInset = mq.padding.left > 24
+        ? CodaLayout.landscapeBarSideInsetNotch
+        : CodaLayout.landscapeBarSideInset;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: sideInset),
+      child: SizedBox(
+        height: CodaLayout.landscapeBarHeight,
+        child: Row(
+          children: [
+            _shortcut(context, 0, Icons.explore, '发现'),
+            const SizedBox(width: CodaLayout.landscapeBarSpacing),
+            _shortcut(context, 1, Icons.library_music, '歌单'),
+            const Spacer(),
+            _shortcut(context, 2, Icons.folder, '本地'),
+            const SizedBox(width: CodaLayout.landscapeBarSpacing),
+            _shortcut(context, 3, Icons.download, '下载'),
+            const SizedBox(width: CodaLayout.landscapeBarSpacing),
+            _shortcut(context, 4, Icons.settings, '设置'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shortcut(
+    BuildContext context,
+    int index,
+    IconData icon,
+    String label,
+  ) {
+    final isActive = index == currentIndex;
+    final color = isActive ? colors.primary : colors.textSecondary;
+    return _LandscapeShortcut(
+      icon: icon,
+      label: label,
+      color: color,
+      active: isActive,
+      colors: colors,
+      onTap: () => onGoBranch(index),
+    );
+  }
+}
+
+class _LandscapeShortcut extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final bool active;
+  final ThemeColors colors;
+  final VoidCallback onTap;
+
+  const _LandscapeShortcut({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.active,
+    required this.colors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active
+          ? colors.primary.withValues(alpha: 0.14)
+          : (Theme.of(context).brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.10)
+              : Colors.white.withValues(alpha: 0.55)),
+      borderRadius: BorderRadius.circular(CodaRadius.panel),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        // 命中铁律：命中区铺满整个胶囊外形
+        onTap: onTap,
+        child: Container(
+          height: CodaLayout.landscapeBarHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: color),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sidebar navigation item widget（Coda：hitSize 44、hover/按压高亮 r8）。
 class _SidebarNavItem extends StatelessWidget {
   final _NavItem item;
   final bool isActive;
@@ -352,16 +568,17 @@ class _SidebarNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Material(
         color: isActive
-            ? colors.primary.withValues(alpha: 0.15)
+            ? colors.primary.withValues(alpha: 0.12)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(CodaRadius.standard),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
             padding: EdgeInsets.symmetric(
               horizontal: isExpanded ? 16 : 0,
               vertical: 12,

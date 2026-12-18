@@ -30,7 +30,7 @@ final multiAppPlaybackProvider = StateProvider<bool>((ref) => false);
 
 // -- download --
 final downloadDirProvider = StateProvider<String>(
-  (ref) => '/storage/emulated/0/Music/MintMusic',
+  (ref) => '/storage/emulated/0/Music/Lumen',
 );
 final wifiOnlyDownloadProvider = StateProvider<bool>((ref) => true);
 
@@ -174,6 +174,10 @@ final autoUpdateProvider = StateProvider<bool>((ref) => true);
 final closeToTrayProvider = StateProvider<bool>((ref) => true);
 final cacheDirProvider = StateProvider<String>((ref) => '');
 
+// -- 听歌识曲 AudD 兜底 --
+final auddTokenProvider = StateProvider<String>((ref) => '');
+final auddFallbackProvider = StateProvider<bool>((ref) => true);
+
 /// 备份文件保存目录；空字符串表示回退到应用文档目录。
 final backupDirProvider = StateProvider<String>((ref) => '');
 
@@ -243,17 +247,24 @@ class EqPreset {
   );
 }
 
+// 10 段频点与内置预设。
+// 预设按现代流媒体调音风格重制（旧版只有 8 个教科书式预设，中频普遍压得
+// 过狠、缺电子/嘻哈/现场等常见风格）。增益单位 dB，频点见 kEqFrequencies。
 const kEqFrequencies = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
 const kBuiltInPresets = <EqPreset>[
   EqPreset(name: 'Flat(原声)', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-  EqPreset(name: 'Pop(流行)', gains: [1, 3, 4, 3, 1, -1, -1, 1, 2, 3]),
-  EqPreset(name: 'Rock(摇滚)', gains: [4, 3, 1, 0, -1, -1, 0, 2, 3, 4]),
-  EqPreset(name: 'Jazz(爵士)', gains: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3]),
+  EqPreset(name: 'Pop(流行)', gains: [2, 3, 2, 0, -2, -1, 0, 2, 3, 3]),
+  EqPreset(name: 'Rock(摇滚)', gains: [5, 4, 2, -1, -2, -1, 1, 3, 4, 5]),
+  EqPreset(name: 'Electronic(电子)', gains: [6, 5, 1, -2, 0, 2, 1, 1, 4, 5]),
+  EqPreset(name: 'Hip-Hop(嘻哈)', gains: [7, 6, 3, 1, -1, -1, 0, 1, 2, 3]),
+  EqPreset(name: 'Jazz(爵士)', gains: [4, 3, 1, 2, -1, -1, 0, 2, 3, 4]),
   EqPreset(name: 'Classical(古典)', gains: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4]),
-  EqPreset(name: 'Bass Boost(低音增强)', gains: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0]),
-  EqPreset(name: 'Vocal Boost(人声增强)', gains: [-2, -1, 0, 2, 4, 4, 3, 1, 0, -1]),
-  EqPreset(name: 'Treble Boost(高音增强)', gains: [0, 0, 0, 0, 0, 1, 3, 5, 6, 6]),
+  EqPreset(name: 'Vocal(人声)', gains: [-3, -2, 0, 3, 5, 5, 3, 1, 0, -2]),
+  EqPreset(name: 'Live(现场)', gains: [4, 3, 1, 0, 1, 2, 3, 2, 3, 4]),
+  EqPreset(name: 'Soft(轻柔)', gains: [1, 2, 0, -1, -3, -2, -1, 0, 2, 1]),
+  EqPreset(name: 'Bass Boost(低音增强)', gains: [8, 7, 5, 2, 0, 0, 0, 0, 1, 2]),
+  EqPreset(name: 'Treble Boost(高音增强)', gains: [0, 0, 0, 0, 0, 1, 3, 5, 7, 8]),
 ];
 
 // -- init: load all persisted settings into providers --
@@ -357,6 +368,9 @@ final settingsInitProvider = FutureProvider<void>((ref) async {
       .getRoutePreloadEnabled();
   ref.read(autoUpdateProvider.notifier).state = svc.getAutoUpdate();
   ref.read(closeToTrayProvider.notifier).state = svc.getCloseToTray();
+  ref.read(auddTokenProvider.notifier).state = svc.getRecognizeAuddToken();
+  ref.read(auddFallbackProvider.notifier).state =
+      svc.getRecognizeAuddFallback();
   ref.read(cacheDirProvider.notifier).state = await svc.getCacheDir();
   ref.read(backupDirProvider.notifier).state = await svc.getBackupDir();
   final bgMode = svc.getFullScreenBgMode();

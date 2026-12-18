@@ -2,14 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_spacing.dart';
+import '../../../core/theme/coda_theme.dart';
 import '../../../core/theme/theme_provider.dart';
-import '../../../core/utils/responsive_layout.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../../../shared/widgets/music_cover_image.dart';
 import '../application/playback_controller.dart';
 import '../domain/models/song.dart';
 import 'widgets/play_queue_sheet.dart';
 
+/// Coda 迷你播放条：悬浮玻璃胶囊（高 52、圆角 26），顶部发丝进度条。
+///
+/// 轻点 → zoom 放大到全屏播放页（Coda GlassTabBar 交互）；
+/// title 13.5 semibold / secondary 11.5（Coda PlayerBar 排版）。
 class MiniPlayer extends ConsumerWidget {
   const MiniPlayer({super.key});
 
@@ -31,146 +35,116 @@ class MiniPlayer extends ConsumerWidget {
     final controller = ref.read(playbackControllerProvider.notifier);
     if (song == null) return const SizedBox.shrink();
 
-    // 迷你播放器是固定 56px 的紧凑布局，系统大字体/大显示设置会把两行
+    // 迷你播放条是固定 52px 的紧凑布局，系统大字体/大显示设置会把两行
     // 文字撑高导致 RenderFlex 溢出（底部出现红/黄条纹与红色报错）。
     // 限制文本缩放上限，保证任意字体设置下布局都不会被撑破。
-    final isTablet = ResponsiveLayout.isTablet(context);
-    final height = isTablet ? 64.0 : 56.0;
-    final artSize = isTablet ? 52.0 : 44.0;
-    final artRadius = artSize / 2;
-    final titleFontSize = isTablet ? 14.0 : 13.0;
-    final subtitleFontSize = isTablet ? 12.0 : 11.0;
-    final iconSize = isTablet ? 22.0 : 20.0;
-    final playIconSize = isTablet ? 26.0 : 24.0;
-
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
       child: GestureDetector(
         onTap: () => context.push('/player/full'),
-        child: Container(
-          height: height,
-          margin: EdgeInsets.symmetric(horizontal: isTablet ? 12 : AppSpacing.sm),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(height / 2),
-            boxShadow: [
-              BoxShadow(
-                color: colors.shadow,
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: AppSpacing.xs),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(artRadius),
-                child: Container(
-                  width: artSize,
-                  height: artSize,
-                  decoration: BoxDecoration(color: colors.surfaceVariant),
-                  child: _buildCover(colors, song, artSize),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      song.title,
-                      style: TextStyle(
-                        fontSize: titleFontSize,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textPrimary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      song.artist,
-                      style: TextStyle(fontSize: subtitleFontSize, color: colors.textHint),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              // 控制按钮紧凑靠右：间距略小于默认 IconButton 视觉边距，
-              // 上一首 / 播放暂停 / 下一首 / 播放队列四个按钮排成一组。
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                constraints: const BoxConstraints(minWidth: 32),
-                icon: Icon(
-                  Icons.skip_previous,
-                  size: iconSize,
-                  color: colors.textSecondary,
-                ),
-                onPressed: () => controller.previous(),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                constraints: const BoxConstraints(minWidth: 32),
-                icon: isLoading
-                    ? SizedBox(
-                        width: iconSize,
-                        height: iconSize,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.textPrimary,
+        child: CodaFloatingShadow(
+          child: CodaGlassPanel(
+            child: SizedBox(
+              height: CodaLayout.miniPlayerHeight,
+              child: Stack(
+                children: [
+                  // 顶部发丝进度条（迷你条自带进度指示）
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _MiniProgressHairline(),
+                  ),
+                  Row(
+                    children: [
+                      const SizedBox(width: CodaSpacing.tight + 2),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(CodaRadius.standard),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          color: colors.surfaceVariant,
+                          child: _buildCover(colors, song),
                         ),
-                      )
-                    : Icon(
-                        isPlaying ? Icons.pause : Icons.play_arrow,
-                        size: playIconSize,
-                        color: colors.textPrimary,
                       ),
-                // 遵循 CeruMusic/Sollin-Music：加载期间禁用按钮，
-                // 避免用户在 URL 获取 / 换源过程中连点导致状态错乱。
-                onPressed: isLoading ? null : () => controller.togglePlayPause(),
+                      const SizedBox(width: CodaSpacing.control),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              song.title,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              song.artist,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: colors.textHint,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      _MiniControlButton(
+                        icon: Icons.skip_previous,
+                        iconSize: 20,
+                        colors: colors,
+                        onPressed: () => controller.previous(),
+                      ),
+                      _MiniControlButton(
+                        icon: isPlaying ? Icons.pause : Icons.play_arrow,
+                        iconSize: 24,
+                        colors: colors,
+                        // 遵循 CeruMusic/Sollin-Music：加载期间禁用按钮，
+                        // 避免用户在 URL 获取 / 换源过程中连点导致状态错乱。
+                        isLoading: isLoading,
+                        onPressed: isLoading
+                            ? null
+                            : () => controller.togglePlayPause(),
+                      ),
+                      _MiniControlButton(
+                        icon: Icons.skip_next,
+                        iconSize: 20,
+                        colors: colors,
+                        onPressed: () => controller.next(),
+                      ),
+                      _MiniControlButton(
+                        icon: Icons.queue_music,
+                        iconSize: 20,
+                        colors: colors,
+                        // 与全屏播放页相同的播放队列面板，点击直接弹出，无需跳转
+                        onPressed: () {
+                          showPlayQueueSheet(
+                            context,
+                            playbackState: ref.read(playbackControllerProvider),
+                            controller: controller,
+                          );
+                        },
+                      ),
+                      const SizedBox(width: CodaSpacing.tight),
+                    ],
+                  ),
+                ],
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                constraints: const BoxConstraints(minWidth: 32),
-                icon: Icon(
-                  Icons.skip_next,
-                  size: iconSize,
-                  color: colors.textSecondary,
-                ),
-                onPressed: () => controller.next(),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.only(left: 4, right: 8),
-                constraints: const BoxConstraints(minWidth: 32),
-                icon: Icon(
-                  Icons.queue_music,
-                  size: iconSize,
-                  color: colors.textSecondary,
-                ),
-                // 与全屏播放页相同的播放队列面板，点击直接弹出，无需跳转
-                onPressed: () {
-                  showPlayQueueSheet(
-                    context,
-                    playbackState: ref.read(playbackControllerProvider),
-                    controller: controller,
-                  );
-                },
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildCover(ThemeColors colors, Song song, double artSize) {
+  Widget _buildCover(ThemeColors colors, Song song) {
     // 优先使用 coverUrl（精准匹配后的在线封面），再回退到设备本地封面
     if (song.coverUrl != null && song.coverUrl!.isNotEmpty) {
       return MusicCoverImage(
@@ -190,5 +164,82 @@ class MiniPlayer extends ConsumerWidget {
       );
     }
     return Icon(Icons.music_note, size: 20, color: colors.primary);
+  }
+}
+
+/// 顶部发丝进度条：独立 Consumer，避免每秒 position 变化重建整个迷你条。
+class _MiniProgressHairline extends ConsumerWidget {
+  const _MiniProgressHairline();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = ref.watch(themeColorsProvider);
+    final position = ref.watch(
+      playbackControllerProvider.select((s) => s.position),
+    );
+    final duration = ref.watch(
+      playbackControllerProvider.select((s) => s.actualDuration),
+    );
+    final ratio = (duration.inMilliseconds > 0)
+        ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
+        : 0.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Container(
+          height: 2,
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: ratio,
+            child: Container(color: colors.primary),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 迷你条右侧控制按钮（Coda PlayerTransportButtonStyle：按压 tint 10% 圆底）。
+class _MiniControlButton extends StatelessWidget {
+  final IconData icon;
+  final double iconSize;
+  final ThemeColors colors;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+
+  const _MiniControlButton({
+    required this.icon,
+    required this.iconSize,
+    required this.colors,
+    required this.onPressed,
+    this.isLoading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 38,
+      height: CodaLayout.miniPlayerHeight,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // 命中铁律：按压高亮铺满整个圆底
+          onTap: onPressed,
+          child: Center(
+            child: isLoading
+                ? SizedBox(
+                    width: iconSize,
+                    height: iconSize,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.textPrimary,
+                    ),
+                  )
+                : Icon(icon, size: iconSize, color: colors.textPrimary),
+          ),
+        ),
+      ),
+    );
   }
 }

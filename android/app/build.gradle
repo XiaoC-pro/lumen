@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "app.lume.music"
+applicationId "app.lumen.music"
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutter.versionCode
@@ -50,13 +50,13 @@ android {
     signingConfigs {
         release {
             // 本机默认用仓库里的 keystore；CI（GitHub Actions）用环境变量注入临时证书。
-            def ksPath = System.getenv('LUME_KEYSTORE') ?: file('../../../toolchain/keystore/lume-release.jks').absolutePath
+        def ksPath = System.getenv('LUME_KEYSTORE') ?: file('../../../toolchain/lume-ci.jks').absolutePath
             def ksFile = file(ksPath)
             if (ksFile.exists()) {
                 storeFile ksFile
-                storePassword System.getenv('LUME_KEYSTORE_PASSWORD') ?: 'lume2024'
-                keyAlias System.getenv('LUME_KEY_ALIAS') ?: 'lume'
-                keyPassword System.getenv('LUME_KEY_PASSWORD') ?: 'lume2024'
+storePassword System.getenv('LUME_KEYSTORE_PASSWORD') ?: 'lumen2024'
+keyAlias System.getenv('LUME_KEY_ALIAS') ?: 'lumen'
+keyPassword System.getenv('LUME_KEY_PASSWORD') ?: 'lumen2024'
             }
         }
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/utils/song_title_match.dart';
 import '../../../features/player/domain/models/song.dart';
 import '../data/lume_artist_alias.dart';
 import '../data/lume_artist_catalog.dart';
@@ -161,10 +162,16 @@ class LumeAggregator {
   }) async {
     final keyword = query.trim();
     if (keyword.isEmpty) return const [];
-    // metadataOnly 的源（网易云榜单/歌手镜像）只供货架与歌手页，不进搜索结果，
-    // 免得同一首歌多出一条「点进去还得再换源」的元数据行。
+    // 搜索结果来自音频源 + 用户绑定的搜索源；metadataOnly 的元数据镜像
+    //（网易云榜单/歌手镜像）只供货架与歌手页，不进搜索结果，免得同一首歌
+    // 多出一条「点进去还得再换源」的元数据行。
     final rules = _runtime.store.enabledRules
-        .where((rule) => !rule.metadataOnly)
+        .where(
+          (rule) =>
+              !rule.metadataOnly &&
+              (rule.category == LumeSourceCategory.audio ||
+                  rule.category == LumeSourceCategory.search),
+        )
         .toList(growable: false);
     if (rules.isEmpty) return const [];
 
@@ -461,10 +468,16 @@ class LumeAggregator {
   // ---------------------------------------------------------------------------
 
   Future<List<LumeChartShelf>> charts({int perChart = 12}) async {
-    // 首页货架先上「元数据镜像源」（网易云榜单），再按权重排别的源，
+    // 首页货架来自榜单源 + 带 charts 段的音频源：先上「元数据镜像源」（网易云榜单），
+    // 再按权重排别的源，
     // 这样推荐位永远是网易云的榜单内容，播放仍落到自建音源。
     final all = _runtime.store.enabledRules
-        .where((rule) => rule.charts.isNotEmpty)
+        .where(
+          (rule) =>
+              rule.charts.isNotEmpty &&
+              (rule.category == LumeSourceCategory.chart ||
+                  rule.category == LumeSourceCategory.audio),
+        )
         .toList();
     final rules = <LumeSourceRule>[
       ...all.where((rule) => rule.metadataOnly),
@@ -926,100 +939,16 @@ class LumeAggregator {
         .toList(growable: false);
   }
 
-  static final RegExp _bracketPattern = RegExp(r'[\(\[（【][^\)\]）】]*[\)\]）】]');
+  /// 版本标签：委托 [SongTitleMatcher.versionSignature]。词表与括号分类
+  /// 统一放在 core/utils/song_title_match.dart，track_key / 歌词兜底 /
+  /// QQ 兜底 / 自动换源共用同一套判定，避免各处口径漂移。
+  static String versionSignature(String raw) =>
+      SongTitleMatcher.versionSignature(raw);
 
-  /// 版本标签：原版为空串；Live / 伴奏 / 翻唱 / Remix 等各自成组。
-  /// 只扫描括号内、连字符后的后缀和末尾词，避免把 "Live Forever" 这类
-  /// 正常歌名误判成 Live 版本。
-  static String versionSignature(String raw) {
-    var text = raw.toLowerCase().trim();
-    text = text
-        .replaceAll('（', '(')
-        .replaceAll('）', ')')
-        .replaceAll('【', '[')
-        .replaceAll('】', ']')
-        .replaceAll('《', ' ')
-        .replaceAll('》', ' ');
-    final tags = <String>{};
-
-    void scan(String segment) {
-      final s = segment.toLowerCase();
-      // 音乐节 / 艺术节 / 巡演 / 音乐会 / 晚会等现场演出也算 Live 版本，
-      // 否则「怪物 (2023云思妙想音乐艺术节洛杉矶站)」这类标题会被当成原版，
-      // 在歌手页点歌时被竞速抢先播放。
-      if (RegExp(
-        r'\blive\b|现场|演唱会|综艺|声生不息|音乐现场|'
-        r'音乐节|艺术节|音乐艺术节|巡回|巡演|音乐会|音乐盛典|盛典|'
-        r'晚会|歌会|演出|\bconcert\b|\bfestival\b|\btour\b|\bshowcase\b',
-      ).hasMatch(s)) {
-        tags.add('live');
-      }
-      if (RegExp(
-        r'伴奏|纯音乐|无人声|消音|卡拉ok|ktv|karaoke|instrumental|\binst\b|\binst\.',
-      ).hasMatch(s)) {
-        tags.add('inst');
-      }
-      if (RegExp(r'\bcover\b|翻唱|翻自|翻版').hasMatch(s)) {
-        tags.add('cover');
-      }
-      if (RegExp(r'\bremix\b|\bdj\b|混音|重混').hasMatch(s)) {
-        tags.add('remix');
-      }
-      if (RegExp(r'\bdemo\b').hasMatch(s)) tags.add('demo');
-      if (RegExp(r'加速|\bspeed ?up\b|\bsped up\b').hasMatch(s)) {
-        tags.add('speedup');
-      }
-      if (RegExp(r'降速|\bslow(?:ed)? ?down\b').hasMatch(s)) {
-        tags.add('slowed');
-      }
-      if (RegExp(r'降调|升调|变速|变调').hasMatch(s)) tags.add('pitch');
-      if (RegExp(r'试听|片段|剪辑|\bpreview\b|\bsnippet\b').hasMatch(s)) {
-        tags.add('preview');
-      }
-      if (RegExp(r'钢琴版|吉他版|\bpiano version\b|\bguitar version\b').hasMatch(s)) {
-        tags.add('arrangement');
-      }
-    }
-
-    for (final match in _bracketPattern.allMatches(text)) {
-      final content = match.group(0) ?? '';
-      scan(content.replaceAll(RegExp(r'^[\(\[\（【]|[\)\]\）】]$'), ''));
-    }
-    final withoutBrackets = text.replaceAll(_bracketPattern, ' ').trim();
-    // "歌名 - Live" / "歌名 Live" 这类后缀
-    final dashMatch = RegExp(r'\s*[-–—]\s*(.+)$').firstMatch(withoutBrackets);
-    if (dashMatch != null) scan(dashMatch.group(1) ?? '');
-    final tokens = withoutBrackets
-        .split(RegExp(r'\s+'))
-        .where((token) => token.isNotEmpty)
-        .toList();
-    if (tokens.length > 1) scan(tokens.last);
-    // 紧贴歌名的中文后缀：三人游伴奏 / 三人游现场版
-    final attached = RegExp(
-      r'(?:live版|remix版|demo版|伴奏|纯音乐|现场版?|伴奏版?|dj版?|加速版?|降调版?|升调版?|翻唱版?)$',
-    ).firstMatch(withoutBrackets);
-    if (attached != null) scan(attached.group(0) ?? '');
-    final list = tags.toList()..sort();
-    return list.join('+');
-  }
-
-  /// 用于比较的歌名主体：去掉括号内容、版本后缀和标点。
-  static String baseTitle(String raw) {
-    var text = raw.toLowerCase();
-    text = text.replaceAll(_bracketPattern, ' ');
-    final dash = RegExp(r'\s*[-–—]\s*').firstMatch(text);
-    if (dash != null) {
-      text = text.substring(0, dash.start);
-    }
-    text = text.replaceAll(
-      RegExp(
-        r'\s*(?:\blive\b|\bremix\b|\bdemo\b|\binst\.?\b|\binstrumental\b|\bcover\b|\bkaraoke\b|\bktv\b|伴奏|纯音乐|现场版?|伴奏版?|dj版?|加速版?|降调版?|升调版?|翻唱版?)\s*$',
-      ),
-      '',
-    );
-    text = text.replaceAll(RegExp(r"""[\s\-_·・.,;:"'!?~《》]"""), '');
-    return text.trim();
-  }
+  /// 用于比较的歌名主体：委托 [SongTitleMatcher.baseTitle]。
+  /// 版本/合作括号剥掉；外语歌名的翻译括号保留为身份的一部分，
+  /// 《爆弾魔（Re-Recording）》不再与《爆弾魔》共用 key。
+  static String baseTitle(String raw) => SongTitleMatcher.baseTitle(raw);
 
   static String _normalize(String raw) {
     var text = raw.toLowerCase();

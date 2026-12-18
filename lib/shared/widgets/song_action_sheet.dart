@@ -20,11 +20,7 @@ import '../../features/plugin/application/plugin_providers.dart';
 import 'share_preview_dialog.dart';
 import 'music_cover_image.dart';
 import 'sleep_timer_picker.dart';
-
-const _sheetAnimationStyle = AnimationStyle(
-  duration: Duration(milliseconds: 220),
-  reverseDuration: Duration(milliseconds: 180),
-);
+import 'coda_glass.dart';
 
 String _estimateSize(String qualityId, int durationSec) {
   if (durationSec <= 0) return '';
@@ -68,7 +64,6 @@ class _ScrollableSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -165,12 +160,9 @@ class SongActionSheet extends ConsumerStatefulWidget {
     VoidCallback? onDelete,
     bool showPlayNextInsteadOfPlay = false,
   }) {
-    return showModalBottomSheet(
+    return showCodaGlassSheet(
       context: context,
       // 用根导航器弹出，避免被 AppShell 中悬浮的迷你播放器遮挡
-      useRootNavigator: true,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       builder: (context) => SongActionSheet(
         song: song,
         playlistSongs: playlistSongs,
@@ -191,12 +183,9 @@ class SongActionSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required Song song,
   }) {
-    return showModalBottomSheet(
+    return showCodaGlassSheet(
       context: context,
       // 用根导航器弹出，避免被迷你播放器遮挡
-      useRootNavigator: true,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       builder: (context) =>
           SongActionSheet(song: song, showDownload: true, compactMode: true),
     );
@@ -246,9 +235,6 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        // Compact mode (player menu) uses always-dark surface matching the play queue.
-        // Full mode (song context menu) uses the themed surface (white in light theme).
-        color: widget.compactMode ? AppColors.surface : colors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -582,10 +568,8 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
   void _showSpeedPicker() {
     final currentSpeed = ref.read(playbackSpeedProvider);
     const speeds = ['0.5x', '0.75x', '1.0x', '1.25x', '1.5x', '2.0x'];
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => _ScrollableSheet(
         title: ctx.tr('播放速度'),
@@ -662,10 +646,8 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
   }
 
   void _showLyricSettings() {
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) {
         // 使用 ProviderScope 读取/写入设置
@@ -971,10 +953,8 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
       'PingFangSC-Semibold': '苹方-简 中粗体',
     };
 
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: ctx,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx2) {
         final c2 = ProviderScope.containerOf(ctx2);
@@ -1094,9 +1074,8 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
     };
     final currentLabel = map[current] ?? '系统默认';
 
-    return showModalBottomSheet(
+    return showCodaGlassSheet(
       context: ctx,
-      backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx2) => _ScrollableSheet(
         title: ctx2.tr('选择字体'),
@@ -1140,14 +1119,11 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
     BuildContext ctx,
     ProviderContainer container,
   ) {
-    return showModalBottomSheet(
+    return showCodaGlassSheet(
       context: ctx,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       builder: (ctx2) {
         return Container(
           decoration: const BoxDecoration(
-            color: AppColors.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: StatefulBuilder(
@@ -1208,13 +1184,10 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
   ) {
     final weights = ['400 正常', '500 中等', '600 半粗', '700 粗', '800 特粗', '900 黑'];
 
-    return showModalBottomSheet(
+    return showCodaGlassSheet(
       context: ctx,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: Colors.transparent,
       builder: (ctx2) => Container(
         decoration: const BoxDecoration(
-          color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: SafeArea(
@@ -1424,10 +1397,8 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
     ).read(musicSourceManagerProvider);
     final qualities = manager.getSupportedQualitiesForSourceId(sourceId);
 
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: _sheetAnimationStyle,
-      backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -1574,13 +1545,10 @@ class _SongActionSheetState extends ConsumerState<SongActionSheet> {
         if (mounted) Navigator.pop(context);
         // navContext remains valid because it's from the root navigator.
         final bottomPadding = MediaQuery.of(navContext).padding.bottom;
-        showModalBottomSheet(
+        showCodaGlassSheet(
           context: navContext,
-          sheetAnimationStyle: _sheetAnimationStyle,
-          backgroundColor: Colors.transparent,
           builder: (ctx) => Container(
             decoration: BoxDecoration(
-              color: AppColors.surface,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(16),
               ),

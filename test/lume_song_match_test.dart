@@ -4,6 +4,7 @@ import 'package:mintmusic/features/lume_sources/data/lume_source_repository.dart
 import 'package:mintmusic/features/lume_sources/data/lume_source_engine.dart';
 import 'package:mintmusic/features/lume_sources/domain/lume_source_rule.dart';
 import 'package:mintmusic/features/player/domain/models/song.dart';
+import 'package:mintmusic/features/together/domain/track_key.dart';
 
 void main() {
   group('LumeAggregator.versionSignature', () {
@@ -46,6 +47,40 @@ void main() {
       expect(LumeAggregator.baseTitle('三人游（现场版）'), '三人游');
       expect(LumeAggregator.baseTitle('三人游伴奏'), '三人游');
       expect(LumeAggregator.baseTitle('Melody'), 'melody');
+    });
+  });
+
+  group('版本变体与翻译括号（Re-Recording 误合并回归）', () {
+    test('重录/重制/Acoustic/Edit 识别为版本变体', () {
+      expect(LumeAggregator.versionSignature('爆弾魔 (Re-Recording)'), 'rerecord');
+      expect(LumeAggregator.versionSignature('爆弾魔（重录版）'), 'rerecord');
+      expect(LumeAggregator.versionSignature('光辉岁月 (Remastered)'), 'rerecord');
+      expect(LumeAggregator.versionSignature('Shape of You (Acoustic)'), 'acoustic');
+      expect(LumeAggregator.versionSignature('Faded (Radio Edit)'), 'edit');
+    });
+
+    test('版本变体不与原版共用去重键', () {
+      expect(
+        LumeAggregator.versionSignature('爆弾魔 (Re-Recording)'),
+        isNot(LumeAggregator.versionSignature('爆弾魔')),
+      );
+    });
+
+    test('翻译括号保留为歌曲身份的一部分', () {
+      expect(LumeAggregator.versionSignature('夜に駆ける（向夜晚奔去）'), '');
+      expect(LumeAggregator.baseTitle('夜に駆ける（向夜晚奔去）'), '夜に駆ける向夜晚奔去');
+      expect(LumeAggregator.baseTitle('夜に駆ける'), '夜に駆ける');
+    });
+
+    test('TrackKey v2：版本括号剥掉、翻译括号保留', () {
+      expect(
+        TrackKey.build(title: '三人游 (Live)', artist: '方大同'),
+        TrackKey.build(title: '三人游', artist: '方大同'),
+      );
+      expect(
+        TrackKey.build(title: '夜に駆ける', artist: 'YOASOBI'),
+        isNot(TrackKey.build(title: '夜に駆ける（向夜晚奔去）', artist: 'YOASOBI')),
+      );
     });
   });
 

@@ -1,10 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../player/domain/models/song.dart';
 import '../data/lume_account_store.dart';
 import '../data/lume_daily_api.dart';
 
-/// 两个音乐平台的登录态。仅用于「Lume 推荐」。
+/// 两个音乐平台的登录态。仅用于「Lumen 推荐」。
 class LumeAccountsNotifier extends StateNotifier<LumeAccountState> {
   LumeAccountsNotifier() : super(const LumeAccountState()) {
     _initialize();
@@ -35,7 +35,7 @@ class LumeAccountsNotifier extends StateNotifier<LumeAccountState> {
     await LumeAccountStore.save(state);
   }
 
-  /// 检测到会话失效后移除记录，避免继续展示过期的「Lume 推荐」。
+  /// 检测到会话失效后移除记录，避免继续展示过期的「Lumen 推荐」。
   Future<void> expire(LumeMusicProvider provider) async {
     if (state.of(provider) == null) return;
     _removeSession(provider);

@@ -42,25 +42,34 @@ void main() {
           reason: 'playlist/detail 的曲目用的是 artists[]，不是 top/song 的 ar[]');
     }
 
-    final asset = File('assets/lume_sources/netease-discover.json');
-    expect(asset.existsSync(), isTrue, reason: '内置种子规则缺失');
-    final fromAsset = jsonDecode(asset.readAsStringSync()) as Map;
-    expect(fromAsset['id'], 'netease-discover');
-    expect(fromAsset['version'], 2);
+    // App 自 v1.0.1 起不再内置规则：镜像文件在 docs/lume-sources/。
+    final mirror = File('docs/lume-sources/netease-discover.json');
+    expect(mirror.existsSync(), isTrue, reason: '镜像规则缺失');
+    final fromMirror = jsonDecode(mirror.readAsStringSync()) as Map;
+    expect(fromMirror['id'], 'netease-discover');
+    expect(fromMirror['version'], 2);
   });
 
-  test('索引：version 11，netease-discover/qq-discover 在前且文件都在', () {
+  test('索引：version 13，netease-discover/qq-discover 在前且文件都在', () {
     final index = File('docs/lume-sources/lume-sources.json');
     final decoded = jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
-    expect(decoded['version'], 11);
+    expect(decoded['version'], 13);
     final sources = (decoded['sources'] as List).cast<Map>();
     expect(sources.first['url'], 'netease-discover.json');
     expect(sources[1]['url'], 'qq-discover.json');
+    // v12 起每条索引带 id 与 category：管理页按它对账出「更新」角标。
+    for (final source in sources) {
+      expect(source['id'], isNotEmpty, reason: '${source['url']} 缺 id');
+      expect(
+        source['category'],
+        isIn(LumeSourceCategory.values.map((c) => c.wireName)),
+        reason: '${source['url']} 的 category 非法',
+      );
+    }
     for (final source in sources) {
       final file = File('docs/lume-sources/${source['url']}');
       expect(file.existsSync(), isTrue, reason: '索引里的 ${source['url']} 不存在');
-      expect(File('assets/lume_sources/${source['url']}').existsSync(), isTrue,
-          reason: 'assets 里缺 ${source['url']}');
+      // App 不再内置规则，只要求镜像文件齐全。
     }
     expect(sources.length, 9);
     // 官方直链源已经移出默认目录，听歌走非官方音源。
@@ -83,10 +92,10 @@ void main() {
     }
     expect(rule.coverTemplate, contains('{cover}'));
 
-    final asset = File('assets/lume_sources/qq-discover.json');
-    expect(asset.existsSync(), isTrue, reason: '内置种子规则缺失');
-    final fromAsset = jsonDecode(asset.readAsStringSync()) as Map;
-    expect(fromAsset['id'], 'qq-discover');
+    final mirror = File('docs/lume-sources/qq-discover.json');
+    expect(mirror.existsSync(), isTrue, reason: '镜像规则缺失');
+    final fromMirror = jsonDecode(mirror.readAsStringSync()) as Map;
+    expect(fromMirror['id'], 'qq-discover');
   });
 
   test('歌手目录：解析网易云 search/top-song 响应（离线 mock）', () async {

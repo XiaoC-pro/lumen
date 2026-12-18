@@ -33,11 +33,7 @@ import '../../library/application/backup_providers.dart';
 import '../../library/application/playlist_providers.dart';
 import '../../library/application/recently_played_providers.dart';
 import '../../lume_daily/presentation/lume_account_login_page.dart';
-
-const _settingsSheetAnimationStyle = AnimationStyle(
-  duration: Duration(milliseconds: 220),
-  reverseDuration: Duration(milliseconds: 180),
-);
+import '../../../shared/widgets/coda_glass.dart';
 
 void _persistBool(
   BuildContext context,
@@ -48,6 +44,28 @@ void _persistBool(
   final container = ProviderScope.containerOf(context);
   container.read(provider.notifier).state = value;
   unawaited(_doPersist(container, saveFn));
+}
+
+/// 音效子开关（均衡器/低音增强/环绕/平衡）专用：
+/// 原生侧每个效果都要求 `master && enabled`（MainActivity.kt applyEffects），
+/// 而总开关"音效增强"默认关闭且藏在另一组设置里，历史上用户只开子开关
+/// 会导致效果静默无效。这里在子开关打开时自动联动打开总开关。
+void _persistEffectBool(
+  BuildContext context,
+  StateProvider<bool> provider,
+  bool value,
+  Future<void> Function(SettingsService svc) saveFn,
+) {
+  _persistBool(context, provider, value, saveFn);
+  if (value) {
+    final container = ProviderScope.containerOf(context);
+    if (!container.read(audioEffectEnabledProvider)) {
+      container.read(audioEffectEnabledProvider.notifier).state = true;
+      unawaited(
+        _doPersist(container, (s) => s.setAudioEffectEnabled(true)),
+      );
+    }
+  }
 }
 
 void _persistString(
@@ -91,6 +109,74 @@ Future<void> _doPersist(
     final svc = await container.read(settingsServiceProvider.future);
     await saveFn(svc);
   } catch (_) {}
+}
+
+/// AudD 识别兜底配置弹窗：启用开关 + API token（空 = 公开试用 token）。
+Future<void> _showAuddTokenDialog(BuildContext context) async {
+  final container = ProviderScope.containerOf(context);
+  final tokenCtrl = TextEditingController(
+    text: container.read(auddTokenProvider),
+  );
+  var enabled = container.read(auddFallbackProvider);
+  await showCodaGlassDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text('AudD 识别兜底'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('启用 AudD 兜底'),
+              subtitle: const Text('插件识别失败或指纹模块不可用时，把录音片段上传 AudD 识别'),
+              value: enabled,
+              onChanged: (v) => setDialogState(() => enabled = v),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: tokenCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'API Token',
+                hintText: '留空使用公开试用 token',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final token = tokenCtrl.text.trim();
+              _persistString(
+                context,
+                auddTokenProvider,
+                token,
+                (s) => s.setRecognizeAuddToken(token),
+              );
+              _persistBool(
+                context,
+                auddFallbackProvider,
+                enabled,
+                (s) => s.setRecognizeAuddFallback(enabled),
+              );
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    ),
+  );
+  tokenCtrl.dispose();
 }
 
 enum SettingsCategory {
@@ -448,10 +534,8 @@ void _showBottomPicker(
   ValueChanged<String> onSelected, {
   String? emptyMessage,
 }) {
-  showModalBottomSheet(
+  showCodaGlassSheet(
     context: context,
-    sheetAnimationStyle: _settingsSheetAnimationStyle,
-    backgroundColor: colors.surface,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -647,6 +731,7 @@ abstract final class _AppearanceSections {
     final lyricLocaleMode = ref.watch(lyricLocaleModeProvider);
     final primaryHex = ref.watch(themePrimaryColorProvider);
     final presetColors = [
+      ('#EC4949', 'Coda 红'),
       ('#1DB954', 'Spotify 绿'),
       ('#6366F1', '靛蓝'),
       ('#3B82F6', '天蓝'),
@@ -799,10 +884,8 @@ abstract final class _AppearanceSections {
     List<(String, String)> presetColors,
     String currentHex,
   ) {
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: _settingsSheetAnimationStyle,
-      backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -1052,7 +1135,7 @@ abstract final class _AppearanceSections {
     return _SettingGroup(
       title: isIOS ? '画中画歌词' : '灵动岛歌词',
       subtitle: isIOS
-          ? '离开 Lume 后也能在系统画中画窗口中查看同步歌词；窗口由系统管理，保持在屏幕上即可'
+          ? '离开 Lume 后也能在系统画中画窗口中查看同步歌词；字号固定，画框宽度只随可见行数变化，超长单行自动横向滚动'
           : '在屏幕顶部居中的灵动胶囊中显示歌词，点击可展开查看多行',
       colors: colors,
       children: [
@@ -1083,7 +1166,7 @@ abstract final class _AppearanceSections {
         _SettingRow(
           icon: Icons.translate,
           title: '显示翻译',
-          subtitle: isIOS ? '在当前歌词下方显示翻译（每条译文另占一行，窗口随实际内容自适应）' : '在当前歌词下方显示翻译',
+          subtitle: isIOS ? '在当前歌词下方显示翻译（每条译文另占一行，并计入画框宽度）' : '在当前歌词下方显示翻译',
           trailing: Switch(
             value: s.showTranslation,
             onChanged: (v) => update((cur) => cur.copyWith(showTranslation: v)),
@@ -1097,7 +1180,7 @@ abstract final class _AppearanceSections {
           icon: Icons.format_list_numbered,
           title: isIOS ? '画中画显示行数' : '展开显示行数',
           subtitle: isIOS
-              ? '画中画最多显示的主歌词行数（1-3）；开启翻译时每条译文另占一行，窗口随可见内容紧凑收缩'
+              ? '画中画最多显示的主歌词行数（1-3）；开启翻译时每条译文另占一行，行数越多画框越宽，字号固定'
               : '点击灵动岛/胶囊展开后最多显示的行数',
           value: s.maxLineNum.toDouble(),
           min: 1,
@@ -1123,28 +1206,12 @@ abstract final class _AppearanceSections {
             onChanged: (v) => update((cur) => cur.copyWith(fontSize: v)),
           ),
         ],
-        if (isIOS) ...[
-          _SettingDivider(colors: colors),
-          _SettingSlider(
-            icon: Icons.aspect_ratio,
-            title: '画框大小',
-            subtitle: '实时调节画中画窗口与文字大小（60%-120%）；窗口随可见行数和文字长度自适应',
-            value: s.windowScalePercent.toDouble(),
-            min: 60,
-            max: 120,
-            divisions: 12,
-            valueLabel: '${s.windowScalePercent}%',
-            colors: colors,
-            onChanged: (v) =>
-                update((cur) => cur.copyWith(windowScalePercent: v.round())),
-          ),
-        ],
         _SettingDivider(colors: colors),
         _SettingSlider(
           icon: Icons.opacity,
           title: '背景不透明度',
           subtitle: isIOS
-              ? '从纯黑（100%）到完全透明（0%），按 1% 调节；画中画窗口由系统合成'
+              ? '从纯黑（100%）到完全透明（0%），按 1% 调节；实际悬浮效果由系统画中画呈现'
               : '灵动胶囊黑色背景的不透明度',
           value: s.opacityPercent.toDouble(),
           min: 0,
@@ -1319,10 +1386,8 @@ void _showDynamicIslandColorPicker(
   int currentArgb,
   ValueChanged<int> onSelected,
 ) {
-  showModalBottomSheet(
+  showCodaGlassSheet(
     context: context,
-    sheetAnimationStyle: _settingsSheetAnimationStyle,
-    backgroundColor: colors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
@@ -1574,13 +1639,12 @@ class _PlaybackContent extends ConsumerWidget {
             children: [
               Switch(
                 value: equalizerEnabled,
-                onChanged: (v) {
-                  final container = ProviderScope.containerOf(context);
-                  container.read(equalizerEnabledProvider.notifier).state = v;
-                  unawaited(
-                    _doPersist(container, (s) => s.setEqualizerEnabled(v)),
-                  );
-                },
+                onChanged: (v) => _persistEffectBool(
+                  context,
+                  equalizerEnabledProvider,
+                  v,
+                  (s) => s.setEqualizerEnabled(v),
+                ),
                 activeTrackColor: colors.primary.withValues(alpha: 0.3),
                 activeThumbColor: colors.primary,
               ),
@@ -1855,10 +1919,11 @@ class _PlaybackContent extends ConsumerWidget {
 
   void _showSavePresetDialog(BuildContext context, ThemeColors colors) {
     final controller = TextEditingController();
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(
           context.tr('保存为新预设'),
           style: TextStyle(color: colors.textPrimary),
@@ -1986,9 +2051,11 @@ class _PlaybackContent extends ConsumerWidget {
     String presetName,
     List<Map<String, dynamic>> customPresets,
   ) {
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('删除预设')),
         content: Text(context.tr('确定要删除预设 "$presetName" 吗？')),
         actions: [
@@ -2190,7 +2257,7 @@ class _PlaybackContent extends ConsumerWidget {
               : '关闭',
           trailing: Switch(
             value: bassBoostEnabled,
-            onChanged: (v) => _persistBool(
+            onChanged: (v) => _persistEffectBool(
               context,
               bassBoostEnabledProvider,
               v,
@@ -2209,9 +2276,9 @@ class _PlaybackContent extends ConsumerWidget {
             subtitle: '${bassBoostGain.toInt()}dB',
             trailing: SizedBox(
               width: 120,
-              child: Slider(
-                value: bassBoostGain,
-                min: -12,
+            child: Slider(
+              value: bassBoostGain,
+              min: 0,
                 max: 12,
                 divisions: 48,
                 activeColor: colors.primary,
@@ -2278,7 +2345,7 @@ class _PlaybackContent extends ConsumerWidget {
               : '关闭',
           trailing: Switch(
             value: surroundEnabled,
-            onChanged: (v) => _persistBool(
+            onChanged: (v) => _persistEffectBool(
               context,
               surroundEnabledProvider,
               v,
@@ -2342,7 +2409,7 @@ class _PlaybackContent extends ConsumerWidget {
               : '关闭',
           trailing: Switch(
             value: balanceEnabled,
-            onChanged: (v) => _persistBool(
+            onChanged: (v) => _persistEffectBool(
               context,
               balanceEnabledProvider,
               v,
@@ -2570,7 +2637,7 @@ class _MusicSourceContent extends ConsumerWidget {
             _SettingRow(
               icon: Icons.rule,
               title: '音乐源规则',
-              subtitle: '用链接 / JSON 装规则源，或从 GitHub 镜像整份同步',
+              subtitle: '音频 / 搜索 / 歌词 / 榜单 / 歌手页五类源：链接或 JSON 装，镜像整份同步',
               trailing: Icon(
                 Icons.chevron_right,
                 size: 18,
@@ -2578,6 +2645,36 @@ class _MusicSourceContent extends ConsumerWidget {
               ),
               colors: colors,
               onTap: () => context.push(AppRoutes.lumeSources),
+            ),
+            _SettingDivider(colors: colors),
+            _SettingRow(
+              icon: Icons.music_note_outlined,
+              title: '听歌识曲',
+              subtitle: '录音或选文件识曲，识别失败自动走 AudD 兜底',
+              trailing: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: colors.textHint,
+              ),
+              colors: colors,
+              onTap: () => context.push(AppRoutes.recognize),
+            ),
+            _SettingDivider(colors: colors),
+            _SettingRow(
+              icon: Icons.key_outlined,
+              title: 'AudD 兜底 Token',
+              subtitle: ref.watch(auddFallbackProvider)
+                  ? (ref.watch(auddTokenProvider).isEmpty
+                      ? '已启用兜底；未配置 token，使用公开试用 token'
+                      : '已启用兜底；使用专属 token')
+                  : '已关闭 AudD 兜底',
+              trailing: Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: colors.textHint,
+              ),
+              colors: colors,
+              onTap: () => _showAuddTokenDialog(context),
             ),
             _SettingDivider(colors: colors),
             _SettingRow(
@@ -2591,153 +2688,6 @@ class _MusicSourceContent extends ConsumerWidget {
               ),
               colors: colors,
               onTap: () => context.push(AppRoutes.together),
-            ),
-          ],
-        ),
-        _SettingGroup(
-          title: '音乐源选择',
-          subtitle: '选择音乐来源和音质配置',
-          colors: colors,
-          children: [
-            _SettingRow(
-              icon: Icons.source,
-              title: '默认音源',
-              subtitle: '选择默认音乐来源',
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    musicSourceLabel,
-                    style: TextStyle(fontSize: 13, color: colors.textHint),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.chevron_right, size: 18, color: colors.textHint),
-                ],
-              ),
-              colors: colors,
-              onTap: () => _showBottomPicker(
-                context,
-                colors,
-                '选择音源',
-                allSources,
-                musicSource,
-                (v) {
-                  final container = ProviderScope.containerOf(context);
-                  container.read(musicSourceProvider.notifier).state = v;
-                  unawaited(_doPersist(container, (s) => s.setMusicSource(v)));
-                },
-                emptyMessage: '暂无可用音源',
-              ),
-            ),
-            if (implementationNames.length > 1) ...[
-              _SettingDivider(colors: colors),
-              _SettingRow(
-                icon: Icons.account_tree_outlined,
-                title: '平台实现',
-                subtitle: context.tr('同一平台由多个插件提供时选择实现'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 150),
-                      child: Text(
-                        implementationDisplay,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: colors.textHint),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.chevron_right, size: 18, color: colors.textHint),
-                  ],
-                ),
-                colors: colors,
-                onTap: () => _showBottomPicker(
-                  context,
-                  colors,
-                  '平台实现',
-                  [context.tr('自动'), ...implementationNames.values],
-                  implementationDisplay,
-                  (value) async {
-                    final autoLabel = context.tr('自动');
-                    String? selected;
-                    if (value != autoLabel) {
-                      for (final entry in implementationNames.entries) {
-                        if (entry.value == value) {
-                          selected = entry.key;
-                          break;
-                        }
-                      }
-                    }
-                    try {
-                      // 先清空两代实现，再写入被选中的那一个，避免两个插件同时抢占同一平台。
-                      await v2.selectProviderOwner(currentSourceId, null);
-                      await v3Service.selectProviderOwner(
-                        currentSourceId,
-                        null,
-                      );
-                      if (selected != null) {
-                        final isV3 = v3Implementations.any(
-                          (h) => h.pluginId == selected,
-                        );
-                        if (isV3) {
-                          await v3Service.selectProviderOwner(
-                            currentSourceId,
-                            selected,
-                          );
-                        } else {
-                          await v2.selectProviderOwner(
-                            currentSourceId,
-                            selected,
-                          );
-                        }
-                      }
-                      ref.read(v2RoutingRevisionProvider.notifier).state++;
-                    } catch (_) {}
-                  },
-                ),
-              ),
-            ],
-            _SettingDivider(colors: colors),
-            _SettingRow(
-              icon: Icons.high_quality,
-              title: '音质选择',
-              subtitle: musicSource.isEmpty
-                  ? context.tr('未选择默认音源')
-                  : '$musicSourceLabel: $currentQualityDisplay',
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    context.tr(currentQualityDisplay),
-                    style: TextStyle(fontSize: 13, color: colors.textHint),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.chevron_right, size: 18, color: colors.textHint),
-                ],
-              ),
-              colors: colors,
-              onTap: () => _showBottomPicker(
-                context,
-                colors,
-                '$musicSourceLabel 音质',
-                qualityDisplayNames,
-                currentQualityDisplay,
-                (v) {
-                  final idx = qualityDisplayNames.indexOf(v);
-                  if (idx < 0) return;
-                  final qualityId = supportedQualities[idx];
-                  final container = ProviderScope.containerOf(context);
-                  final updated = Map<String, String>.from(sourceQuality);
-                  updated[musicSource] = qualityId;
-                  container.read(sourceQualityProvider.notifier).state =
-                      updated;
-                  unawaited(
-                    _doPersist(container, (s) => s.setSourceQuality(updated)),
-                  );
-                },
-                emptyMessage: '所选音源没有提供可配置的音质。',
-              ),
             ),
           ],
         ),
@@ -2844,66 +2794,6 @@ class _MusicSourceContent extends ConsumerWidget {
                 child: Text(context.tr('应用')),
               ),
               colors: colors,
-            ),
-          ],
-        ),
-        _SettingGroup(
-          title: '配置状态',
-          subtitle: '当前音乐源和音质配置',
-          colors: colors,
-          children: [
-            _SettingRow(
-              icon: Icons.music_note,
-              title: '音乐源',
-              subtitle: musicSourceLabel,
-              trailing: Text(
-                musicSourceLabel,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-              colors: colors,
-            ),
-            _SettingDivider(colors: colors),
-            _SettingRow(
-              icon: Icons.graphic_eq,
-              title: '音质',
-              subtitle: currentQualityDisplay,
-              trailing: Text(
-                context.tr(currentQualityDisplay),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-              colors: colors,
-            ),
-            _SettingDivider(colors: colors),
-            ...allSources.map(
-              (src) => Column(
-                children: [
-                  _SettingRow(
-                    icon: Icons.album,
-                    title: src,
-                    subtitle:
-                        '音质: ${getQualityDisplayName(sourceQuality[src] ?? "320k")}',
-                    trailing: Text(
-                      context.tr(
-                        getQualityDisplayName(sourceQuality[src] ?? '320k'),
-                      ),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    colors: colors,
-                  ),
-                  if (src != allSources.last) _SettingDivider(colors: colors),
-                ],
-              ),
             ),
           ],
         ),
@@ -3073,12 +2963,13 @@ class _StorageContent extends ConsumerWidget {
     File file,
     String shareText,
   ) async {
-    await showDialog<void>(
+    await showCodaGlassDialog<void>(
       context: context,
       // 点击弹窗外空白区域或按返回键均可关闭，分享只是可选操作。
       barrierDismissible: true,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Row(
           children: [
             const Icon(Icons.check_circle, color: Colors.green, size: 22),
@@ -3188,10 +3079,11 @@ class _StorageContent extends ConsumerWidget {
     int playlistCount,
     int historyCount,
   ) {
-    return showDialog<bool>(
+    return showCodaGlassDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(
           ctx.tr('选择恢复方式'),
           style: TextStyle(color: colors.textPrimary),
@@ -3503,10 +3395,11 @@ class _StorageContent extends ConsumerWidget {
   }
 
   void _resetDirectories(BuildContext context) {
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors_surface(context).surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(
           context.tr('重置目录设置'),
           style: TextStyle(color: text_primary(context)),
@@ -3631,10 +3524,11 @@ class _StorageContent extends ConsumerWidget {
   }
 
   void _showClearCacheDialog(BuildContext context, ThemeColors colors) {
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(
           context.tr('清除缓存'),
           style: TextStyle(color: colors.textPrimary),
@@ -4072,7 +3966,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Image.asset(
-                'assets/images/LumeLogo.png',
+                'assets/images/LumenLogo.png',
                 width: 64,
                 height: 64,
                 fit: BoxFit.cover,
@@ -4086,7 +3980,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   Row(
                     children: [
                       Text(
-                        'Lume',
+                        'Lumen',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -4145,8 +4039,8 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
                   const SizedBox(height: 4),
                   Text(
                     context.tr(
-                      'Lume 是基于 Mint-Music 二次开发的开源音乐播放器，支持 iOS 与 Android，'
-                      '内置可镜像的源规则与「一起听」局域网房间。',
+                      'Lumen 是一款音乐播放器，支持 iOS 与 Android，'
+                      '内置可镜像的源规则、「听歌识曲」与「一起听」局域网房间。',
                     ),
                     style: TextStyle(
                       fontSize: 13,
@@ -4244,7 +4138,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
     ];
     return _SettingGroup(
       title: '技术栈',
-      subtitle: 'Lume 基于这些技术构建',
+      subtitle: 'Lumen 基于这些技术构建',
       colors: colors,
       children: [
         Wrap(
@@ -4288,26 +4182,32 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
 
   Widget _buildLegalGroup(ThemeColors colors) {
     return _SettingGroup(
-      title: '关于 Lume',
+      title: '关于 Lumen',
       subtitle: '项目说明',
       colors: colors,
       children: [
         _buildLegalItem(
           colors,
           '开源项目',
-          'Lume 基于 Mint-Music 二次开发，采用开源许可发布；同时参考了 Kazumi 的规则镜像机制与本项目前身 Kazoomi 的「一起听」实现。',
+          'Lumen 是独立开发的音乐播放器；同时参考了 Kazumi 的规则镜像机制与「一起听」实现思路。',
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
           '源规则',
-          '榜单、搜索与音频元数据来自内置 JSON 规则及第三方公开接口，规则可在「设置 → 源规则」中查看、编辑，并支持从任意 GitHub 镜像地址导入。',
+          '榜单、搜索与音频元数据来自「音乐源规则」仓库及第三方公开接口，音频源 / 搜索源 / 歌词源 / 推荐榜单源 / 歌手页源可分别添加、更新与删除，并支持添加自定义源。',
+        ),
+        const SizedBox(height: 12),
+        _buildLegalItem(
+          colors,
+          '无损音源',
+          '音频源规则支持 flac 无损直链采样；播放页音质胶囊会在可用档位间切换，未命中无损源时按原顺序回退到标准音质。',
         ),
         const SizedBox(height: 12),
         _buildLegalItem(
           colors,
           '一起听',
-          '「一起听」支持浏览器房间链接（自建中继）与局域网直连（同一 Wi-Fi 或 UU 联机房），项目本身不托管房间数据。',
+          '「一起听」支持浏览器房间链接（自建中继）与局域网直连（同一 Wi-Fi 或 UU 联机房），项目本身不托管房间数据。「听歌识曲」将录音片段交给你配置的识别服务处理。',
         ),
       ],
     );
@@ -4373,7 +4273,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
           onTap: () =>
-              _openUrl(context, 'https://github.com/XiaoC-pro/lume/issues'),
+              _openUrl(context, 'https://github.com/kingmuchen/lumen/issues'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4383,7 +4283,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
           onTap: () =>
-              _openUrl(context, 'https://github.com/XiaoC-pro/lume/releases'),
+              _openUrl(context, 'https://github.com/kingmuchen/lumen/releases'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4392,7 +4292,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           subtitle: '查看源代码',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(context, 'https://github.com/XiaoC-pro/lume'),
+          onTap: () => _openUrl(context, 'https://github.com/kingmuchen/lumen'),
         ),
       ],
     );

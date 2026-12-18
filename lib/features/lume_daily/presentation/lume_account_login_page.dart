@@ -35,7 +35,7 @@ class LumeAccountLoginContent extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  '登录 QQ 音乐或网易云音乐账号后，可在「发现」页查看「Lume 推荐」。'
+                  '登录 QQ 音乐或网易云音乐账号后，可在「发现」页查看「Lumen 推荐」。'
                   '已登录平台的个人每日推荐会整合在一起，重复歌曲自动合并。',
                   style: TextStyle(
                     fontSize: 13,
@@ -61,7 +61,7 @@ class LumeAccountLoginContent extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            '登录状态仅保存在当前应用内，仅用于获取「Lume 推荐」和控制其是否显示，'
+            '登录状态仅保存在当前应用内，仅用于获取「Lumen 推荐」和控制其是否显示，'
             '不会影响其他模块。可同时登录两个平台。',
             style: TextStyle(
               fontSize: 12,
@@ -75,7 +75,7 @@ class LumeAccountLoginContent extends ConsumerWidget {
   }
 }
 
-/// 独立「账号登录」页，供「Lume 推荐」空状态等入口直接打开。
+/// 独立「账号登录」页，供「Lumen 推荐」空状态等入口直接打开。
 class LumeAccountLoginPage extends ConsumerWidget {
   const LumeAccountLoginPage({super.key});
 

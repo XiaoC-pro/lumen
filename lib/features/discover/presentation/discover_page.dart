@@ -9,6 +9,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/responsive_layout.dart';
 import '../../../shared/widgets/music_cover_image.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/discover_providers.dart';
 import '../domain/models/playlist.dart';
 import '../domain/models/leaderboard.dart';
@@ -750,13 +751,8 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
     AsyncValue<List<PlaylistTagGroup>> tagsAsync,
     String activeTagId,
   ) {
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 220),
-        reverseDuration: Duration(milliseconds: 180),
-      ),
-      backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),

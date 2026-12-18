@@ -11,6 +11,7 @@ import '../../../core/performance/quality_budget.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/share_preview_dialog.dart';
 import '../../../shared/widgets/music_cover_image.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/playback_controller.dart';
 import '../application/lyric_controller.dart';
 import '../domain/models/song.dart';
@@ -575,16 +576,10 @@ class _LyricPageState extends ConsumerState<LyricPage> {
 
   void _showMoreMenu(Song? song) {
     if (song == null) return;
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 220),
-        reverseDuration: Duration(milliseconds: 180),
-      ),
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: SafeArea(
@@ -655,16 +650,10 @@ class _LyricPageState extends ConsumerState<LyricPage> {
   void _showSpeedPicker() {
     final currentSpeed = ref.read(playbackSpeedProvider);
     const speeds = ['0.5x', '0.75x', '1.0x', '1.25x', '1.5x', '2.0x'];
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 220),
-        reverseDuration: Duration(milliseconds: 180),
-      ),
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: SafeArea(
@@ -741,12 +730,10 @@ class _LyricPageState extends ConsumerState<LyricPage> {
       final availablePlaylists = playlists
           .where((p) => p.id != '__favorites__')
           .toList();
-      showModalBottomSheet(
+      showCodaGlassSheet(
         context: context,
-        backgroundColor: Colors.transparent,
         builder: (ctx) => Container(
           decoration: BoxDecoration(
-            color: AppColors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: SafeArea(

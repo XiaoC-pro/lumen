@@ -3,40 +3,23 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 
-/// Renders the visible lyric rows into a transparent BGRA sample buffer.
+/// Draws the picture-in-picture lyrics as native UIKit content instead of
+/// scaling a bitmap to fill the system window.
 ///
-/// The output is content-sized instead of using a fixed 3:1 canvas:
-/// - `maxLineNum` is the number of visible main lyric lines; with translation
-///   enabled, each visible translation adds one more visual row;
-/// - width follows the longest visible main/translation row, height follows
-///   every actual row (so one translated line naturally occupies two rows);
-/// - the font scales with the PiP frame and shrinks only when a very long
-///   line would otherwise overflow the maximum width.
-/// The handler feeds `windowSize` back to the system PiP controller so the
-/// actual floating window tracks the rendered frame.
-final class PictureInPictureLyricRenderer {
-    static let frameRate: Int32 = 30
-    static let frameDuration = CMTime(value: 1, timescale: frameRate)
-
-    /// Previous backing canvas was 960x320 for a 300x100pt PiP window.
-    private static let pixelsPerPoint: CGFloat = 3.2
-    private static let baseFontPx: CGFloat = 51.2 // 16pt at 100%.
-    private static let horizontalInsetPx: CGFloat = 26
-    private static let itemGapPx: CGFloat = 12
-    private static let translationGapPx: CGFloat = 3
-    private static let minWidthPx: CGFloat = 384 // 120pt at 100%.
-    private static let maxWidthPx: CGFloat = 960 // 300pt at 100%.
-    private static let minHeightPx: CGFloat = 92 // one lyric row at 100%.
-
+/// 6.9.2 layout contract:
+/// - main lyrics are always 12pt and translations 8.4pt; no fit-to-window
+///   scaling and no shrink-to-fit path exists;
+/// - every visible lyric row is a single line. Short rows are centred, while
+///   an overflowing row keeps its font size and marquees horizontally;
+/// - the preferred window width is a pure function of the visible row count
+///   (main rows plus visible translations): 372pt for one row, +56pt per
+///   additional row. Text length never changes the frame width;
+/// - the height is the sum of the visible row heights and fixed gaps.
+final class PictureInPictureLyricRenderer: UIView {
     struct LyricLine {
         let timeMs: Double
         let text: String
         let translation: String?
-    }
-
-    struct Frame {
-        let sampleBuffer: CMSampleBuffer
-        let windowSize: CGSize
     }
 
     private struct VisibleLine {
@@ -45,39 +28,78 @@ final class PictureInPictureLyricRenderer {
         let active: Bool
     }
 
-    private struct Signature: Equatable {
+    private struct VisualRow {
+        let text: String
+        let font: UIFont
+        let height: CGFloat
+        let width: CGFloat
+        let active: Bool
+        let isTranslation: Bool
+        let gapAfter: CGFloat
+    }
+
+    private struct ContentKey: Equatable {
         let texts: [String]
         let translations: [String]
-        let activeOffset: Int
         let maxLineNum: Int
-        let windowScalePercent: Int
-        let opacityPercent: Int
-        let playedColor: UInt32
-        let unplayColor: UInt32
         let showTranslation: Bool
         let placeholder: String
     }
 
-    private struct Row {
-        let main: NSAttributedString
-        let mainHeight: CGFloat
-        let translation: NSAttributedString?
-        let translationHeight: CGFloat
+    static let baseFontPt: CGFloat = 12.0
+    static let translationFontScale: CGFloat = 0.70
+    static let frameDuration = CMTime(value: 1, timescale: 30)
+    static let baseWidthPt: CGFloat = 372.0
+    static let extraRowWidthPt: CGFloat = 56.0
+    static let horizontalInsetPt: CGFloat = 14.0
+    static let verticalPaddingPt: CGFloat = 9.0
+    static let itemGapPt: CGFloat = 3.0
+    static let translationGapPt: CGFloat = 1.0
+    static let marqueeSpeedPtPerSecond: CGFloat = 24.0
+    static let marqueeStartHold: CFTimeInterval = 0.9
+    static let marqueeEndHold: CFTimeInterval = 0.9
+    static let backgroundMarginPt: CGFloat = 0.5
+    static let cornerRadiusPt: CGFloat = 18.0
+
+    private var rows: [VisualRow] = []
+    private var preferredSize: CGSize = .zero
+    private var opacityPercent = 90
+    private var playedColor: UInt32 = 0xFFFFFFFF
+    private var unplayColor: UInt32 = 0xFF8E8E93
+    private var contentKey: ContentKey?
+    private var scrollClock: CFTimeInterval = 0
+    private var now: CFTimeInterval = 0
+    private var lastBoundsSize: CGSize = .zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+        clipsToBounds = true
+        contentMode = .redraw
+        layer.isOpaque = false
+        layer.backgroundColor = UIColor.clear.cgColor
     }
 
-    private struct BuiltRows {
-        let rows: [Row]
-        let totalHeight: CGFloat
-        let maxTextWidth: CGFloat
+    required init?(coder: NSCoder) {
+        fatalError("PictureInPictureLyricRenderer is created in code")
     }
 
-    private var cachedSignature: Signature?
-    private var cachedImage: CGImage?
-    private var cachedWindowSize: CGSize = .zero
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != lastBoundsSize {
+            lastBoundsSize = bounds.size
+            setNeedsDisplay()
+        }
+    }
 
-    /// Builds one sample buffer and returns the exact PiP window size matching it.
-    func makeFrame(
-        presentationTime: CMTime,
+    /// Updates the presented lyric state and returns the row-count-driven
+    /// preferred size for the system PiP window. `opacityPercent` and colours
+    /// only affect drawing; text changes restart the marquee at its leading
+    /// edge. Active-line colour changes do not restart it.
+    @discardableResult
+    func update(
         lines: [LyricLine],
         activeIndex: Int,
         maxLineNum: Int,
@@ -85,11 +107,9 @@ final class PictureInPictureLyricRenderer {
         playedColor: UInt32,
         unplayColor: UInt32,
         showTranslation: Bool,
-        placeholder: String,
-        windowScalePercent: Int
-    ) -> Frame? {
+        placeholder: String
+    ) -> CGSize {
         let budget = max(1, min(3, maxLineNum))
-        let scalePercent = max(60, min(120, windowScalePercent))
         let active = lines.isEmpty ? 0 : max(0, min(activeIndex, lines.count - 1))
         let visible = selectVisibleLines(
             lines: lines,
@@ -99,51 +119,52 @@ final class PictureInPictureLyricRenderer {
             placeholder: placeholder
         )
         let activeOffset = visible.firstIndex(where: { $0.active }) ?? 0
-        let signature = Signature(
+        self.rows = buildRows(visible: visible, activeOffset: activeOffset)
+        self.opacityPercent = max(0, min(100, opacityPercent))
+        self.playedColor = playedColor
+        self.unplayColor = unplayColor
+
+        let rowCount = max(1, rows.count)
+        let width = Self.baseWidthPt + CGFloat(max(0, rowCount - 1)) * Self.extraRowWidthPt
+        let contentHeight = rows.reduce(CGFloat(0)) { $0 + $1.height + $1.gapAfter }
+        preferredSize = CGSize(
+            width: width,
+            height: max(1, ceil(contentHeight + Self.verticalPaddingPt * 2))
+        )
+
+        let key = ContentKey(
             texts: visible.map { $0.text },
             translations: visible.map { $0.translation ?? "" },
-            activeOffset: activeOffset,
             maxLineNum: budget,
-            windowScalePercent: scalePercent,
-            opacityPercent: opacityPercent,
-            playedColor: playedColor,
-            unplayColor: unplayColor,
             showTranslation: showTranslation,
             placeholder: placeholder
         )
-
-        let image: CGImage?
-        let windowSize: CGSize
-        if let cachedSignature = cachedSignature,
-           cachedSignature == signature,
-           let cachedImage = cachedImage {
-            image = cachedImage
-            windowSize = cachedWindowSize
-        } else {
-            guard let built = drawImage(
-                visible: visible,
-                activeOffset: activeOffset,
-                scalePercent: scalePercent,
-                opacityPercent: opacityPercent,
-                playedColor: playedColor,
-                unplayColor: unplayColor
-            ) else { return nil }
-            image = built.image
-            windowSize = built.windowSize
-            cachedSignature = signature
-            cachedImage = built.image
-            cachedWindowSize = windowSize
+        if key != contentKey {
+            contentKey = key
+            scrollClock = now
         }
-        guard let renderedImage = image,
-              let sampleBuffer = makeSampleBuffer(from: renderedImage, presentationTime: presentationTime) else {
-            return nil
-        }
-        return Frame(sampleBuffer: sampleBuffer, windowSize: windowSize)
+        setNeedsDisplay()
+        return preferredSize
     }
 
-    /// Selects up to `budget` main lyric lines around the active lyric. When
-    /// translations are enabled, every selected line keeps its translation as
-    /// an additional visual row; disabling translations removes those rows.
+    /// Advances the marquee clock. Called by the handler's 30 Hz timer, also
+    /// while playback is paused, so long static lyrics remain readable.
+    func advance(to hostTime: CFTimeInterval) {
+        if now == 0 {
+            scrollClock = hostTime
+        }
+        now = hostTime
+        if marqueeActive {
+            setNeedsDisplay()
+        }
+    }
+
+    private var marqueeActive: Bool {
+        let width = bounds.width > 1 ? bounds.width : preferredSize.width
+        let availableWidth = max(1, width - Self.horizontalInsetPt * 2)
+        return rows.contains { $0.width > availableWidth + 0.5 }
+    }
+
     private func selectVisibleLines(
         lines: [LyricLine],
         active: Int,
@@ -189,192 +210,157 @@ final class PictureInPictureLyricRenderer {
         }
     }
 
-    private func buildRows(
-        visible: [VisibleLine],
-        fontSize: CGFloat,
-        scale: CGFloat
-    ) -> BuiltRows {
-        let itemGap = Self.itemGapPx * scale
-        let translationGap = Self.translationGapPx * scale
-        let translationSize = fontSize * 0.70
-        var rows: [Row] = []
-        var totalHeight: CGFloat = 0
-        var maxTextWidth: CGFloat = 0
+    private func buildRows(visible: [VisibleLine], activeOffset: Int) -> [VisualRow] {
+        var result: [VisualRow] = []
+        let mainSize = Self.baseFontPt
+        let translationSize = mainSize * Self.translationFontScale
 
         for (index, item) in visible.enumerated() {
+            let isActive = index == activeOffset
             let mainFont = UIFont.systemFont(
-                ofSize: fontSize,
-                weight: item.active ? .semibold : .regular
+                ofSize: mainSize,
+                weight: isActive ? .semibold : .regular
             )
             let mainHeight = ceil(mainFont.lineHeight) + 2
-            let mainColor = item.active ? UIColor.white : UIColor(white: 0.68, alpha: 1.0)
             let mainWidth = ceil(
                 (item.text as NSString).size(withAttributes: [.font: mainFont]).width
             )
-            maxTextWidth = max(maxTextWidth, mainWidth)
-            let main = Self.attributedString(
-                item.text,
-                font: mainFont,
-                color: mainColor,
-                lineHeight: mainHeight
+            let hasTranslation = item.translation != nil
+            let isLastItem = index == visible.count - 1
+            let mainGap: CGFloat
+            if hasTranslation {
+                mainGap = Self.translationGapPt
+            } else if isLastItem {
+                mainGap = 0
+            } else {
+                mainGap = Self.itemGapPt
+            }
+            result.append(
+                VisualRow(
+                    text: item.text,
+                    font: mainFont,
+                    height: mainHeight,
+                    width: mainWidth,
+                    active: isActive,
+                    isTranslation: false,
+                    gapAfter: mainGap
+                )
             )
 
-            var translationString: NSAttributedString?
-            var translationHeight: CGFloat = 0
             if let translation = item.translation {
                 let translationFont = UIFont.systemFont(ofSize: translationSize, weight: .regular)
-                translationHeight = ceil(translationFont.lineHeight) + 2
-                let translationColor = mainColor.withAlphaComponent(mainColor.cgColor.alpha * 0.84)
+                let translationHeight = ceil(translationFont.lineHeight) + 2
                 let translationWidth = ceil(
                     (translation as NSString).size(withAttributes: [.font: translationFont]).width
                 )
-                maxTextWidth = max(maxTextWidth, translationWidth)
-                translationString = Self.attributedString(
-                    translation,
-                    font: translationFont,
-                    color: translationColor,
-                    lineHeight: translationHeight
-                )
-            }
-
-            rows.append(
-                Row(
-                    main: main,
-                    mainHeight: mainHeight,
-                    translation: translationString,
-                    translationHeight: translationHeight
-                )
-            )
-            totalHeight += mainHeight
-            if translationString != nil {
-                totalHeight += translationGap + translationHeight
-            }
-            if index != visible.count - 1 {
-                totalHeight += itemGap
-            }
-        }
-        return BuiltRows(rows: rows, totalHeight: totalHeight, maxTextWidth: maxTextWidth)
-    }
-
-    private func drawImage(
-        visible: [VisibleLine],
-        activeOffset: Int,
-        scalePercent: Int,
-        opacityPercent: Int,
-        playedColor: UInt32,
-        unplayColor: UInt32
-    ) -> (image: CGImage, windowSize: CGSize)? {
-        let scale = CGFloat(scalePercent) / 100.0
-        let inset = Self.horizontalInsetPx * scale
-        let maxWidth = Self.maxWidthPx * scale
-        let minWidth = Self.minWidthPx * scale
-        let maxTextWidth = max(1, maxWidth - inset * 2)
-
-        var fontSize = Self.baseFontPx * scale
-        let preferredMinimumFont = Self.baseFontPx * scale * 0.68
-        let absoluteMinimumFont: CGFloat = 28.8 // 9pt
-        let minimumFont = max(absoluteMinimumFont, preferredMinimumFont)
-
-        var built = buildRows(visible: visible, fontSize: fontSize, scale: scale)
-        if built.maxTextWidth > maxTextWidth && built.maxTextWidth > 0 {
-            fontSize = max(minimumFont, fontSize * maxTextWidth / built.maxTextWidth * 0.995)
-            built = buildRows(visible: visible, fontSize: fontSize, scale: scale)
-        }
-
-        let width = max(minWidth, min(maxWidth, ceil(built.maxTextWidth + inset * 2)))
-        let height = max(Self.minHeightPx * scale, ceil(built.totalHeight))
-        let pixelWidth = Int(width.rounded())
-        let pixelHeight = Int(height.rounded())
-        guard pixelWidth > 0, pixelHeight > 0 else { return nil }
-
-        let played = Self.color(fromARGB: playedColor)
-        let unplayed = Self.color(fromARGB: unplayColor)
-        let backgroundAlpha = CGFloat(max(0, min(100, opacityPercent))) / 100.0
-        let itemGap = Self.itemGapPx * scale
-        let translationGap = Self.translationGapPx * scale
-        let size = CGSize(width: CGFloat(pixelWidth), height: CGFloat(pixelHeight))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-
-        let uiImage = renderer.image { _ in
-            if backgroundAlpha > 0 {
-                let margin = 3 * scale
-                let cornerRadius = min(34 * scale, CGFloat(pixelHeight) / 2 - margin)
-                UIColor.black.withAlphaComponent(backgroundAlpha).setFill()
-                UIBezierPath(
-                    roundedRect: CGRect(
-                        x: margin,
-                        y: margin,
-                        width: CGFloat(pixelWidth) - margin * 2,
-                        height: CGFloat(pixelHeight) - margin * 2
-                    ),
-                    cornerRadius: max(0, cornerRadius)
-                ).fill()
-            }
-
-            var y = (CGFloat(pixelHeight) - built.totalHeight) / 2
-            let textRectX = inset
-            let textWidth = CGFloat(pixelWidth) - inset * 2
-            for (index, row) in built.rows.enumerated() {
-                let active = index == activeOffset
-                let textColor = active ? played : unplayed
-                let main = Self.recolored(row.main, color: textColor)
-                main.draw(
-                    with: CGRect(x: textRectX, y: y, width: textWidth, height: row.mainHeight),
-                    options: [.usesLineFragmentOrigin, .usesFontLeading],
-                    context: nil
-                )
-                y += row.mainHeight
-                if let translation = row.translation {
-                    y += translationGap
-                    let translationColor = textColor.withAlphaComponent(textColor.cgColor.alpha * 0.84)
-                    Self.recolored(translation, color: translationColor).draw(
-                        with: CGRect(x: textRectX, y: y, width: textWidth, height: row.translationHeight),
-                        options: [.usesLineFragmentOrigin, .usesFontLeading],
-                        context: nil
+                result.append(
+                    VisualRow(
+                        text: translation,
+                        font: translationFont,
+                        height: translationHeight,
+                        width: translationWidth,
+                        active: isActive,
+                        isTranslation: true,
+                        gapAfter: isLastItem ? 0 : Self.itemGapPt
                     )
-                    y += row.translationHeight
-                }
-                if index != built.rows.count - 1 {
-                    y += itemGap
-                }
+                )
             }
         }
-        guard let image = uiImage.cgImage else { return nil }
-        let windowSize = CGSize(
-            width: CGFloat(pixelWidth) / Self.pixelsPerPoint,
-            height: CGFloat(pixelHeight) / Self.pixelsPerPoint
-        )
-        return (image, windowSize)
-    }
-
-    private static func recolored(_ string: NSAttributedString, color: UIColor) -> NSAttributedString {
-        let result = NSMutableAttributedString(attributedString: string)
-        result.addAttribute(.foregroundColor, value: color, range: NSRange(location: 0, length: result.length))
         return result
     }
 
-    private static func attributedString(
-        _ text: String,
-        font: UIFont,
-        color: UIColor,
-        lineHeight: CGFloat
-    ) -> NSAttributedString {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        paragraph.lineBreakMode = .byTruncatingTail
-        paragraph.minimumLineHeight = lineHeight
-        paragraph.maximumLineHeight = lineHeight
-        return NSAttributedString(
-            string: text,
-            attributes: [
-                .font: font,
-                .foregroundColor: color,
-                .paragraphStyle: paragraph,
-            ]
-        )
+    override func draw(_ rect: CGRect) {
+        guard !rows.isEmpty, bounds.width > 0, bounds.height > 0 else { return }
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+
+        let backgroundAlpha = CGFloat(max(0, min(100, opacityPercent))) / 100.0
+        if backgroundAlpha > 0 {
+            let backgroundRect = bounds.insetBy(
+                dx: Self.backgroundMarginPt,
+                dy: Self.backgroundMarginPt
+            )
+            let radius = min(Self.cornerRadiusPt, max(0, backgroundRect.height / 2))
+            context.saveGState()
+            context.setFillColor(UIColor.black.withAlphaComponent(backgroundAlpha).cgColor)
+            context.addPath(UIBezierPath(roundedRect: backgroundRect, cornerRadius: radius).cgPath)
+            context.fillPath()
+            context.restoreGState()
+        }
+
+        let inset = Self.horizontalInsetPt
+        let availableWidth = max(1, bounds.width - inset * 2)
+        let totalHeight = rows.reduce(CGFloat(0)) { $0 + $1.height + $1.gapAfter }
+        var y = max(Self.verticalPaddingPt * 0.5, (bounds.height - totalHeight) / 2)
+        let played = Self.color(fromARGB: playedColor)
+        let unplayed = Self.color(fromARGB: unplayColor)
+
+        for row in rows {
+            let baseColor = row.active ? played : unplayed
+            let textColor = row.isTranslation
+                ? baseColor.withAlphaComponent(baseColor.cgColor.alpha * 0.84)
+                : baseColor
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .left
+            paragraph.lineBreakMode = .byClipping
+            let attributed = NSAttributedString(
+                string: row.text,
+                attributes: [
+                    .font: row.font,
+                    .foregroundColor: textColor,
+                    .paragraphStyle: paragraph,
+                ]
+            )
+
+            let overflow = max(0, row.width - availableWidth)
+            let x: CGFloat
+            if overflow > 0.5 {
+                x = inset - marqueeOffset(overflow: overflow, at: now)
+            } else {
+                x = (bounds.width - row.width) / 2
+            }
+
+            context.saveGState()
+            context.clip(
+                to: CGRect(
+                    x: inset,
+                    y: y,
+                    width: availableWidth,
+                    height: row.height + 2
+                )
+            )
+            attributed.draw(at: CGPoint(x: x, y: y))
+            context.restoreGState()
+            y += row.height + row.gapAfter
+        }
+    }
+
+    /// Smooth ping-pong marquee: hold at the leading edge, scroll left until
+    /// the trailing edge is visible, hold, then scroll back. It never changes
+    /// the font or asks the system PiP window to expand for a long sentence.
+    private func marqueeOffset(overflow: CGFloat, at time: CFTimeInterval) -> CGFloat {
+        let distance = Double(max(0, overflow))
+        let speed = Double(Self.marqueeSpeedPtPerSecond)
+        guard distance > 0, speed > 0 else { return 0 }
+        let travel = distance / speed
+        let startHold = Self.marqueeStartHold
+        let endHold = Self.marqueeEndHold
+        let cycle = startHold + travel + endHold + travel
+        guard cycle > 0 else { return 0 }
+        let elapsed = max(0, time - scrollClock)
+        var phase = elapsed.truncatingRemainder(dividingBy: cycle)
+        if phase < startHold {
+            return 0
+        }
+        phase -= startHold
+        if phase < travel {
+            return CGFloat(min(distance, phase * speed))
+        }
+        phase -= travel
+        if phase < endHold {
+            return CGFloat(distance)
+        }
+        phase -= endHold
+        return CGFloat(max(0, distance - phase * speed))
     }
 
     private static func color(fromARGB value: UInt32) -> UIColor {
@@ -385,9 +371,13 @@ final class PictureInPictureLyricRenderer {
         return UIColor(red: red, green: green, blue: blue, alpha: alpha == 0 ? 1.0 : alpha)
     }
 
-    private func makeSampleBuffer(from image: CGImage, presentationTime: CMTime) -> CMSampleBuffer? {
-        let width = image.width
-        let height = image.height
+    /// A transparent sample buffer keeps the video-call PiP route alive and
+    /// supplies AVKit's readiness signal. All visible lyric pixels are drawn
+    /// by the native view above, so UIKit's point typography never gets scaled
+    /// when iOS rounds or clamps the outer window.
+    func makeSampleBuffer(presentationTime: CMTime, pointSize: CGSize) -> CMSampleBuffer? {
+        let width = max(1, Int(pointSize.width.rounded()))
+        let height = max(1, Int(pointSize.height.rounded()))
         let attributes: [CFString: Any] = [
             kCVPixelBufferCGImageCompatibilityKey: true,
             kCVPixelBufferCGBitmapContextCompatibilityKey: true,
@@ -408,25 +398,7 @@ final class PictureInPictureLyricRenderer {
         guard lockStatus == kCVReturnSuccess, let baseAddress = CVPixelBufferGetBaseAddress(buffer) else {
             return nil
         }
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
-        let bitmapInfo = CGBitmapInfo.byteOrder32Little.union(
-            CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue)
-        )
-        guard let context = CGContext(
-            data: baseAddress,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-            space: colorSpace,
-            bitmapInfo: bitmapInfo.rawValue
-        ) else {
-            CVPixelBufferUnlockBaseAddress(buffer, [])
-            return nil
-        }
-        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        context.clear(bounds)
-        context.draw(image, in: bounds)
+        memset(baseAddress, 0, CVPixelBufferGetBytesPerRow(buffer) * height)
         CVPixelBufferUnlockBaseAddress(buffer, [])
 
         var formatDescription: CMVideoFormatDescription?

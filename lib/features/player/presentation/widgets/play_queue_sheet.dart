@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/scroll_locate.dart';
 import '../../../../shared/widgets/music_cover_image.dart';
+import '../../../../shared/widgets/coda_glass.dart';
 import '../../application/playback_controller.dart';
 import '../../domain/models/playback_state.dart';
 
@@ -27,13 +28,8 @@ void showPlayQueueSheet(
   required PlaybackState playbackState,
   required PlaybackController controller,
 }) {
-  showModalBottomSheet(
+  showCodaGlassSheet(
     context: context,
-    sheetAnimationStyle: const AnimationStyle(
-      duration: Duration(milliseconds: 220),
-      reverseDuration: Duration(milliseconds: 180),
-    ),
-    backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (ctx) => _PlayQueueSheetContent(controller: controller),
   );
@@ -88,7 +84,6 @@ class _PlayQueueSheetContentState
     );
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(

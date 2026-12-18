@@ -5,6 +5,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../shared/widgets/music_cover_image.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/recently_played_providers.dart';
 import '../../player/application/playback_controller.dart';
 import '../../player/domain/models/song.dart';
@@ -192,10 +193,11 @@ class RecentlyPlayedPage extends ConsumerWidget {
   }
 
   void _confirmClear(BuildContext context, ThemeColors colors, WidgetRef ref) {
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('清除记录'), style: TextStyle(color: colors.textPrimary)),
         content: Text(
           context.tr('确定要清除所有播放记录吗？'),

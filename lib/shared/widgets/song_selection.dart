@@ -8,6 +8,7 @@ import '../../features/download/application/download_providers.dart';
 import '../../features/library/application/playlist_providers.dart';
 import '../../features/player/domain/models/song.dart';
 import '../../features/plugin/application/plugin_providers.dart';
+import 'coda_glass.dart';
 
 /// 歌曲批量选择控制器。
 ///
@@ -303,13 +304,10 @@ Future<void> showAddSongsToPlaylistSheet(
   final targets = playlists.where((p) => p.id != '__favorites__').toList();
   final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-  await showModalBottomSheet(
+  await showCodaGlassSheet(
     context: context,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) => Container(
       decoration: BoxDecoration(
-        color: colors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: SafeArea(
@@ -403,14 +401,11 @@ Future<void> showBatchDownloadSheet(
     return;
   }
 
-  final quality = await showModalBottomSheet<String>(
+  final quality = await showCodaGlassSheet<String>(
     context: context,
-    useRootNavigator: true,
-    backgroundColor: Colors.transparent,
     builder: (ctx) => SafeArea(
       child: Container(
         decoration: const BoxDecoration(
-          color: Color(0xFF1E1E1E),
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: Column(

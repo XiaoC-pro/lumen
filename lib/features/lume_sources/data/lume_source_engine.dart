@@ -334,6 +334,61 @@ class LumeSourceEngine {
     return null;
   }
 
+  /// 歌词源查询：按「歌名 歌手」请求 [lyric] 段声明的接口，取回原文与翻译。
+  /// 返回 null 表示这条源没给出可用歌词。
+  Future<LumeLyricResult?> fetchLyric(
+    LumeSourceRule rule,
+    RuleLyric lyric,
+    String keyword,
+  ) async {
+    if (lyric.url.isEmpty) return null;
+    final trimmed = keyword.trim();
+    if (trimmed.isEmpty) return null;
+    final vars = <String, String>{
+      ...rule.vars,
+      'keyword': trimmed,
+      'page': '1',
+      'limit': '5',
+    };
+    final url = _expand(lyric.url, vars);
+    final response = await _request(
+      url,
+      method: lyric.method,
+      body: _expand(lyric.body, vars),
+      headers: rule.headers,
+    );
+    if (response.trim().isEmpty) return null;
+    if (!_looksLikeJson(response)) return null;
+    final dynamic decoded;
+    try {
+      decoded = _decodeJson(response, loose: rule.jsonLoose);
+    } catch (_) {
+      return null;
+    }
+    final dynamic container = lyric.items.isEmpty
+        ? decoded
+        : _readPath(decoded, lyric.items);
+    final List<dynamic> items;
+    if (container is List) {
+      items = container;
+    } else if (container is Map) {
+      items = [container];
+    } else {
+      return null;
+    }
+    for (final item in items.take(5)) {
+      if (item is! Map) continue;
+      final map = Map<String, dynamic>.from(item);
+      final lrc = _cleanText(_field(map, lyric.fields['lrc'] ?? 'lrc'));
+      final tlyric = _cleanText(
+        _field(map, lyric.fields['tlyric'] ?? 'tlyric'),
+      );
+      if (lrc.isEmpty && tlyric.isEmpty) continue;
+      return LumeLyricResult(lrc: lrc, tlyric: tlyric);
+    }
+    return null;
+  }
+
   /// 搜索并转成 [Song]，供搜索/一起听复用。
   Future<List<Song>> searchSongs(
     LumeSourceRule rule,
@@ -596,4 +651,12 @@ class _SearchCacheEntry {
 
   final List<Song> songs;
   final DateTime at;
+}
+
+/// 一条歌词查询的结果：原文（lrc）与翻译（tlyric），都可能为空串。
+class LumeLyricResult {
+  const LumeLyricResult({required this.lrc, required this.tlyric});
+
+  final String lrc;
+  final String tlyric;
 }

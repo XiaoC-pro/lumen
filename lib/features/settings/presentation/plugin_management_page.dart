@@ -10,6 +10,7 @@ import 'dart:io';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../shared/widgets/coda_glass.dart';
 import '../application/plugin_providers.dart';
 import '../domain/models/plugin_info.dart';
 import '../../plugin/domain/v2/v2_models.dart';
@@ -720,7 +721,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
         return;
       }
       if (!mounted) return;
-      showDialog<void>(
+      showCodaGlassDialog<void>(
         context: context,
         builder: (_) => PluginSurfaceDialog(
           pluginId: row.pluginId,
@@ -829,10 +830,11 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     _showingUpdatePrompt = true;
     final colors = ref.read(themeColorsProvider);
 
-    showDialog<void>(
+    showCodaGlassDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
@@ -896,9 +898,11 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
   }
 
   void _error(BuildContext ctx, Object error) {
-    showDialog(
+    showCodaGlassDialog(
       context: ctx,
       builder: (c) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(c.tr('操作失败')),
         content: Text(PluginManagementPage.pluginErrorMessage(error)),
         actions: [
@@ -910,10 +914,9 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
 
   /// 打开官方 Ceru 音源市场（单平台 v2 音源插件）。
   void _openCeruMarket(BuildContext context) {
-    showModalBottomSheet<void>(
+    showCodaGlassSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => const CeruMarketSheet(),
     ).whenComplete(_refresh);
   }
@@ -921,10 +924,11 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
   Future<void> _confirmUninstall(
       ThemeColors colors, _PluginRow row, V2PluginService v2) async {
     final targetIsGuest = row.isGuest;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCodaGlassDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(targetIsGuest ? ctx.tr('移除子插件') : ctx.tr('确认卸载')),
         content: Text(
           targetIsGuest
@@ -973,10 +977,11 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
         (row.isGuest
             ? context.tr('子插件由兼容环境提供能力，日志请在兼容环境卡片中查看。')
             : context.tr('暂无异常日志'));
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(ctx.tr('${row.name} - 插件日志')),
         content: SizedBox(
           width: double.maxFinite,
@@ -1013,11 +1018,12 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
             .map((p) => _PermissionItem(p.key, p.name, p.reason))
             .toList();
 
-    await showDialog(
+    await showCodaGlassDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
         return AlertDialog(
-          backgroundColor: colors.surface,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           title: Text(ctx.tr('${row.name} - 权限管理')),
           content: SizedBox(
             width: double.maxFinite,
@@ -1115,7 +1121,7 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     String? busyAccount;
     var saving = false;
 
-    await showDialog(
+    await showCodaGlassDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
         void toast(String message) {
@@ -1125,7 +1131,8 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
         }
 
         return AlertDialog(
-          backgroundColor: colors.surface,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           title: Text(ctx.tr('${row.name} - 配置')),
           content: SizedBox(
             width: double.maxFinite,
@@ -1375,11 +1382,12 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     final newKey = TextEditingController();
     final newValue = TextEditingController();
 
-    await showDialog(
+    await showCodaGlassDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
         return AlertDialog(
-          backgroundColor: colors.surface,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           title: Text(ctx.tr('${row.name} - 配置')),
           content: SizedBox(
             width: double.maxFinite,
@@ -1608,11 +1616,12 @@ class _PluginManagementPageState extends ConsumerState<PluginManagementPage>
     var online = false;
     final urlController = TextEditingController();
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCodaGlassDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) {
         return AlertDialog(
-          backgroundColor: colors.surface,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
           // 键盘弹出后弹窗高度被压缩：内容必须可滚动，否则 Column 溢出
           // （黄黑条纹）会把输入框画到 actions 上，遮住「官方音源市场」。
           scrollable: true,

@@ -32,7 +32,7 @@ Future<void> initAudioService() async {
       androidNotificationOngoing: true,
       androidNotificationIcon: 'mipmap/logo',
       androidShowNotificationBadge: false,
-      notificationColor: const Color(0xFF1DB954),
+      notificationColor: const Color(0xFFEC4949),
     ),
   );
   

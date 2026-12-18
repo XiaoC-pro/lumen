@@ -1,18 +1,18 @@
-{
-  "version": 11,
+﻿{
+  "version": 13,
   "name": "Lume 官方源规则",
-  "description": "内置源集合：首页推荐榜单与歌手页镜像网易云和 QQ 音乐；网易云免费歌曲走官方外链直接播放，VIP 歌曲失效时自动换源（酷狗移动接口、酷我全曲、GD Studio 网易云/JOOX 镜像等）。同一首歌多源命中时只显示一条，播放时按 weight 和实测延迟挑源，放不了自动换下一个。url 支持相对路径，可整份 fork 到自己仓库后在 App 里改镜像地址。",
-  "updatedAt": "2026-12-15",
+  "description": "内置源集合：首页推荐榜单与歌手页镜像网易云和 QQ 音乐；网易云免费歌曲走官方外链直接播放，VIP 歌曲失效时自动换源（酷狗移动接口、酷我全曲、GD Studio 网易云/JOOX 镜像等，GD 网易云/JOOX 支持 FLAC 无损）。同一首歌多源命中时只显示一条，播放时按 weight 和实测延迟挑源，放不了自动换下一个。url 支持相对路径，可整份 fork 到自己仓库后在 App 里改镜像地址。",
+  "updatedAt": "2026-12-18",
   "author": "XiaoC-pro",
   "sources": [
-      { "name": "网易云音乐（榜单/歌手）", "url": "netease-discover.json", "description": "首页网易云榜单 + 歌手页热度/最新排序 + 搜索数据；免费歌曲走官方外链直接播放全曲", "version": 2, "author": "lume" },
-    { "name": "QQ音乐（推荐榜单）", "url": "qq-discover.json", "description": "首页 QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱）的元数据来源，本身不放音频（metadataOnly）", "version": 1, "author": "lume" },
-    { "name": "QQ音乐", "url": "qq.json", "description": "QQ 音乐搜索联想 + xunhuisi 完整 m4a 直链（含多数 VIP 歌）", "version": 1, "author": "lume" },
-    { "name": "酷狗音乐", "url": "kugou.json", "description": "移动端免签名接口，全曲库 + 飙升榜；付费曲无直链会自动跳过", "version": 2, "author": "lume" },
-    { "name": "酷我音乐", "url": "kuwo.json", "description": "全曲主力：免费曲目给完整 128kbps mp3，带热歌榜/短视频热歌榜", "version": 2, "author": "lume" },
-    { "name": "网易云（GD镜像）", "url": "gd-netease.json", "description": "搜索 + 320k 直链，免费无 key", "version": 4, "author": "lume" },
-    { "name": "JOOX（GD镜像）", "url": "gd-joox.json", "description": "搜索 + 320k / FLAC 无损直链，港台曲库偏多", "version": 5, "author": "lume" },
-    { "name": "MyFreeMP3 曲库", "url": "myfreemp3.json", "description": "只补曲库元数据，本身没有直链（metadataOnly）", "version": 1, "author": "lume" },
-    { "name": "咪咕音乐（曲库索引）", "url": "migu.json", "description": "中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（metadataOnly），歌词也优先从这里取", "version": 1, "author": "lume" }
+    { "id": "netease-discover", "name": "网易云音乐（榜单/歌手）", "url": "netease-discover.json", "description": "首页网易云榜单 + 歌手页热度/最新排序 + 搜索数据；免费歌曲走官方外链直接播放全曲", "version": 2, "author": "lume", "category": "chart" },
+    { "id": "qq-discover", "name": "QQ音乐（推荐榜单）", "url": "qq-discover.json", "description": "首页 QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱）的元数据来源，本身不放音频（metadataOnly）", "version": 1, "author": "lume", "category": "chart" },
+    { "id": "qq", "name": "QQ音乐", "url": "qq.json", "description": "QQ 音乐搜索联想 + xunhuisi 完整 m4a 直链（含多数 VIP 歌）", "version": 1, "author": "lume", "category": "audio" },
+    { "id": "kugou", "name": "酷狗音乐", "url": "kugou.json", "description": "移动端免签名接口，全曲库 + 飙升榜；付费曲无直链会自动跳过", "version": 2, "author": "lume", "category": "audio" },
+    { "id": "kuwo", "name": "酷我音乐", "url": "kuwo.json", "description": "全曲主力：免费曲目给完整 128kbps mp3，带热歌榜/短视频热歌榜", "version": 2, "author": "lume", "category": "audio" },
+    { "id": "gd-netease", "name": "网易云（GD镜像）", "url": "gd-netease.json", "description": "搜索 + 320k / FLAC 无损直链，免费无 key", "version": 5, "author": "lume", "category": "audio" },
+    { "id": "gd-joox", "name": "JOOX（GD镜像）", "url": "gd-joox.json", "description": "搜索 + 320k / FLAC 无损直链，港台曲库偏多", "version": 5, "author": "lume", "category": "audio" },
+    { "id": "myfreemp3", "name": "MyFreeMP3 曲库", "url": "myfreemp3.json", "description": "只补曲库元数据，本身没有直链（metadataOnly）", "version": 1, "author": "lume", "category": "search" },
+    { "id": "migu", "name": "咪咕音乐（曲库索引）", "url": "migu.json", "description": "中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（metadataOnly），歌词也优先从这里取", "version": 1, "author": "lume", "category": "search" }
   ]
 }

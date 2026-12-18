@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/theme/coda_theme.dart';
 import '../../../core/performance/quality_budget.dart';
 import '../../../core/utils/responsive_layout.dart';
 import '../../../shared/widgets/music_cover_image.dart';
@@ -17,6 +18,7 @@ import '../../library/application/playlist_providers.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../../shared/widgets/song_action_sheet.dart';
 import '../../../shared/services/amll_toggle_service.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import 'widgets/lyric_scroll_view.dart';
 import 'widgets/amll_lyric_player.dart';
 import 'widgets/play_queue_sheet.dart';
@@ -223,10 +225,11 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
                         ),
                       ),
                       _PlayerSongInfo(),
+                      const SizedBox(height: CodaSpacing.component),
                       _PlayerProgressBar(),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: CodaSpacing.component),
                       _PlayerControls(onQueue: _openPlayQueue),
-                      SizedBox(height: 16),
+                      const SizedBox(height: CodaSpacing.largeSection),
                     ],
                   );
                 },
@@ -496,18 +499,24 @@ class _PlayerHeader extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: onBack,
-            icon: Icon(Icons.keyboard_arrow_down, size: compact ? 24 : 28),
-            color: Colors.white.withValues(alpha: 0.6),
-            padding: compact ? EdgeInsets.zero : null,
-            constraints: compact
-                ? const BoxConstraints.tightFor(width: 32, height: 32)
-                : null,
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
+          if (compact)
+            IconButton(
+              onPressed: onBack,
+              icon: const Icon(Icons.keyboard_arrow_down, size: 24),
+              color: Colors.white.withValues(alpha: 0.6),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.05),
+              ),
+            )
+          else
+            CodaGlassIconButton(
+              icon: Icons.keyboard_arrow_down,
+              size: 40,
+              iconColor: Colors.white.withValues(alpha: 0.85),
+              onTap: onBack,
             ),
-          ),
           const Spacer(),
           Text(
             modeTitle,
@@ -518,21 +527,27 @@ class _PlayerHeader extends ConsumerWidget {
             ),
           ),
           const Spacer(),
-          IconButton(
-            onPressed: onTogglePage,
-            icon: Icon(
-              currentPage == 0 ? Icons.lyrics : Icons.album,
-              size: compact ? 18 : 20,
+          if (compact)
+            IconButton(
+              onPressed: onTogglePage,
+              icon: Icon(
+                currentPage == 0 ? Icons.lyrics : Icons.album,
+                size: 18,
+              ),
+              color: Colors.white.withValues(alpha: 0.6),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white.withValues(alpha: 0.05),
+              ),
+            )
+          else
+            CodaGlassIconButton(
+              icon: currentPage == 0 ? Icons.lyrics : Icons.album,
+              size: 40,
+              iconColor: Colors.white.withValues(alpha: 0.85),
+              onTap: onTogglePage,
             ),
-            color: Colors.white.withValues(alpha: 0.6),
-            padding: compact ? EdgeInsets.zero : null,
-            constraints: compact
-                ? const BoxConstraints.tightFor(width: 32, height: 32)
-                : null,
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
-            ),
-          ),
         ],
       ),
     );
@@ -563,7 +578,8 @@ class _PlayerCoverPage extends ConsumerWidget {
       data: (result) => result?.dominantColor,
     );
     final coverSize = this.coverSize ?? ResponsiveLayout.albumArtSize(context);
-    final radius = ResponsiveLayout.isTablet(context) ? 28.0 : 24.0;
+    // Coda：歌单/专辑大封面统一圆角 22（CodaRadius.cover）
+    final radius = CodaRadius.cover;
     final borderRadius = math.min(radius, coverSize * 0.12);
 
     return Center(
@@ -610,7 +626,8 @@ class _PlayerCoverPage extends ConsumerWidget {
       return Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0x4D6366F1), Color(0xFF1E1E2E)],
+            // Coda 主色渐变（accentGradient #F85B5B → #C92929）
+            colors: [Color(0xFFF85B5B), Color(0xFFC92929)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -648,7 +665,8 @@ class _PlayerCoverPage extends ConsumerWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0x4D6366F1), Color(0xFF1E1E2E)],
+          // Coda 主色渐变（accentGradient #F85B5B → #C92929）
+          colors: [Color(0xFFF85B5B), Color(0xFFC92929)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),

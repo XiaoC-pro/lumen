@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  static const Color primary = Color(0xFF1DB954);
-  static const Color primaryLight = Color(0xFF1ED760);
-  static const Color primaryDark = Color(0xFF158C3F);
+  // Coda 暖红主色（原 Spotify 绿 → Coda #EC4949）
+  static const Color primary = Color(0xFFEC4949);
+  static const Color primaryLight = Color(0xFFF85B5B);
+  static const Color primaryDark = Color(0xFFC92929);
 
-  static const Color accent = Color(0xFF1DB954);
-  static const Color accentLight = Color(0xFF1ED760);
+  static const Color accent = Color(0xFFEC4949);
+  static const Color accentLight = Color(0xFFF85B5B);
 
   static const Color background = Color(0xFF121212);
   static const Color surface = Color(0xFF282828);
@@ -27,7 +28,7 @@ class AppColors {
   static const Color disabled = Color(0xFF404040);
 
   static const Color miniPlayerBackground = Color(0xFF282828);
-  static const Color miniPlayerProgress = Color(0xFF1DB954);
+  static const Color miniPlayerProgress = Color(0xFFEC4949);
 
   static const Color coverShadow = Color(0x40000000);
 
@@ -44,13 +45,14 @@ class AppColors {
   static const Color glassShadow = Color(0x1A000000);
 
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [primary, primaryLight],
+    // Coda accentGradient: #F85B5B → #C92929
+    colors: [Color(0xFFF85B5B), Color(0xFFC92929)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient primaryGradientHorizontal = LinearGradient(
-    colors: [primary, primaryLight],
+    colors: [Color(0xFFF85B5B), Color(0xFFC92929)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );

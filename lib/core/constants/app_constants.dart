@@ -1,8 +1,8 @@
 abstract class AppConstants {
   AppConstants._();
 
-  static const String appName = 'Lume';
-  static const String appVersion = '6.6.6';
+  static const String appName = 'Lumen';
+  static const String appVersion = '1.0.1';
 
   static const int defaultPageSize = 30;
   static const int maxRetryCount = 3;
@@ -10,5 +10,5 @@ abstract class AppConstants {
   static const Duration receiveTimeout = Duration(seconds: 30);
 
   static const int maxDownloadConcurrent = 3;
-  static const String downloadDirName = 'MintMusic';
+  static const String downloadDirName = 'Lumen';
 }

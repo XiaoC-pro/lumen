@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../../library/application/playlist_providers.dart';
 import '../application/plugin_providers.dart';
 import '../application/v2/v2_plugin_service.dart';
@@ -140,10 +141,11 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
     final service = ref.read(v2PluginServiceProvider);
     final pluginName = service.manifestFor(pluginId)?.name ?? pluginId;
     final colors = ref.read(themeColorsProvider);
-    final granted = await showDialog<bool>(
+    final granted = await showCodaGlassDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text('插件权限请求', style: TextStyle(color: colors.textPrimary)),
         content: Text(
           '$pluginName 请求「$key」权限：\n$reason',
@@ -218,10 +220,11 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
   Future<bool> _showConfirm(Map<String, dynamic> data) async {
     if (!mounted) return false;
     final colors = ref.read(themeColorsProvider);
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: colors.surface,
+    return await showCodaGlassDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
             title: Text(data['title']?.toString() ?? '请确认',
                 style: TextStyle(color: colors.textPrimary)),
             content: Text(data['message']?.toString() ?? '',
@@ -321,7 +324,7 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
       });
       return;
     }
-    showDialog<void>(
+    showCodaGlassDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (ctx) {
@@ -369,7 +372,7 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
         .create(title, request.data['cancellable'] == true);
     service.respondUiRequest(request.id, {'id': id});
     if (!mounted) return;
-    showDialog<void>(
+    showCodaGlassDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) {
@@ -429,7 +432,7 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
     final colors = ref.read(themeColorsProvider);
     var selectedId = importers.first.id;
     final controller = TextEditingController(text: initialValue);
-    return showDialog<_ImporterInput>(
+    return showCodaGlassDialog<_ImporterInput>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
@@ -438,7 +441,8 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
                   .firstOrNull ??
               importers.first;
           return Dialog(
-            backgroundColor: colors.surface,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.lg),
             ),
@@ -641,10 +645,11 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
     if (!mounted) return null;
     final playlists = ref.read(playlistsProvider).valueOrNull ?? const [];
     final colors = ref.read(themeColorsProvider);
-    final choice = await showDialog<String>(
+    final choice = await showCodaGlassDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text('选择目标歌单', style: TextStyle(color: colors.textPrimary)),
         children: [
           SimpleDialogOption(
@@ -689,10 +694,11 @@ class _PluginUiBridgeState extends ConsumerState<PluginUiBridge> {
   Future<String?> _showNewPlaylistDialog(String? suggestedName) async {
     final controller = TextEditingController(text: suggestedName ?? '导入歌单');
     final colors = ref.read(themeColorsProvider);
-    return showDialog<String>(
+    return showCodaGlassDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text('新建歌单', style: TextStyle(color: colors.textPrimary)),
         content: TextField(
           controller: controller,
@@ -772,7 +778,8 @@ class _PluginProgressDialog extends ConsumerWidget {
     final entry = ref.watch(pluginProgressProvider).entries[id];
     final colors = ref.watch(themeColorsProvider);
     return AlertDialog(
-      backgroundColor: colors.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       title: Text(entry?.title ?? '正在处理',
           style: TextStyle(color: colors.textPrimary)),
       content: SizedBox(

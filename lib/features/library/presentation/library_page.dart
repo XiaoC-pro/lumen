@@ -11,6 +11,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/responsive_layout.dart';
 import '../../../shared/widgets/music_cover_image.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/playlist_providers.dart';
 import '../../player/application/playback_controller.dart';
 import '../../plugin/application/plugin_providers.dart';
@@ -422,10 +423,11 @@ class LibraryPage extends ConsumerWidget {
   ) {
     final controller = TextEditingController();
     final descController = TextEditingController();
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('新建歌单'), style: TextStyle(color: colors.textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -495,10 +497,11 @@ class LibraryPage extends ConsumerWidget {
   ) {
     final controller = TextEditingController(text: playlist.name);
     final descController = TextEditingController(text: playlist.description);
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('编辑歌单'), style: TextStyle(color: colors.textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -568,10 +571,11 @@ class LibraryPage extends ConsumerWidget {
     WidgetRef ref,
     local_playlist.Playlist playlist,
   ) {
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('删除歌单'), style: TextStyle(color: colors.textPrimary)),
         content: Text(
           context.tr('确定要删除"${playlist.name}"吗？此操作不可撤销。'),
@@ -601,10 +605,11 @@ class LibraryPage extends ConsumerWidget {
   ) {
     final pluginMenus = ref.read(v2PluginServiceProvider).playlistImportMenus;
     final maxHeight = MediaQuery.of(context).size.height * 0.8;
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
@@ -841,10 +846,11 @@ class LibraryPage extends ConsumerWidget {
     }
 
     final controller = TextEditingController();
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
@@ -1022,10 +1028,11 @@ class LibraryPage extends ConsumerWidget {
     WidgetRef ref,
   ) async {
     final controller = TextEditingController();
-    final input = await showDialog<String>(
+    final input = await showCodaGlassDialog<String>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),

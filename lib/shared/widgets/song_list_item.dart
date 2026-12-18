@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../core/l10n/l10n.dart';
+import '../../core/theme/coda_theme.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../features/player/domain/models/song.dart';
@@ -10,7 +11,8 @@ import '../../features/plugin/application/plugin_providers.dart';
 import 'song_action_sheet.dart';
 
 class SongListItem extends ConsumerWidget {
-  static const double itemExtent = 60;
+  // Coda TrackList：行高 64（dense 56）
+  static const double itemExtent = 64;
 
   final Song song;
   final int? index;
@@ -76,13 +78,18 @@ class SongListItem extends ConsumerWidget {
     return InkWell(
       onTap: effectiveTap,
       onLongPress: onLongPress,
+      // Coda RowHighlightPressFeedback：按压 primary 8% 圆角 8
+      borderRadius: BorderRadius.circular(CodaRadius.standard),
+      splashColor: colors.primary.withValues(alpha: 0.08),
+      highlightColor: colors.primary.withValues(alpha: 0.08),
       child: Container(
         color: selected
             ? colors.primary.withValues(alpha: 0.08)
             : Colors.transparent,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+            // Coda TrackList：水平内边距 12
+            horizontal: CodaSpacing.small,
             vertical: AppSpacing.sm,
           ),
           child: Row(
@@ -156,13 +163,14 @@ class SongListItem extends ConsumerWidget {
     );
   }
 
-  Widget _buildCoverPlaceholder(ThemeColors colors) {
+Widget _buildCoverPlaceholder(ThemeColors colors) {
     return Container(
-      width: 44,
-      height: 44,
+      // Coda TrackList：封面 48（dense 44）
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         color: colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(CodaRadius.standard),
       ),
       child: Icon(Icons.music_note, size: 20, color: colors.primary),
     );
@@ -209,16 +217,22 @@ class SongListItem extends ConsumerWidget {
 
     return Container(
       margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       decoration: BoxDecoration(
-        color: _getQualityColor(quality).withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(2),
+        // Coda VIPBadge：胶囊形 + 品牌色细描边。
+        color: _getQualityColor(quality).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: _getQualityColor(quality).withValues(alpha: 0.45),
+          width: 0.5,
+        ),
       ),
       child: Text(
         context.tr(quality),
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 10.5,
           fontWeight: FontWeight.w600,
+          letterSpacing: 0.3,
           color: _getQualityColor(quality),
         ),
       ),
@@ -413,18 +427,18 @@ class _SongCoverState extends State<_SongCover> {
     }
 
     return Container(
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         color: widget.colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(CodaRadius.standard),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(CodaRadius.standard),
         child: CachedNetworkImage(
           imageUrl: url,
-          width: 44,
-          height: 44,
+          width: 48,
+          height: 48,
           fit: BoxFit.cover,
           memCacheWidth: 132,
           memCacheHeight: 132,
@@ -445,13 +459,13 @@ class _SongCoverState extends State<_SongCover> {
     );
   }
 
-  Widget _buildPlaceholder() {
+Widget _buildPlaceholder() {
     return Container(
-      width: 44,
-      height: 44,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         color: widget.colors.surfaceVariant,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(CodaRadius.standard),
       ),
       child: Icon(Icons.music_note, size: 20, color: widget.colors.primary),
     );

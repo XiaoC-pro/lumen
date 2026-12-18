@@ -116,13 +116,30 @@ class _FakeV3Host extends V3PluginHost {
   }
 }
 
+Future<bool> hasNode() async {
+  try {
+    final node = await Process.run('node', ['--version']);
+    return node.exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
+  final bool nodeAvailable = () {
+    try {
+      return Process.runSync('node', ['--version']).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }();
+  final nodeSkip = nodeAvailable ? null : '当前环境没有 node，跳过 JS 校验';
+
   group('v2 受控模块入口 ctx.modules', () {
     late Directory dir;
 
     setUp(() async {
-      final node = await Process.run('node', ['--version']);
-      if (node.exitCode != 0) {
+      if (!await hasNode()) {
         markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
       }
       dir = await Directory.systemTemp.createTemp('mintmusic-v2-modules');
@@ -133,6 +150,10 @@ void main() {
     });
 
     Future<dynamic> runNode(String script) async {
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+        return null;
+      }
       final file = File('${dir.path}/script.js');
       await file.writeAsString(script);
       final result = await Process.run(
@@ -219,7 +240,7 @@ console.log(JSON.stringify({
       expect(result['contextExposed'], isTrue);
       expect(result['cryptoReachable'], isTrue);
     });
-  });
+  }, skip: nodeSkip);
 
   group('v3 entries 宿主能力', () {
     late Directory dir;
@@ -231,8 +252,7 @@ console.log(JSON.stringify({
     );
 
     setUp(() async {
-      final node = await Process.run('node', ['--version']);
-      if (node.exitCode != 0) {
+      if (!await hasNode()) {
         markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
       }
       dir = await Directory.systemTemp.createTemp('mintmusic-v3-entries');
@@ -243,6 +263,10 @@ console.log(JSON.stringify({
     });
 
     Future<dynamic> runNode(String script) async {
+      if (!await hasNode()) {
+        markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+        return null;
+      }
       await File('${dir.path}/bootstrap.js').writeAsString(V2Prelude.bootstrap());
       await File('${dir.path}/activation.js').writeAsString(activation);
       final file = File('${dir.path}/script.js');
@@ -304,7 +328,7 @@ ctx.entries.invalidate().then(function (value) {
       expect((selection as Map<String, dynamic>)['selectedSource'], isNull);
       expect(selection['selectedProvider'], isNull);
     });
-  });
+  }, skip: nodeSkip);
 
   group('v3 插件音质声明', () {
     test('V3PluginHost.qualitiesFor 返回清单声明的音质', () {

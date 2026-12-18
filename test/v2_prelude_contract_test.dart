@@ -6,12 +6,30 @@ import 'package:mintmusic/features/plugin/application/v2/v2_plugin_service.dart'
 import 'package:mintmusic/features/plugin/platform/v2_prelude.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Future<bool> hasNode() async {
+  try {
+    final node = await Process.run('node', ['--version']);
+    return node.exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
+  final bool nodeAvailable = () {
+    try {
+      return Process.runSync('node', ['--version']).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }();
+  final nodeSkip = nodeAvailable ? null : '当前环境没有 node，跳过 JS 校验';
+
+  group('v2 prelude contract', () {
   late Directory dir;
 
   setUp(() async {
-    final node = await Process.run('node', ['--version']);
-    if (node.exitCode != 0) markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+    if (!await hasNode()) markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
     dir = await Directory.systemTemp.createTemp('mintmusic-v2-contract');
   });
 
@@ -20,6 +38,10 @@ void main() {
   });
 
   Future<dynamic> runNode(String script) async {
+    if (!await hasNode()) {
+      markTestSkipped('当前环境没有 node，跳过 JS 契约校验');
+      return null;
+    }
     final file = File('${dir.path}/script.js');
     await file.writeAsString(script);
     final result = await Process.run(
@@ -389,4 +411,5 @@ console.log(JSON.stringify({
     expect(out['sample'], out['sampleNode']);
     expect(out['empty'], '');
   });
+  }, skip: nodeSkip);
 }

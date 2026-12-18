@@ -24,6 +24,7 @@ class LumeSourceRule {
     this.version = 1,
     this.author = '',
     this.kind = RuleKind.api,
+    this.category = LumeSourceCategory.audio,
     this.headers = const {},
     this.vars = const {},
     this.coverTemplate = '',
@@ -34,6 +35,7 @@ class LumeSourceRule {
     this.weight = 0,
     this.jsonLoose = false,
     this.qualityMap = const {},
+    this.lyric = const RuleLyric(),
   });
 
   /// 所有 Lume 规则源的 sourceId 都以这个前缀开头，避免和 LX/Ceru 插件撞车。
@@ -45,6 +47,11 @@ class LumeSourceRule {
   final int version;
   final String author;
   final RuleKind kind;
+
+  /// 源的用途分类。聚合层按分类决定这个源参与哪条链路：
+  /// 音频源进搜索/播放，搜索源只进搜索结果，歌词源只在歌词兜底时用，
+  /// 榜单源上首页货架，歌手页源进歌手页聚合。
+  final LumeSourceCategory category;
   final Map<String, String> headers;
 
   /// 规则级变量，比如 `{"source": "netease"}`，会在模板里替换 `{source}`。
@@ -78,6 +85,11 @@ class LumeSourceRule {
   /// 播放地址模板里用 `{quality}` 引用。
   final Map<String, String> qualityMap;
 
+  /// 歌词段（歌词源专用）：描述怎么按「歌名 歌手」搜歌词、
+  /// 原文（lrc）与翻译（tlyric）分别在响应的哪个字段。
+  /// 老规则没有这段时为空。
+  final RuleLyric lyric;
+
   String get sourceId => '$idPrefix$id';
 
   static LumeSourceRule? tryParse(String raw) {
@@ -110,6 +122,10 @@ class LumeSourceRule {
           : int.tryParse(json['version']?.toString() ?? '') ?? 1,
       author: json['author']?.toString() ?? '',
       kind: RuleKind.parse(json['kind']?.toString()),
+      category: LumeSourceCategory.parse(
+        json['category']?.toString(),
+        legacy: json,
+      ),
       headers: _stringMap(json['headers']),
       vars: _stringMap(json['vars']),
       coverTemplate: json['cover']?.toString() ?? '',
@@ -131,6 +147,9 @@ class LumeSourceRule {
           : int.tryParse(json['weight']?.toString() ?? '') ?? 0,
       jsonLoose: json['jsonLoose'] is bool ? json['jsonLoose'] as bool : false,
       qualityMap: _stringMap(json['qualityMap']),
+      lyric: json['lyric'] is Map
+          ? RuleLyric.fromJson(Map<String, dynamic>.from(json['lyric'] as Map))
+          : const RuleLyric(),
     );
   }
 
@@ -141,6 +160,7 @@ class LumeSourceRule {
     'version': version,
     if (author.isNotEmpty) 'author': author,
     'kind': kind.wireName,
+    'category': category.wireName,
     if (headers.isNotEmpty) 'headers': headers,
     if (vars.isNotEmpty) 'vars': vars,
     if (coverTemplate.isNotEmpty) 'cover': coverTemplate,
@@ -149,6 +169,7 @@ class LumeSourceRule {
     if (weight != 0) 'weight': weight,
     if (jsonLoose) 'jsonLoose': true,
     if (qualityMap.isNotEmpty) 'qualityMap': qualityMap,
+    if (lyric.url.isNotEmpty) 'lyric': lyric.toJson(),
     if (charts.isNotEmpty)
       'charts': charts.map((chart) => chart.toJson()).toList(growable: false),
     'enabled': enabled,
@@ -156,13 +177,14 @@ class LumeSourceRule {
     'play': play.toJson(),
   };
 
-  LumeSourceRule copyWith({bool? enabled}) => LumeSourceRule(
+  LumeSourceRule copyWith({bool? enabled, LumeSourceCategory? category}) => LumeSourceRule(
     id: id,
     name: name,
     description: description,
     version: version,
     author: author,
     kind: kind,
+    category: category ?? this.category,
     headers: headers,
     vars: vars,
     coverTemplate: coverTemplate,
@@ -175,6 +197,7 @@ class LumeSourceRule {
     weight: weight,
     jsonLoose: jsonLoose,
     qualityMap: qualityMap,
+    lyric: lyric,
   );
 
   static Map<String, String> _stringMap(Object? raw) {
@@ -201,6 +224,99 @@ class LumeSourceRule {
     final single = raw.toString();
     return single.isEmpty ? const [] : [single];
   }
+}
+
+/// 源的用途分类。
+enum LumeSourceCategory {
+  /// 音频源：能搜、能解析直链，进搜索结果与播放解析。
+  audio,
+
+  /// 搜索源：绑定搜索结果显示哪些来源（相同项仍会合并）。
+  search,
+
+  /// 歌词源：按「歌名 歌手」搜歌词与翻译，只在歌词兜底链路里用。
+  lyric,
+
+  /// 推荐榜单源：提供 `charts` 货架，上首页推荐位。
+  chart,
+
+  /// 歌手页源：参与歌手页的聚合搜索。
+  artist;
+
+  String get wireName => name;
+
+  String get label => switch (this) {
+    LumeSourceCategory.audio => '音频源',
+    LumeSourceCategory.search => '搜索源',
+    LumeSourceCategory.lyric => '歌词源',
+    LumeSourceCategory.chart => '推荐榜单源',
+    LumeSourceCategory.artist => '歌手页源',
+  };
+
+  static LumeSourceCategory parse(String? value, {Map? legacy}) {
+    switch (value) {
+      case 'audio':
+        return LumeSourceCategory.audio;
+      case 'search':
+        return LumeSourceCategory.search;
+      case 'lyric':
+        return LumeSourceCategory.lyric;
+      case 'chart':
+        return LumeSourceCategory.chart;
+      case 'artist':
+        return LumeSourceCategory.artist;
+    }
+    // 老规则没有 category 字段：按内容推断，保证存量规则行为不变。
+    if (legacy != null) {
+      if (legacy['lyric'] is Map) return LumeSourceCategory.lyric;
+      final metadataOnly = legacy['metadataOnly'];
+      if (metadataOnly is bool && metadataOnly) {
+        final charts = legacy['charts'];
+        if (charts is List && charts.isNotEmpty) {
+          // 网易云榜单镜像这类：只供货架内容不供直链 → 榜单源。
+          return LumeSourceCategory.chart;
+        }
+        return LumeSourceCategory.search;
+      }
+    }
+    return LumeSourceCategory.audio;
+  }
+}
+
+/// 歌词段。`items` 为空表示响应本身就是数组；`fields.lrc` / `fields.tlyric`
+/// 写 JSON 路径（`lrc.lyric` 这种）。
+class RuleLyric {
+  const RuleLyric({
+    this.url = '',
+    this.method = 'GET',
+    this.body = '',
+    this.items = '',
+    this.fields = const {},
+  });
+
+  final String url;
+  final String method;
+  final String body;
+  final String items;
+  final Map<String, String> fields;
+
+  bool get isEmpty => url.isEmpty;
+
+  factory RuleLyric.fromJson(Map<String, dynamic> json) => RuleLyric(
+    url: json['url']?.toString() ?? '',
+    method: (json['method']?.toString() ?? 'GET').toUpperCase(),
+    body: json['body']?.toString() ?? '',
+    items: json['items']?.toString() ?? '',
+    fields: LumeSourceRule._stringMap(json['fields']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'url': url,
+    if (method != 'GET') 'method': method,
+    if (body.isNotEmpty) 'body': body,
+    if (items.isNotEmpty) 'items': items,
+    if (fields.isNotEmpty) 'fields': fields,
+  };
 }
 
 /// 一条榜单货架（首页「推荐」用）。字段映射写法和 [RuleSearch.fields] 一样。

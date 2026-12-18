@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n.dart';
+import '../../lume_sources/application/lume_aggregator.dart';
 import '../domain/models/song.dart';
 import '../../plugin/application/music_source_manager.dart';
 import 'string_similarity.dart';
@@ -85,9 +86,15 @@ class AutoSwitchSourceService {
     //   score = nameScore * 0.6 + singerScore * 0.4
     //   duration diff <= 5s → +0.2, diff > 40s → -0.3
     //   filter: score > 0.6
+    // 版本闸门：Live / 伴奏 / 重录 / Remix 变体不与原曲互为换源候选；
+    // 翻译括号不算版本（signature 同为空），不影响跨源匹配。
+    final wantVersion = LumeAggregator.versionSignature(originalSong.title);
     final ranked =
         results
             .map((item) {
+              if (LumeAggregator.versionSignature(item.title) != wantVersion) {
+                return _ScoredSong(item, -1);
+              }
               final nameScore = strSim(item.title, originalSong.title);
               final singerScore = strSim(item.artist, originalSong.artist);
               var score = nameScore * 0.6 + singerScore * 0.4;

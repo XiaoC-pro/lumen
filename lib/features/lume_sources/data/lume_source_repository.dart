@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/services.dart' show AssetManifest, rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../player/domain/models/song.dart';
@@ -9,13 +8,15 @@ import '../application/lume_aggregator.dart';
 import '../domain/lume_source_rule.dart';
 import 'lume_source_engine.dart';
 
-/// 规则源的本地仓库：规则 JSON 存在 SharedPreferences 里，首次启动从内置
-/// assets 播种一份（和 Kazumi 预置规则包一个意思）。
+/// 规则源的本地仓库：规则 JSON 存在 SharedPreferences 里。
+/// 应用不内置任何规则源（合规要求）：用户自己在「音乐源规则」页
+/// 填镜像地址从仓库整份拉取，或用「+链接」装单条规则。
 class LumeSourceStore {
   LumeSourceStore(this._prefs, this._rules);
 
-  static const String _storageKey = 'lume.sources.v1';
-  static const String _seededKey = 'lume.sources.seeded.v1';
+  // v1 曾在首启从 assets/lume_sources 播种内置规则；因合规要求 v2 起改为
+  // 空仓库起步，key 换名让所有老用户也拿到干净的空状态。
+  static const String _storageKey = 'lume.sources.v2';
 
   final SharedPreferences _prefs;
   final List<LumeSourceRule> _rules;
@@ -24,6 +25,16 @@ class LumeSourceStore {
 
   List<LumeSourceRule> get enabledRules =>
       _rules.where((rule) => rule.enabled).toList(growable: false);
+
+  /// 某个分类下的全部规则（含停用的，管理页按分类展示用）。
+  List<LumeSourceRule> rulesInCategory(LumeSourceCategory category) =>
+      _rules.where((rule) => rule.category == category).toList(growable: false);
+
+  /// 某个分类下已启用的规则。
+  List<LumeSourceRule> enabledRulesInCategory(LumeSourceCategory category) =>
+      _rules
+          .where((rule) => rule.enabled && rule.category == category)
+          .toList(growable: false);
 
   static Future<LumeSourceStore> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -45,52 +56,7 @@ class LumeSourceStore {
         }
       } catch (_) {}
     }
-    final seeded =
-        prefs.getBool(_seededKey) ?? false; // 第一次启动：全部播种；之后每次启动：只补「新版才加进来的内置源」，
-    // 用户改过的启用状态和自建源都不动。
-    var added = false;
-    final builtins = await _loadBuiltinRules();
-    if (!seeded) {
-      rules.addAll(builtins);
-      await prefs.setBool(_seededKey, true);
-      added = true;
-    } else {
-      final indexById = <String, int>{
-        for (var i = 0; i < rules.length; i++) rules[i].id: i,
-      };
-      for (final rule in builtins) {
-        final index = indexById[rule.id];
-        if (index == null) {
-          indexById[rule.id] = rules.length;
-          rules.add(rule);
-          added = true;
-        } else if (rule.version > rules[index].version) {
-          // 内置规则升级：替换规则内容，保留用户手动设置的启用状态。
-          rules[index] = rule.copyWith(enabled: rules[index].enabled);
-          added = true;
-        }
-      }
-    }
-    // 老版本内置过官方直链源（网易云官方 outer、iTunes 试听），听歌改用
-    // 酷我/酷狗这些非官方音源后，首次升级时把它们关掉一次；之后用户手动
-    // 再打开就保持用户的选择。
-    const deprecatedOfficialIds = <String>{
-      'netease-open',
-      'netease-outer',
-      'itunes-cn',
-    };
-    const migratedKey = 'lume.sources.officialOff.v1';
-    if (!(prefs.getBool(migratedKey) ?? false)) {
-      for (var i = 0; i < rules.length; i++) {
-        if (deprecatedOfficialIds.contains(rules[i].id) && rules[i].enabled) {
-          rules[i] = rules[i].copyWith(enabled: false);
-          added = true;
-        }
-      }
-      await prefs.setBool(migratedKey, true);
-    }
     final store = LumeSourceStore(prefs, _dedupe(rules));
-    if (added) await store.persist();
     return store;
   }
 
@@ -143,28 +109,6 @@ class LumeSourceStore {
     return null;
   }
 
-  static Future<List<LumeSourceRule>> _loadBuiltinRules() async {
-    final rules = <LumeSourceRule>[];
-    try {
-      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-      final paths =
-          manifest
-              .listAssets()
-              .where(
-                (path) =>
-                    path.startsWith('assets/lume_sources/') &&
-                    path.endsWith('.json'),
-              )
-              .toList()
-            ..sort();
-      for (final path in paths) {
-        final raw = await rootBundle.loadString(path);
-        final rule = LumeSourceRule.tryParse(raw);
-        if (rule != null) rules.add(rule);
-      }
-    } catch (_) {}
-    return rules;
-  }
 }
 
 /// 规则源的全局运行时。
@@ -243,9 +187,13 @@ class LumeRuleRuntime {
     int limit = 8,
     int max = 24,
   }) async {
-    // 只拿能给直链的源来比对；metadataOnly 的元数据源不参与（它的歌还是要走这些源放）。
+    // 只拿音频源来比对：给直链、进播放解析是音频源的职责，
+    // 搜索/歌词/榜单/歌手页源不参与换源竞速。
     final rules = store.enabledRules
-        .where((rule) => !rule.metadataOnly)
+        .where(
+          (rule) =>
+              rule.category == LumeSourceCategory.audio && !rule.metadataOnly,
+        )
         .toList(growable: false);
     if (rules.isEmpty) return const [];
     final keyword = searchKeyword(title, artist);
@@ -286,7 +234,10 @@ class LumeRuleRuntime {
     void Function(List<({Song song, int score})> matches)? onMatches,
   }) async {
     final rules = store.enabledRules
-        .where((rule) => !rule.metadataOnly)
+        .where(
+          (rule) =>
+              rule.category == LumeSourceCategory.audio && !rule.metadataOnly,
+        )
         .toList(growable: false);
     if (rules.isEmpty) return;
     final keyword = searchKeyword(title, artist);

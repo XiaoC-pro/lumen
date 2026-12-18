@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/settings_providers.dart';
 import '../data/update_service.dart';
 import '../domain/models/update_info.dart';
@@ -32,7 +33,7 @@ enum _UpdatePhase { idle, downloading, downloaded, permissionRequired }
 ///
 /// 支持应用内下载安装、进度展示，以及浏览器下载兜底。
 Future<void> showUpdateDialog(BuildContext context, UpdateInfo info) async {
-  await showDialog<void>(
+  await showCodaGlassDialog<void>(
     context: context,
     builder: (_) => _UpdateDialog(info: info, parentContext: context),
   );
@@ -203,7 +204,8 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog>
     final downloading = _phase == _UpdatePhase.downloading;
 
     return AlertDialog(
-      backgroundColor: colors.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       title: Row(
         children: [
           Icon(Icons.system_update_alt, color: colors.primary, size: 26),

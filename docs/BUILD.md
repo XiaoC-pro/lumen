@@ -65,13 +65,11 @@ pwsh -ExecutionPolicy Bypass -File D:\apps\deepseekWJ\purge\lume\toolchain\build
 ## 5. 产物
 
 ```
-D:\apps\Dapps\lume\Lume-1.0.0-arm64-v8a.apk    51.6 MB   ← 绝大多数手机装这个
-D:\apps\Dapps\lume\Lume-1.0.0-armeabi-v7a.apk  43.9 MB   ← 老 32 位机
-D:\apps\Dapps\lume\Lume-1.0.0-x86_64.apk       54.6 MB   ← 模拟器
+dist/Lumen-<版本>-Android.apk   ← 通用 APK（CI 产物，覆盖全 ABI）
 ```
 
 签名：v2 scheme 已验证通过（`apksigner verify` → `Verifies`）。包名 `app.lume.music`，
-版本 1.0.0 (versionCode 2001)，应用名 `Lume`。
+版本 1.0.0，应用名 `Lumen`。
 
 ## 6. iOS
 

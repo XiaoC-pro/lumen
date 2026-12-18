@@ -1,11 +1,11 @@
 {
-    "name": "mintmusic",
-    "short_name": "mintmusic",
+    "name": "Lumen",
+    "short_name": "Lumen",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Lumen · 听歌播放器",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

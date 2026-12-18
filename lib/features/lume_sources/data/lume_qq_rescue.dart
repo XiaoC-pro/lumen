@@ -37,7 +37,11 @@ class LumeQqRescue {
     final title = song.title.trim();
     if (title.isEmpty) return null;
 
-    final cacheKey = '${LumeAggregator.baseTitle(title)}|${song.artist.trim()}';
+    // 缓存键必须带版本签名：否则《X（Live）》命中《X》的缓存 mid，
+    // 兜底解析会拿错版本。
+    final cacheKey =
+        '${LumeAggregator.baseTitle(title)}|'
+        '${LumeAggregator.versionSignature(title)}|${song.artist.trim()}';
     final cachedMid = _midCache[cacheKey];
     if (cachedMid != null) {
       final url = await _resolveMid(cachedMid);

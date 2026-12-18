@@ -192,7 +192,8 @@ class _PluginSurfaceDialogState extends ConsumerState<PluginSurfaceDialog> {
     final width = requested.clamp(300.0, maxWidth > 300 ? maxWidth : 300.0);
     final height = (screenHeight * 0.78).clamp(360.0, 720.0);
     return Dialog(
-      backgroundColor: colors.surface,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),

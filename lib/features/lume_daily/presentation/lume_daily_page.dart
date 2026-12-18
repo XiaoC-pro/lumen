@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,7 +9,7 @@ import '../../lume_sources/presentation/widgets/lume_song_tile.dart';
 import '../application/lume_daily_providers.dart';
 import '../data/lume_account_store.dart';
 
-/// 「Lume 推荐」：把已登录平台的个人每日推荐合并到一份列表。
+/// 「Lumen 推荐」：把已登录平台的个人每日推荐合并到一份列表。
 class LumeDailyPage extends ConsumerWidget {
   const LumeDailyPage({super.key});
 
@@ -27,7 +27,7 @@ class LumeDailyPage extends ConsumerWidget {
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),
         title: Text(
-          'Lume 推荐',
+          'Lumen 推荐',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,

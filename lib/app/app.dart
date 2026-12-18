@@ -7,6 +7,7 @@ import '../shared/services/cover_cache_service.dart';
 import '../shared/widgets/music_cover_image.dart';
 import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
+import '../shared/widgets/coda_glass.dart';
 import '../core/theme/theme_provider.dart';
 import '../core/router/app_router.dart';
 import '../core/theme/system_brightness_sync.dart';
@@ -136,10 +137,11 @@ class _AppState extends ConsumerState<App> {
     if (!mounted) return;
     final colors = ref.read(themeColorsProvider);
 
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),

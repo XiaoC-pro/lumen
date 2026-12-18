@@ -13,7 +13,9 @@ import '../../../core/utils/scroll_locate.dart';
 import '../../../core/constants/app_routes.dart';
 import '../../../shared/widgets/song_action_sheet.dart';
 import '../../../shared/widgets/music_cover_image.dart';
+import '../../../shared/widgets/coda_cover_flow.dart';
 import '../../../shared/widgets/song_selection.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/local_providers.dart';
 import '../data/local_music_repository.dart';
 import '../../player/application/playback_controller.dart';
@@ -76,11 +78,12 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   void _showPermissionDialog() {
     final colors = ref.read(themeColorsProvider);
-    showDialog(
+    showCodaGlassDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('需要存储权限'), style: TextStyle(color: colors.textPrimary)),
         content: Text(
           context.tr('为了扫描本地音乐，薄荷音乐需要访问您设备上的音频文件。请授予权限后继续。'),
@@ -640,6 +643,21 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     }
 
     final selecting = _selection.isActive;
+    // Coda PhoneCoverFlow：手机横屏下列表页切全画布封面流。
+    // 多选模式与定位按钮只在普通列表下有意义，横屏保持纯封面流。
+    if (!selecting && ResponsiveLayout.isPhoneLandscape(context)) {
+      final currentSong = ref.read(playbackControllerProvider).currentSong;
+      final initialIndex = currentSong != null
+          ? songs.indexWhere((s) => s.id == currentSong.id)
+          : -1;
+      return CodaCoverFlow(
+        enabled: true,
+        songs: songs,
+        currentSong: currentSong,
+        initialIndex: initialIndex >= 0 ? initialIndex : 0,
+        onTapSong: _playSong,
+      );
+    }
     return Stack(
       children: [
         ListView.separated(
@@ -876,11 +894,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     final selected = _selectedSongs(songs);
     if (selected.isEmpty) return;
     final colors = ref.read(themeColorsProvider);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      useRootNavigator: true,
       builder: (context) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(
           context.tr('删除歌曲'),
           style: TextStyle(color: colors.textPrimary),
@@ -929,11 +947,8 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   void _showSongContextMenu(ThemeColors colors, Song song) {
     final songs = ref.read(localDisplaySongsProvider);
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      // 用根导航器弹出，避免弹窗被 AppShell 中悬浮的迷你播放器遮挡
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
       builder: (context) => SongActionSheet(
         song: song,
         playlistSongs: songs,
@@ -949,11 +964,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   Future<void> _confirmDeleteSong(Song song) async {
     final colors = ref.read(themeColorsProvider);
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCodaGlassDialog<bool>(
       context: context,
-      useRootNavigator: true,
       builder: (context) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('删除歌曲'), style: TextStyle(color: colors.textPrimary)),
         content: Text(
           context.tr('确定要删除「${song.title}」吗？\n此操作将从本地音乐库移除该歌曲。'),
@@ -1020,14 +1035,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   void _showMoreActions(ThemeColors colors, List<Song> songs) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         return Container(
           decoration: BoxDecoration(
-            color: colors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: SafeArea(
@@ -1077,11 +1089,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
   }
 
   void _confirmClearIndex(ThemeColors colors) {
-    showDialog(
+    showCodaGlassDialog(
       context: context,
-      useRootNavigator: true,
       builder: (context) => AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         title: Text(context.tr('确认清空'), style: TextStyle(color: colors.textPrimary)),
         content: Text(context.tr('将清空所有本地音乐索引，此操作不可恢复。'), style: TextStyle(color: colors.textSecondary)),
         actions: [
@@ -1346,15 +1358,12 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
   void _showAccurateMatch(ThemeColors colors, Song song) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         return Container(
           decoration: BoxDecoration(
-            color: colors.surface,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: SafeArea(
@@ -1524,11 +1533,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
   /// 精准匹配确认弹窗：展示封面预览、歌词预览，确认后保存到本地歌曲
   void _showMatchConfirmation(ThemeColors colors, Song original, Song candidate) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         return _MatchConfirmationSheet(
           original: original,
@@ -1543,14 +1550,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     playlistsAsync.when(
       data: (playlists) {
-        showModalBottomSheet(
+        showCodaGlassSheet(
           context: context,
-          useRootNavigator: true,
-          backgroundColor: Colors.transparent,
           builder: (context) {
             return Container(
               decoration: BoxDecoration(
-                color: colors.surface,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: SafeArea(
@@ -1625,17 +1629,14 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     if (!mounted) return;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
-    showModalBottomSheet(
+    showCodaGlassSheet(
       context: context,
-      useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return Container(
               decoration: BoxDecoration(
-                color: colors.surface,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: SafeArea(
@@ -2224,7 +2225,6 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
-        color: colors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: Column(
