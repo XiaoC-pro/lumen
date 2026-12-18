@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安全与隐私问题
-    url: https://github.com/XiaoC-pro/lume/security/policy
+    url: https://github.com/XiaoC-pro/lumen/security/policy
     about: 请先阅读安全政策，按要求私下反馈问题，不要在公开 Issue 中披露敏感细节。

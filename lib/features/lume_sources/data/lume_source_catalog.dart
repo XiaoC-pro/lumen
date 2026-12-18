@@ -33,9 +33,7 @@ class LumeCatalogEntry {
 
   factory LumeCatalogEntry.fromJson(Map<String, dynamic> json, Uri base) {
     final rawUrl = json['url']?.toString() ?? '';
-    final resolved = rawUrl.isEmpty
-        ? rawUrl
-        : base.resolve(rawUrl).toString();
+    final resolved = rawUrl.isEmpty ? rawUrl : base.resolve(rawUrl).toString();
     return LumeCatalogEntry(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '未命名源',
@@ -64,31 +62,33 @@ class LumeCatalogEntry {
 /// ```
 class LumeSourceCatalog {
   LumeSourceCatalog({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 20),
-                responseType: ResponseType.plain,
-                validateStatus: (status) => status != null && status < 500,
-                headers: const {
-                  'User-Agent':
-                      'Mozilla/5.0 (Linux; Android 14) Lumen/1.0 (+rules)',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 20),
+              responseType: ResponseType.plain,
+              validateStatus: (status) => status != null && status < 500,
+              headers: const {
+                'User-Agent':
+                    'Mozilla/5.0 (Linux; Android 14) Lumen/1.0 (+rules)',
+              },
+            ),
+          );
 
   final Dio _dio;
 
-  /// 默认镜像：jsDelivr → raw.githubusercontent → gh-proxy，按顺序试。
+  /// 默认镜像：gh-proxy → raw.githubusercontent → jsDelivr，按顺序试。
   ///
-  /// 指向本应用的官方规则仓库 XiaoC-pro/lume（docs/lume-sources/）。
+  /// 指向本应用的官方规则仓库 XiaoC-pro/lumen（docs/lume-sources/）。
   /// 应用不内置任何规则；这里是「用户自己从仓库拉取」的默认下载地址，
   /// 也可以在 App 里填自定义镜像，不用改代码。
   static const List<String> defaultMirrors = <String>[
-    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lume@main/docs/lume-sources/lume-sources.json',
-    'https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
-    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lume/main/docs/lume-sources/lume-sources.json',
+    'https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
+    'https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json',
+    // main 分支会被 CDN 缓存旧索引，兜底使用当前 release tag。
+    'https://cdn.jsdelivr.net/gh/XiaoC-pro/lumen@v1.0.2/docs/lume-sources/lume-sources.json',
   ];
 
   Future<String> _get(String url) async {
@@ -123,7 +123,10 @@ class LumeSourceCatalog {
           for (final item in list) {
             if (item is Map) {
               entries.add(
-                LumeCatalogEntry.fromJson(Map<String, dynamic>.from(item), base),
+                LumeCatalogEntry.fromJson(
+                  Map<String, dynamic>.from(item),
+                  base,
+                ),
               );
             }
           }

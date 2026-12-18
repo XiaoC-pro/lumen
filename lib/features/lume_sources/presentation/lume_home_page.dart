@@ -30,10 +30,12 @@ class LumeHomePage extends ConsumerWidget {
     final hasMiniPlayer =
         ref.watch(audioServiceReadyProvider) &&
         ref.watch(
-          playbackControllerProvider.select((state) => state.currentSong != null),
+          playbackControllerProvider.select(
+            (state) => state.currentSong != null,
+          ),
         );
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         // AppShell 通过 MediaQuery.padding.bottom 注入悬浮 chrome 的
         // clearance（底栏 82 / 底栏+迷你条 142），必须消费掉，
@@ -130,7 +132,7 @@ class LumeHomePage extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
             child: Text(
-              '还没有可用的推荐货架。\n源规则里的 charts 段会出现在这里。',
+              '还没有可用的推荐榜单。\n前往「扩展 → 音乐源规则 → 榜单源」添加榜单源。',
               style: TextStyle(color: colors.textSecondary, height: 1.6),
             ),
           ),
@@ -138,14 +140,17 @@ class LumeHomePage extends ConsumerWidget {
       ];
     }
     final first = shelves.first;
-    // 列表区：多源出「多榜单推荐」，单源保持原样展示那个榜单。
+    // 按榜单「源」而不是按单个榜单计数：只添加一个源时（哪怕该源自带
+    // 热歌/新歌/飙升多个榜），仍只展示一个榜单的 10 首；添加了两个及
+    // 以上源时，才跨全部已启用的榜单统计出现次数，生成「多榜单推荐」。
+    final sourceCount = shelves.map((shelf) => shelf.ruleId).toSet().length;
     final List<Song> listSongs;
     final String sectionTitle;
-    if (shelves.length > 1) {
+    if (sourceCount > 1) {
       listSongs = _mergedTopSongs(shelves, 10);
       sectionTitle = '多榜单推荐';
     } else {
-      listSongs = first.songs;
+      listSongs = first.songs.take(10).toList(growable: false);
       sectionTitle = first.title;
     }
     return [
@@ -197,9 +202,7 @@ class LumeHomePage extends ConsumerWidget {
         if (byCount != 0) return byCount;
         return firstSeen[a]!.compareTo(firstSeen[b]!);
       });
-    return [
-      for (final key in ranked.take(limit)) representative[key]!,
-    ];
+    return [for (final key in ranked.take(limit)) representative[key]!];
   }
 
   /// 「专属精选推荐」：Lumen 日推大卡 + 每个榜单一张渐变大卡。
@@ -268,56 +271,56 @@ class LumeHomePage extends ConsumerWidget {
   ) {
     final tiles =
         <({String label, IconData icon, String route, int colorIndex})>[
-      if (showLumeDaily)
-        (
-          label: 'Lumen推荐',
-          icon: Icons.auto_awesome_rounded,
-          route: AppRoutes.lumeDaily,
-          colorIndex: 0,
-        ),
-      (
-        label: '识曲',
-        icon: Icons.graphic_eq_rounded,
-        route: AppRoutes.recognize,
-        colorIndex: 2,
-      ),
-      (
-        label: '一起听',
-        icon: Icons.groups_rounded,
-        route: AppRoutes.together,
-        colorIndex: 1,
-      ),
-      (
-        label: '本地音乐',
-        icon: Icons.library_music_rounded,
-        route: AppRoutes.local,
-        colorIndex: 3,
-      ),
-      (
-        label: '下载管理',
-        icon: Icons.download_rounded,
-        route: AppRoutes.download,
-        colorIndex: 5,
-      ),
-      (
-        label: '最近播放',
-        icon: Icons.history_rounded,
-        route: AppRoutes.recentlyPlayed,
-        colorIndex: 4,
-      ),
-      (
-        label: '我的音乐库',
-        icon: Icons.queue_music_rounded,
-        route: AppRoutes.library,
-        colorIndex: 6,
-      ),
-      (
-        label: '音源管理',
-        icon: Icons.extension_rounded,
-        route: AppRoutes.lumeSources,
-        colorIndex: 8,
-      ),
-    ];
+          if (showLumeDaily)
+            (
+              label: 'Lumen推荐',
+              icon: Icons.auto_awesome_rounded,
+              route: AppRoutes.lumeDaily,
+              colorIndex: 0,
+            ),
+          (
+            label: '识曲',
+            icon: Icons.graphic_eq_rounded,
+            route: AppRoutes.recognize,
+            colorIndex: 2,
+          ),
+          (
+            label: '一起听',
+            icon: Icons.groups_rounded,
+            route: AppRoutes.together,
+            colorIndex: 1,
+          ),
+          (
+            label: '本地音乐',
+            icon: Icons.library_music_rounded,
+            route: AppRoutes.local,
+            colorIndex: 3,
+          ),
+          (
+            label: '下载管理',
+            icon: Icons.download_rounded,
+            route: AppRoutes.download,
+            colorIndex: 5,
+          ),
+          (
+            label: '最近播放',
+            icon: Icons.history_rounded,
+            route: AppRoutes.recentlyPlayed,
+            colorIndex: 4,
+          ),
+          (
+            label: '我的音乐库',
+            icon: Icons.queue_music_rounded,
+            route: AppRoutes.library,
+            colorIndex: 6,
+          ),
+          (
+            label: '音源管理',
+            icon: Icons.extension_rounded,
+            route: AppRoutes.lumeSources,
+            colorIndex: 8,
+          ),
+        ];
     return [
       SliverToBoxAdapter(
         child: CodaSectionHeader(title: '听歌模式', colors: colors),
@@ -366,9 +369,9 @@ class LumeHomePage extends ConsumerWidget {
                 subtitle: shelves[i].songs.isEmpty
                     ? '点击查看完整榜单'
                     : shelves[i].songs
-                        .take(2)
-                        .map((s) => '${s.title} - ${s.artist}')
-                        .join(' / '),
+                          .take(2)
+                          .map((s) => '${s.title} - ${s.artist}')
+                          .join(' / '),
                 onTap: () => context.push(
                   '${AppRoutes.lumeChart}?rule=${Uri.encodeComponent(shelves[i].ruleId)}'
                   '&chart=${Uri.encodeComponent(shelves[i].chartId)}'
@@ -502,11 +505,7 @@ class _LumeDailyCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(themeColorsProvider);
-    final endColor = Color.lerp(
-      colors.primary,
-      const Color(0xFF8E7CFF),
-      0.55,
-    )!;
+    final endColor = Color.lerp(colors.primary, const Color(0xFF8E7CFF), 0.55)!;
     return GestureDetector(
       onTap: () => context.push(AppRoutes.lumeDaily),
       child: SizedBox(

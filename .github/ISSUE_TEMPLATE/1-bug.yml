@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢你反馈问题。提交前请先搜索已有 [Issues](https://github.com/XiaoC-pro/lume/issues)，并尽量使用最新版本复测。
+        感谢你反馈问题。提交前请先搜索已有 [Issues](https://github.com/XiaoC-pro/lumen/issues)，并尽量使用最新版本复测。
 
         请不要在 Issue 中粘贴账号 Cookie、Token、密钥、未打码的个人信息或受版权保护的内容。
 

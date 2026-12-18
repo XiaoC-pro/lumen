@@ -83,9 +83,9 @@ class LumeAccountLoginPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(themeColorsProvider);
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: colors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),
@@ -285,7 +285,7 @@ class _LumeWebLoginPageState extends ConsumerState<LumeWebLoginPage> {
   Widget build(BuildContext context) {
     final colors = ref.watch(themeColorsProvider);
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(

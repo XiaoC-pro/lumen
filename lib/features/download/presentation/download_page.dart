@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../../shared/widgets/coda_glass.dart';
 import '../application/download_providers.dart';
 import '../domain/models/download_task.dart';
 
@@ -35,7 +36,7 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
     final stats = ref.watch(downloadStatsProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -70,8 +71,9 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
             child: Text(
               context.tr('下载管理'),
               style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
                 color: colors.textPrimary,
               ),
             ),
@@ -110,7 +112,10 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: colors.surface,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.09)
+              : Colors.white.withValues(alpha: 0.55),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -126,29 +131,40 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
   }
 
   Widget _buildTabBar(ThemeColors colors, dynamic stats) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        indicator: BoxDecoration(
-          color: colors.primary,
-          borderRadius: BorderRadius.circular(12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: CodaGlassPanel(
+        padding: const EdgeInsets.all(4),
+        borderRadius: 24,
+        tintColor: colors.primary,
+        child: TabBar(
+          controller: _tabController,
+          indicator: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(colors.primary, Colors.white, 0.22)!,
+                colors.primary,
+              ],
+            ),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          indicatorSize: TabBarIndicatorSize.tab,
+          labelColor: Colors.white,
+          unselectedLabelColor: colors.textSecondary,
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: const TextStyle(fontSize: 13),
+          dividerColor: Colors.transparent,
+          tabs: [
+            Tab(text: context.tr('进行中 (${stats.downloading})')),
+            Tab(text: context.tr('已完成 (${stats.completed})')),
+            Tab(text: context.tr('失败 (${stats.failed})')),
+          ],
         ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelColor: Colors.white,
-        unselectedLabelColor: colors.textSecondary,
-        labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-        unselectedLabelStyle: const TextStyle(fontSize: 13),
-        dividerColor: Colors.transparent,
-        tabs: [
-          Tab(text: context.tr('进行中 (${stats.downloading})')),
-          Tab(text: context.tr('已完成 (${stats.completed})')),
-          Tab(text: context.tr('失败 (${stats.failed})')),
-        ],
       ),
     );
   }
@@ -264,11 +280,11 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
     bool showRetry = false,
   }) {
     return ListView.builder(
-      padding: const EdgeInsets.only(
+      padding: EdgeInsets.only(
         left: AppSpacing.lg,
         right: AppSpacing.lg,
         top: AppSpacing.md,
-        bottom: AppSpacing.xxxl,
+        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.lg,
       ),
       itemCount: tasks.length,
       addAutomaticKeepAlives: false,
@@ -295,12 +311,10 @@ class _DownloadPageState extends ConsumerState<DownloadPage>
         task.status == DownloadStatus.downloading && task.url.isEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Container(
+      child: CodaGlassPanel(
         padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(12),
-        ),
+        borderRadius: 24,
+        tintColor: colors.primary,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

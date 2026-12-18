@@ -151,11 +151,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }) {
     final mq = MediaQuery.of(context);
     return MediaQuery(
-      data: mq.copyWith(
-        padding: mq.padding.copyWith(
-          bottom: clearance + mq.padding.bottom * 0,
-        ),
-      ),
+      data: mq.copyWith(padding: mq.padding.copyWith(bottom: clearance)),
       child: RepaintBoundary(child: child),
     );
   }
@@ -163,8 +159,10 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Phone layout: Coda 浮动玻璃 chrome（玻璃底栏 + 悬浮迷你条）。
   Widget _buildPhoneLayout(ThemeColors colors, bool isSettingsPage) {
     final isLandscape = ResponsiveLayout.isLandscape(context);
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final audioReady = ref.watch(audioServiceReadyProvider);
-    final hasSong = audioReady &&
+    final hasSong =
+        audioReady &&
         ref.watch(
           playbackControllerProvider.select((s) => s.currentSong != null),
         );
@@ -174,12 +172,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
 
     // Coda clearance：迷你条可见 → 142（52+8+64+6+12）；否则 82。
-    final clearance = hasSong
-        ? CodaLayout.fullChromeClearance
-        : CodaLayout.tabBarClearance;
+    final clearance =
+        (hasSong
+            ? CodaLayout.fullChromeClearance
+            : CodaLayout.tabBarClearance) +
+        bottomInset;
+    final tabBottom = CodaLayout.chromeBottomMargin + bottomInset;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
+      extendBody: true,
       body: Stack(
         children: [
           _withBottomClearance(
@@ -205,14 +207,15 @@ class _AppShellState extends ConsumerState<AppShell> {
               left: CodaLayout.chromeHorizontalMargin,
               right: CodaLayout.chromeHorizontalMargin,
               bottom:
-                  CodaLayout.chromeBottomMargin + CodaLayout.tabBarHeight +
-                      CodaLayout.chromeBarSpacing,
+                  tabBottom +
+                  CodaLayout.tabBarHeight +
+                  CodaLayout.chromeBarSpacing,
               child: RepaintBoundary(child: const MiniPlayer()),
             ),
           Positioned(
             left: CodaLayout.chromeHorizontalMargin,
             right: CodaLayout.chromeHorizontalMargin,
-            bottom: CodaLayout.chromeBottomMargin,
+            bottom: tabBottom,
             child: RepaintBoundary(
               child: CodaGlassTabBar(
                 items: [
@@ -227,8 +230,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                 onTap: (index) => widget.navigationShell.goBranch(
                   index,
                   // Coda：重复点已选 tab → 触发该页回顶（回到分支根）
-                  initialLocation:
-                      index == widget.navigationShell.currentIndex,
+                  initialLocation: index == widget.navigationShell.currentIndex,
                 ),
               ),
             ),
@@ -242,41 +244,45 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// 手机横屏：Coda LandscapeChromeBar 取代底部栏 ——
   /// 高 52、底距 12、左快捷胶囊 + 中央迷你播放条（58%）+ 右快捷胶囊。
   Widget _buildPhoneLandscapeLayout(ThemeColors colors, bool isSettingsPage) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final audioReady = ref.watch(audioServiceReadyProvider);
-    final hasSong = audioReady &&
+    final hasSong =
+        audioReady &&
         ref.watch(
           playbackControllerProvider.select((s) => s.currentSong != null),
         );
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
+      extendBody: true,
       body: Stack(
         children: [
           _withBottomClearance(
             context: context,
-            clearance: CodaLayout.landscapeBarClearance,
+            clearance: CodaLayout.landscapeBarClearance + bottomInset,
             child: widget.navigationShell,
           ),
           if (hasSong && !isSettingsPage)
             Positioned(
               left: 0,
               right: 0,
-              bottom: CodaLayout.landscapeBarBottomMargin +
+              bottom:
+                  bottomInset +
+                  CodaLayout.landscapeBarBottomMargin +
                   CodaLayout.landscapeBarHeight,
               child: RepaintBoundary(child: const MiniPlayer()),
             ),
           Positioned(
             left: 0,
             right: 0,
-            bottom: CodaLayout.landscapeBarBottomMargin,
+            bottom: bottomInset + CodaLayout.landscapeBarBottomMargin,
             child: _LandscapeChromeBar(
               colors: colors,
               currentIndex: widget.navigationShell.currentIndex,
               hasSong: hasSong,
               onGoBranch: (index) => widget.navigationShell.goBranch(
                 index,
-                initialLocation:
-                    index == widget.navigationShell.currentIndex,
+                initialLocation: index == widget.navigationShell.currentIndex,
               ),
             ),
           ),
@@ -292,29 +298,44 @@ class _AppShellState extends ConsumerState<AppShell> {
     final isLandscape = ResponsiveLayout.isLandscape(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final audioReady = ref.watch(audioServiceReadyProvider);
-    final hasSong = audioReady &&
+    final hasSong =
+        audioReady &&
         ref.watch(
           playbackControllerProvider.select((s) => s.currentSong != null),
         );
-    final clearance = hasSong
-        ? CodaLayout.fullChromeClearance
-        : CodaLayout.tabBarClearance;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final clearance =
+        (hasSong
+            ? CodaLayout.fullChromeClearance
+            : CodaLayout.tabBarClearance) +
+        bottomInset;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
+      extendBody: true,
       body: Row(
         children: [
           // ── Sidebar（Coda SidebarView：outerInset 8 / hitSize 44 / 分组）──
           Container(
             width: isLandscape ? CodaLayout.sidebarWidth : 72,
             decoration: BoxDecoration(
-              color: isDark
-                  ? colors.surface.withValues(alpha: 0.95)
-                  : colors.surface.withValues(alpha: 0.98),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [
+                        Colors.white.withValues(alpha: 0.10),
+                        colors.primary.withValues(alpha: 0.06),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.70),
+                        colors.primary.withValues(alpha: 0.06),
+                      ],
+              ),
               border: Border(
                 right: BorderSide(
-                  color: colors.divider.withValues(alpha: 0.3),
-                  width: 0.5,
+                  color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.7),
+                  width: 1,
                 ),
               ),
             ),
@@ -338,7 +359,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            context.tr('薄荷音乐'),
+                            'Lumen',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -417,7 +438,9 @@ class _AppShellState extends ConsumerState<AppShell> {
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: CodaLayout.chromeBottomMargin +
+                    bottom:
+                        bottomInset +
+                        CodaLayout.chromeBottomMargin +
                         CodaLayout.tabBarHeight +
                         CodaLayout.chromeBarSpacing,
                     child: RepaintBoundary(child: const MiniPlayer()),
@@ -518,8 +541,8 @@ class _LandscapeShortcut extends StatelessWidget {
       color: active
           ? colors.primary.withValues(alpha: 0.14)
           : (Theme.of(context).brightness == Brightness.dark
-              ? Colors.white.withValues(alpha: 0.10)
-              : Colors.white.withValues(alpha: 0.55)),
+                ? Colors.white.withValues(alpha: 0.10)
+                : Colors.white.withValues(alpha: 0.55)),
       borderRadius: BorderRadius.circular(CodaRadius.panel),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

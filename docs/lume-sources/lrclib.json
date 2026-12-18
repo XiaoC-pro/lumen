@@ -1,0 +1,31 @@
+{
+  "id": "lrclib",
+  "name": "LRCLIB（第三方歌词）",
+  "description": "开源歌词库兜底，按歌名和歌手匹配同步歌词，不需要账号。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "category": "lyric",
+  "weight": 10,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Lumen/1.0.0 (https://github.com/XiaoC-pro/lumen)"
+  },
+  "search": {
+    "url": "",
+    "items": "",
+    "fields": {}
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "lyric": {
+    "url": "https://lrclib.net/api/search?q={keyword}",
+    "items": "",
+    "fields": {
+      "lrc": "syncedLyrics",
+      "tlyric": "none"
+    }
+  }
+}

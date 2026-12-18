@@ -1,0 +1,84 @@
+{
+  "id": "kuwo-chart",
+  "name": "酷我音乐（推荐榜单）",
+  "description": "酷我官方榜单接口：热歌榜、新歌榜、飙升榜、经典榜。只提供榜单曲目元数据，播放由已启用音频源自动匹配；song_duration 才是秒数时长。",
+  "version": 2,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "category": "chart",
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 14) Lumen/1.0",
+    "Referer": "https://www.kuwo.cn/"
+  },
+  "search": {
+    "url": "https://search.kuwo.cn/r.s?all={keyword}&ft=music&itemset=web_2013&client=kt&pn={page0}&rn={limit}&rformat=json&encoding=utf8",
+    "items": "abslist",
+    "fields": {
+      "id": "DC_TARGETID",
+      "title": "NAME",
+      "artist": "ARTIST",
+      "album": "ALBUM",
+      "duration": "DURATION"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "charts": [
+    {
+      "id": "kuwo-hot",
+      "title": "酷我热歌榜",
+      "url": "http://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=0&rn={limit}&type=bang&data=content&id=16&show_copyright_off=1&pcmp4=1&isbang=1",
+      "items": "musiclist",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artist",
+        "album": "album",
+        "duration": "song_duration"
+      }
+    },
+    {
+      "id": "kuwo-new",
+      "title": "酷我新歌榜",
+      "url": "http://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=0&rn={limit}&type=bang&data=content&id=17&show_copyright_off=1&pcmp4=1&isbang=1",
+      "items": "musiclist",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artist",
+        "album": "album",
+        "duration": "song_duration"
+      }
+    },
+    {
+      "id": "kuwo-soar",
+      "title": "酷我飙升榜",
+      "url": "http://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=0&rn={limit}&type=bang&data=content&id=93&show_copyright_off=1&pcmp4=1&isbang=1",
+      "items": "musiclist",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artist",
+        "album": "album",
+        "duration": "song_duration"
+      }
+    },
+    {
+      "id": "kuwo-classic",
+      "title": "酷我经典榜",
+      "url": "http://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=0&rn={limit}&type=bang&data=content&id=26&show_copyright_off=1&pcmp4=1&isbang=1",
+      "items": "musiclist",
+      "fields": {
+        "id": "id",
+        "title": "name",
+        "artist": "artist",
+        "album": "album",
+        "duration": "song_duration"
+      }
+    }
+  ]
+}

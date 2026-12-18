@@ -8,7 +8,7 @@
 
 如果你发现可能影响用户安全或隐私的问题，请优先通过 GitHub 的私下渠道报告：
 
-1. 打开 [仓库 Security 页面](https://github.com/XiaoC-pro/lume/security)。
+1. 打开 [仓库 Security 页面](https://github.com/XiaoC-pro/lumen/security)。
 2. 如果页面提供 **Report a vulnerability** 或私有漏洞报告入口，请通过该入口提交。
 3. 如果无法使用私有报告，请先创建一个不含利用细节的 Issue，说明需要私下联系；不要公开可直接利用的步骤、密钥、Token 或用户数据。
 

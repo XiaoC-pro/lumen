@@ -91,10 +91,31 @@ class _CodaGlassTabBarView extends StatelessWidget {
                     ),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(
-                          CodaRadius.panel,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color.lerp(
+                              colors.primary,
+                              Colors.white,
+                              0.24,
+                            )!.withValues(alpha: 0.48),
+                            colors.primary.withValues(alpha: 0.26),
+                          ],
                         ),
+                        borderRadius: BorderRadius.circular(CodaRadius.panel),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.24),
+                          width: 0.8,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.primary.withValues(alpha: 0.36),
+                            blurRadius: 18,
+                            spreadRadius: -3,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -137,7 +158,10 @@ class _CodaTabCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? colors.primary : colors.textHint;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isActive
+        ? (isDark ? Colors.white : colors.primary)
+        : colors.textHint;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -146,8 +170,16 @@ class _CodaTabCell extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(isActive ? item.activeIcon : item.icon,
-                size: 22, color: color),
+            AnimatedScale(
+              scale: isActive ? 1.08 : 1.0,
+              duration: CodaAnimation.pillSettleDuration,
+              curve: CodaAnimation.pillSettleCurve,
+              child: Icon(
+                isActive ? item.activeIcon : item.icon,
+                size: 22,
+                color: color,
+              ),
+            ),
             const SizedBox(height: 2),
             Text(
               item.label,

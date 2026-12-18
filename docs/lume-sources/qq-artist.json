@@ -1,0 +1,27 @@
+{
+  "id": "qq-artist",
+  "name": "QQ音乐（歌手页）",
+  "description": "通过 QQ 音乐官方搜索接口查找歌手并筛选其作品，再与其他已启用的歌手页源合并；只提供曲目元数据。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "headers": {
+    "Referer": "https://y.qq.com/"
+  },
+  "category": "artist",
+  "metadataOnly": true,
+  "search": {
+    "url": "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key={keyword}&format=json&utf8=1",
+    "items": "data.song.itemlist",
+    "fields": {
+      "id": "mid",
+      "title": "name",
+      "artist": "singer"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  }
+}

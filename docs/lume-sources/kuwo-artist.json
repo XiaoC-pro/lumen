@@ -1,0 +1,31 @@
+{
+  "id": "kuwo-artist",
+  "name": "酷我音乐（歌手页）",
+  "description": "通过酷我音乐公开搜索接口查找歌手并筛选其作品，再与其他已启用的歌手页源合并；只提供曲目元数据。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "jsonLoose": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://www.kuwo.cn/"
+  },
+  "category": "artist",
+  "metadataOnly": true,
+  "search": {
+    "url": "https://search.kuwo.cn/r.s?all={keyword}&ft=music&itemset=web_2013&client=kt&pn={page0}&rn={limit}&rformat=json&encoding=utf8",
+    "items": "abslist",
+    "fields": {
+      "id": "DC_TARGETID",
+      "title": "NAME",
+      "artist": "ARTIST",
+      "album": "ALBUM",
+      "duration": "DURATION"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  }
+}

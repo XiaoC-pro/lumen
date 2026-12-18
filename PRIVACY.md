@@ -91,4 +91,4 @@ Lume 的音乐搜索、播放、歌词、封面、账号登录与规则同步依
 
 ## 联系我们
 
-对本政策有疑问，请通过 [GitHub Issues](https://github.com/XiaoC-pro/lume/issues) 联系项目维护者。请勿在公开 Issue 中粘贴账号 Cookie、Token 或其他敏感信息。
+对本政策有疑问，请通过 [GitHub Issues](https://github.com/XiaoC-pro/lumen/issues) 联系项目维护者。请勿在公开 Issue 中粘贴账号 Cookie、Token 或其他敏感信息。

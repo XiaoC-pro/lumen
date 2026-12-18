@@ -1,0 +1,30 @@
+{
+  "id": "migu-lyric",
+  "name": "咪咕音乐（歌词）",
+  "description": "通过咪咕曲库按歌名与歌手匹配歌词。",
+  "kind": "api",
+  "version": 1,
+  "author": "lumen",
+  "enabled": true,
+  "weight": 0,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+  },
+  "search": {
+    "url": "https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/search_all.do?text={keyword}&pageNo={page}&pageSize={limit}&searchSwitch={\"song\":1}",
+    "items": "songResultData.result",
+    "fields": {
+      "id": "id",
+      "title": "name",
+      "artist": "singers[0].name",
+      "album": "albums[0].name",
+      "cover": "albumImgs[0].img"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "category": "lyric"
+}

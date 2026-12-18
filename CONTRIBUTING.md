@@ -4,7 +4,7 @@
 
 ## 开始之前
 
-- 提交前请先搜索已有的 [Issues](https://github.com/XiaoC-pro/lume/issues) 和 Pull Requests，避免重复。
+- 提交前请先搜索已有的 [Issues](https://github.com/XiaoC-pro/lumen/issues) 和 Pull Requests，避免重复。
 - 提交 Bug 或建议时请使用仓库的 Issue 模板，并尽量填写完整信息。
 - 较大的功能改动、架构调整或界面改版，建议先开 Issue 说明目标和实现思路，确认方向后再投入开发。
 - 安全问题请按 [SECURITY.md](SECURITY.md) 的方式反馈，不要直接公开利用细节或敏感数据。

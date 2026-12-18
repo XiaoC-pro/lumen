@@ -61,6 +61,7 @@ class _AppState extends ConsumerState<App> {
     });
 
     final themeMode = ref.watch(themeModeProvider);
+    final themeColors = ref.watch(themeColorsProvider);
     final appLocale = ref.watch(appLocaleProvider);
     // 同步全局语言,供非 widget 场景(如歌词控制器)使用
     currentLocale = appLocale;
@@ -89,30 +90,34 @@ class _AppState extends ConsumerState<App> {
       child: L10n(
         locale: appLocale,
         child: MaterialApp.router(
-          title: tr('薄荷音乐'),
+          title: 'Lumen',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light,
-          darkTheme: AppTheme.dark,
+          theme: AppTheme.resolve(themeColors, Brightness.light),
+          darkTheme: AppTheme.resolve(themeColors, Brightness.dark),
           themeMode: themeMode,
           routerConfig: appRouter,
-        builder: (context, child) {
-          final deviceType = ResponsiveLayout.getDeviceType(context);
-          final layoutMode = ResponsiveLayout.getLayoutMode(context);
-          final isLandscape = ResponsiveLayout.isLandscape(context);
-          final isTablet = ResponsiveLayout.isTablet(context);
-          return ResponsiveWrapper(
-            deviceType: deviceType,
-            layoutMode: layoutMode,
-            isLandscape: isLandscape,
-            isTablet: isTablet,
-            child: MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: MediaQuery.of(context).textScaler,
+          builder: (context, child) {
+            final deviceType = ResponsiveLayout.getDeviceType(context);
+            final layoutMode = ResponsiveLayout.getLayoutMode(context);
+            final isLandscape = ResponsiveLayout.isLandscape(context);
+            final isTablet = ResponsiveLayout.isTablet(context);
+            return ResponsiveWrapper(
+              deviceType: deviceType,
+              layoutMode: layoutMode,
+              isLandscape: isLandscape,
+              isTablet: isTablet,
+              child: MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: MediaQuery.of(context).textScaler),
+                // 全局极光液态玻璃底：每个透明页面共享同一层动态配色背景，
+                // 由 CodaGlassPanel 在其上做背景模糊、染色和镜面高光。
+                child: CodaAuroraBackground(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
-              child: child ?? const SizedBox.shrink(),
-            ),
-          );
-        },
+            );
+          },
         ),
       ),
     );
@@ -142,16 +147,18 @@ class _AppState extends ConsumerState<App> {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             const Icon(Icons.system_update, color: Color(0xFF4CAF50), size: 24),
             const SizedBox(width: 8),
             Text(
               '插件更新',
-              style: TextStyle(color: colors.textPrimary, fontSize: 18, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -165,44 +172,47 @@ class _AppState extends ConsumerState<App> {
                 style: TextStyle(color: colors.textSecondary, fontSize: 14),
               ),
               const SizedBox(height: 12),
-              ...updates.map((result) => Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.extension, color: colors.primary, size: 20),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            result.plugin.name,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: colors.textPrimary,
+              ...updates.map(
+                (result) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceVariant,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.extension, color: colors.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              result.plugin.name,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: colors.textPrimary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            result.remoteVersion != null && result.remoteVersion != 'latest'
-                                ? 'v${result.plugin.version} → v${result.remoteVersion}'
-                                : 'v${result.plugin.version} → 可更新',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF4CAF50),
+                            Text(
+                              result.remoteVersion != null &&
+                                      result.remoteVersion != 'latest'
+                                  ? 'v${result.plugin.version} → v${result.remoteVersion}'
+                                  : 'v${result.plugin.version} → 可更新',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF4CAF50),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              )),
+              ),
               const SizedBox(height: 4),
               Text(
                 '前往 插件管理 页面可进行更新操作。',

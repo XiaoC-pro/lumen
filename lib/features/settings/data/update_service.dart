@@ -77,10 +77,10 @@ class UpdateService {
   UpdateService({Dio? dio}) : _dio = dio ?? _createDio();
 
   /// 项目 GitHub 仓库（releases 页面地址与版本检查 API 共用）。
-  static const String repo = 'XiaoC-pro/lume';
+  static const String repo = 'XiaoC-pro/lumen';
 
   static const String releasesPageUrl =
-      'https://github.com/XiaoC-pro/lume/releases';
+      'https://github.com/XiaoC-pro/lumen/releases';
 
   /// GitHub 最新版本 API（无需鉴权，返回最新正式 release）。
   static const String _latestReleasePath = '/repos/$repo/releases/latest';

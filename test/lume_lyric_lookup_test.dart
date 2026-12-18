@@ -12,6 +12,18 @@ http.Response _json(Object body) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+LumeLyricLookup _lookup(http.Client client) => LumeLyricLookup(
+  client: client,
+  timeout: const Duration(seconds: 2),
+  activeLyricSourceIds: () async => const {
+    'netease-lyric',
+    'qq-lyric',
+    'kugou-lyric',
+    'migu-lyric',
+    'lrclib',
+  },
+);
+
 void main() {
   test('歌词兜底按音频时长选同一版本，不拿剪辑版/Live 版歌词', () async {
     final requestedLyricIds = <String>[];
@@ -75,10 +87,7 @@ void main() {
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(
-      client: client,
-      timeout: const Duration(seconds: 2),
-    );
+    final lookup = _lookup(client);
     const song = Song(
       id: 'x',
       title: '三人游',
@@ -127,10 +136,7 @@ void main() {
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(
-      client: client,
-      timeout: const Duration(seconds: 2),
-    );
+    final lookup = _lookup(client);
     const song = Song(
       id: 'y',
       title: '测试之歌',
@@ -171,10 +177,7 @@ void main() {
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(
-      client: client,
-      timeout: const Duration(seconds: 2),
-    );
+    final lookup = _lookup(client);
     const song = Song(
       id: 'z',
       title: 'IVORY TOWER',
@@ -232,10 +235,7 @@ void main() {
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(
-      client: client,
-      timeout: const Duration(seconds: 2),
-    );
+    final lookup = _lookup(client);
     const song = Song(
       id: 'q',
       title: 'IVORY TOWER',
@@ -331,10 +331,7 @@ void main() {
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(
-      client: client,
-      timeout: const Duration(seconds: 2),
-    );
+    final lookup = _lookup(client);
     const song = Song(
       id: 'lume-daily-1',
       title: '不为谁而作的歌',
@@ -405,10 +402,7 @@ void main() {
       }
       return http.Response('', 404);
     });
-    final lookup = LumeLyricLookup(
-      client: client,
-      timeout: const Duration(seconds: 2),
-    );
+    final lookup = _lookup(client);
     const song = Song(
       id: 'lume-daily-2',
       title: '不为谁而作的歌',

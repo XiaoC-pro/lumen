@@ -1,119 +1,69 @@
-# Lume 音乐源规则镜像仓
+# Lumen 音乐源仓库
 
-把整个目录推到任意静态托管（GitHub Pages / raw / jsDelivr / Gitee / 自己的 Nginx），
-然后在 App 里「设置 → 音乐源 → 镜像地址」填 `lume-sources.json` 的地址，就能一键同步全部源。
+这是 Lumen 的公开规则目录，不是打进安装包的音源。应用首次启动时没有音乐源：打开
+「设置 → 音乐源 → 音乐源规则」，选择分类后逐个点「添加」，或点「一键添加/更新所有源」。
+规则、榜单、歌词匹配方式都在这里维护，应用只负责按仓库地址拉取。
 
-内置的 8 个源在安装包里也有一份（首次启动播种、升级时自动补新增的），
-不联网也能直接用；镜像同步的作用是**升级规则**和**换成别人的规则集**。
-
-## 内置源一览
-
-| 源 | 文件 | 权重 | 说明 |
-| --- | --- | --- | --- |
-| 网易云音乐（榜单/歌手） | `netease-discover.json` | 0 | `metadataOnly`：首页四个网易云榜单 + 歌手页热度/最新排序，本身不放音频 |
-| QQ 音乐（推荐榜单） | `qq-discover.json` | 0 | `metadataOnly`：QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱），本身不放音频 |
-| 酷狗音乐 | `kugou.json` | 45 | 移动端免签名接口，全曲库；付费曲接口不给直链，会自动换源；带「飙升榜」 |
-| 酷我音乐 | `kuwo.json` | 40 | 免费曲目给完整 128kbps mp3；带「热歌榜」「短视频热歌榜」 |
-| 网易云（GD 镜像） | `gd-netease.json` | 25 | 搜索 + 320k 直链，免费无 key |
-| JOOX（GD 镜像） | `gd-joox.json` | 20 | 港台曲库偏多 |
-| MyFreeMP3 曲库 | `myfreemp3.json` | 0 | 只补元数据（`metadataOnly`），本身没有直链 |
-| 咪咕音乐（曲库索引） | `migu.json` | 0 | 中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（`metadataOnly`），歌词也优先从这里取 |
-
-推荐榜单等页面数据镜像网易云和 QQ 音乐；听歌只用非官方来源（酷我 / 酷狗 / GD 镜像），
-原版「网易云官方 outer」和「iTunes 30 秒试听」已从内置源里移掉（升级时会自动关闭一次）。
-
-同一首歌多源命中时列表里只显示一条（歌名 + 歌手，不标源），
-播放时按 `weight` 和实测延迟挑源，拿到直链先过**体检器**（HEAD/Range 探真实长度），
-判定为 30 秒试听或不可达就自动换下一个源。
-
-## 结构
+镜像地址（默认三个依次回退：gh-proxy → raw.githubusercontent → jsDelivr）：
 
 ```
-lume-sources.json        索引：列出所有规则（version 10）
-netease-discover.json    网易云榜单 + 歌手元数据
-qq-discover.json         QQ 音乐榜单
-kugou.json               酷狗
-kuwo.json                酷我（含两个榜单货架）
-gd-netease.json          GD 镜像网易云
-gd-joox.json             GD 镜像 JOOX
-myfreemp3.json           曲库元数据
-migu.json                咪咕曲库元数据
+https://gh-proxy.com/https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json
+https://raw.githubusercontent.com/XiaoC-pro/lumen/main/docs/lume-sources/lume-sources.json
+https://cdn.jsdelivr.net/gh/XiaoC-pro/lumen@v1.0.2/docs/lume-sources/lume-sources.json
 ```
 
-`lume-sources.json` 里 `url` 支持**相对路径**（相对索引文件所在地址），也支持绝对 URL。
+## 五类源
 
-## 加一条新源
+每个分类独立添加、独立更新、独立删除。删除仓库源后它仍留在仓库列表里可重新添加；
+自己通过链接/JSON 添加的源删除后即从列表消失。
 
-1. 新建 `your-source.json`：
+| 分类 | 作用 | 当前仓库条目 |
+| --- | --- | --- |
+| 音频源 `audio` | 解析直链并参与播放与搜索 | QQ音乐、酷狗音乐、酷我音乐、网易云音乐、网易云 GD 镜像、JOOX GD 镜像 |
+| 搜索源 `search` | 绑定搜索结果里出现哪些平台，同名同歌手聚合去重 | QQ、酷狗、酷我、网易云搜索条目，咪咕曲库、MyFreeMP3 |
+| 歌词源 `lyric` | 原文与外语翻译歌词来源 | 网易云（含翻译）、QQ音乐（含翻译）、酷狗、咪咕、LRCLIB 第三方兜底 |
+| 推荐榜单源 `chart` | 发现页多榜单推荐，按来源出现次数取前 10 | 网易云榜单、QQ音乐巅峰榜、酷狗榜单、酷我榜单 |
+| 歌手页源 `artist` | 绑定歌手资料与曲目来源，跨源按歌名/歌手合并 | 网易云歌手页 |
+
+音频源按 `weight` 权重及解析成功率参与播放选用；网易云 VIP 或任何平台取不到直链时，
+聚合器会依次尝试其它已添加的音频源。GD 镜像提供 320k / FLAC 无损质量映射。
+
+## 目录结构
+
+- `lume-sources.json`：索引（当前版本 14），每条有 `id`、`name`、`url`、`version`、`category`。
+- `netease.json`、`qq.json`、`kugou.json`、`kuwo.json`、`gd-netease.json`、`gd-joox.json`：音频规则。
+- `*-search.json`：只参与搜索展示的条目，播放仍交给音频源。
+- `*-chart.json`、`netease-discover.json`、`qq-discover.json`：榜单货架。
+- `netease-lyric.json`、`qq-lyric.json`、`kugou-lyric.json`、`migu-lyric.json`、`lrclib.json`：歌词来源。
+- `netease-artist.json`：歌手页来源。
+
+## 规则格式
 
 ```json
 {
   "id": "your-source",
-  "name": "我的源",
-  "description": "一句话说明",
+  "name": "我的音源",
+  "category": "audio",
   "version": 1,
-  "author": "你的名字",
   "kind": "api",
   "weight": 30,
-  "headers": { "User-Agent": "Lume/1.0", "Referer": "https://example.com/" },
+  "headers": { "User-Agent": "Lumen/1.0.0", "Referer": "https://example.com/" },
   "search": {
-    "url": "https://api.example.com/search?q={keyword}&n={limit}&p={page}",
+    "url": "https://api.example.com/search?q={keyword}&limit={limit}&page={page}",
     "items": "data.songs",
-    "fields": {
-      "id": "songId",
-      "title": "title",
-      "artist": "singer",
-      "album": "albumName",
-      "cover": "picUrl",
-      "duration": "duration"
-    }
+    "fields": { "id": "id", "title": "name", "artist": "singer", "album": "album", "cover": "pic", "duration": "duration" }
   },
-  "play": {
-    "kind": "api",
-    "url": "https://api.example.com/url?id={id}",
-    "fields": { "url": "data[0].url" },
-    "rejectIf": { "data[0].quality": ["试听", "付费"] }
-  },
-  "charts": [
-    {
-      "id": "my-hot",
-      "title": "我的热歌榜",
-      "url": "https://api.example.com/rank?limit={limit}",
-      "items": "data.list",
-      "fields": { "id": "songId", "title": "title", "artist": "singer" }
-    }
-  ]
+  "play": { "kind": "api", "url": "https://api.example.com/url?id={id}", "fields": { "url": "data.url" } }
 }
 ```
 
-2. 在 `lume-sources.json` 的 `sources` 里登记：
+- `category`：`audio` / `search` / `lyric` / `chart` / `artist`。
+- `metadataOnly: true`：只提供元数据，不负责播放；搜索分类即使只提供元数据也会显示。
+- `weight`：音频选用优先级，数值越大越优先；各平台的优先级不受 UI 排序影响。
+- `charts`：`id`、`title`、`url`、`items`、`fields` 的数组；榜单页合并同曲并计数选取。
+- `artist`：可选歌手搜索地址模板；规则由对应聚合实现读取。
+- `lyric`：`url`、`items`、`fields.lrc`、`fields.tlyric`；`{keyword}` 为“歌名 歌手”。
+- `play.kind`：`api` / `template` / `regex`；`qualityMap` 可把 `128k`、`320k`、`flac` 映射到站点参数。
+- `lume-sources.json` 的 `url` 支持相对路径与绝对地址。改完规则先提交并推送，再在应用内点「更新」或「一键添加/更新所有源」。
 
-```json
-{ "name": "我的源", "url": "your-source.json", "version": 1, "author": "你" }
-```
-
-3. push，App 里点同步。
-
-## 字段说明
-
-| 键 | 说明 |
-| --- | --- |
-| `kind` | `api`（JSON 接口）、`html`（网页抓取）或 `hybrid` |
-| `weight` | 排序/挑源权重，越大越优先（酷狗 45 > 酷我 40 > …） |
-| `metadataOnly` | `true` = 只提供元数据，不提供直链（榜单/曲库索引） |
-| `jsonLoose` | `true` = 兼容单引号伪 JSON（酷我这类接口） |
-| `cover` | 封面模板，支持 `{cover}`、`{id}`，如 QQ 的 `T002R300x300M000{cover}.jpg` |
-| `search.url` | 搜索地址，占位符：`{keyword}` `{limit}` `{page}` `{page0}` `{offset}` |
-| `search.items` | 结果数组路径，留空 = 响应根就是数组 |
-| `search.fields` | 字段映射，值支持 `a.b.c`、`list[0].x` 这样的路径 |
-| `play.kind` | `api`（再请求一次接口）/ `template`（直接拼地址）/ `regex`（从网页正则抓） |
-| `play.url` | 取播放地址的地址，占位符：`{id}` `{title}` `{artist}` |
-| `play.fields.url` | 直链在响应里的路径 |
-| `play.rejectIf` | 命中关键词就当「拿不到直链」，例 `{"quality":["试听","付费"]}` |
-| `play.referer` / `headers` | 取直链时附加的头 |
-| `charts` | 首页推荐货架：`id` `title` `url` `items` `fields` `cover` |
-
-## 注意
-
-- 规则里不要放账号 cookie / token；所有内置源都是公开接口。
-- 站点改版后规则会失效，改完 push 再在 App 里同步即可，不用发新版。
+规则只使用公开接口，不放账号 Cookie 或私密 Token。第三方镜像可能随时变更，失效条目会在编辑时标记。

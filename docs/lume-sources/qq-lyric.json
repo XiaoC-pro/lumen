@@ -1,0 +1,32 @@
+{
+  "id": "qq-lyric",
+  "name": "QQ音乐（歌词）",
+  "description": "按 QQ 音乐曲目 mid 获取原文与翻译歌词。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "metadataOnly": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://y.qq.com/"
+  },
+  "cover": "https://y.qq.com/music/photo_new/T002R300x300M000{cover}.jpg",
+  "search": {
+    "url": "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w={keyword}&format=json&cr=1&new_json=1&p=1&n={limit}&t=0",
+    "items": "data.song.list",
+    "fields": {
+      "id": "mid",
+      "title": "name",
+      "artist": "singer[0].name",
+      "album": "album.name",
+      "cover": "album.mid",
+      "duration": "interval"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "category": "lyric"
+}

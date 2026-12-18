@@ -33,10 +33,10 @@ class _LumeArtistPageState extends ConsumerState<LumeArtistPage> {
     );
     final profile = ref.watch(lumeArtistProfileProvider(widget.artist)).valueOrNull;
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       bottomNavigationBar: const LumeMiniPlayerBar(),
       appBar: AppBar(
-        backgroundColor: colors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),

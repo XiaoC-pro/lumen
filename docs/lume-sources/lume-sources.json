@@ -1,18 +1,234 @@
-﻿{
-  "version": 13,
-  "name": "Lume 官方源规则",
-  "description": "内置源集合：首页推荐榜单与歌手页镜像网易云和 QQ 音乐；网易云免费歌曲走官方外链直接播放，VIP 歌曲失效时自动换源（酷狗移动接口、酷我全曲、GD Studio 网易云/JOOX 镜像等，GD 网易云/JOOX 支持 FLAC 无损）。同一首歌多源命中时只显示一条，播放时按 weight 和实测延迟挑源，放不了自动换下一个。url 支持相对路径，可整份 fork 到自己仓库后在 App 里改镜像地址。",
+{
+  "version": 15,
+  "name": "Lumen 官方源规则",
+  "description": "Lumen 音乐源仓库：音频、搜索、歌词、推荐榜单、歌手页五类源分别添加、分别更新。音频源支持网易云、QQ音乐、酷狗、酷我、咪咕与第三方无损镜像；重复歌曲在聚合器内按版本安全的规则去重，解析失败自动换源。",
   "updatedAt": "2026-12-18",
   "author": "XiaoC-pro",
   "sources": [
-    { "id": "netease-discover", "name": "网易云音乐（榜单/歌手）", "url": "netease-discover.json", "description": "首页网易云榜单 + 歌手页热度/最新排序 + 搜索数据；免费歌曲走官方外链直接播放全曲", "version": 2, "author": "lume", "category": "chart" },
-    { "id": "qq-discover", "name": "QQ音乐（推荐榜单）", "url": "qq-discover.json", "description": "首页 QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱）的元数据来源，本身不放音频（metadataOnly）", "version": 1, "author": "lume", "category": "chart" },
-    { "id": "qq", "name": "QQ音乐", "url": "qq.json", "description": "QQ 音乐搜索联想 + xunhuisi 完整 m4a 直链（含多数 VIP 歌）", "version": 1, "author": "lume", "category": "audio" },
-    { "id": "kugou", "name": "酷狗音乐", "url": "kugou.json", "description": "移动端免签名接口，全曲库 + 飙升榜；付费曲无直链会自动跳过", "version": 2, "author": "lume", "category": "audio" },
-    { "id": "kuwo", "name": "酷我音乐", "url": "kuwo.json", "description": "全曲主力：免费曲目给完整 128kbps mp3，带热歌榜/短视频热歌榜", "version": 2, "author": "lume", "category": "audio" },
-    { "id": "gd-netease", "name": "网易云（GD镜像）", "url": "gd-netease.json", "description": "搜索 + 320k / FLAC 无损直链，免费无 key", "version": 5, "author": "lume", "category": "audio" },
-    { "id": "gd-joox", "name": "JOOX（GD镜像）", "url": "gd-joox.json", "description": "搜索 + 320k / FLAC 无损直链，港台曲库偏多", "version": 5, "author": "lume", "category": "audio" },
-    { "id": "myfreemp3", "name": "MyFreeMP3 曲库", "url": "myfreemp3.json", "description": "只补曲库元数据，本身没有直链（metadataOnly）", "version": 1, "author": "lume", "category": "search" },
-    { "id": "migu", "name": "咪咕音乐（曲库索引）", "url": "migu.json", "description": "中国移动咪咕曲库，华语覆盖全；只提供搜索元数据（metadataOnly），歌词也优先从这里取", "version": 1, "author": "lume", "category": "search" }
+    {
+      "id": "netease-discover",
+      "name": "网易云音乐（榜单/歌手）",
+      "url": "netease-discover.json",
+      "description": "镜像网易云网页版的榜单、歌手与搜索数据：首页推荐榜单、歌手页的热度/最新排序都走这里。网易云免费歌曲（fee=0/8）通过官方外链直接播放全曲；VIP 歌曲外链只返回 404，聚合器体检拦截后自动换其他源。",
+      "version": 2,
+      "author": "lume",
+      "category": "chart"
+    },
+    {
+      "id": "qq-discover",
+      "name": "QQ音乐（推荐榜单）",
+      "url": "qq-discover.json",
+      "description": "镜像 QQ 音乐巅峰榜（热歌/新歌/飙升/流行指数/说唱）：首页推荐货架直接拉官方榜单接口，字段只取歌名、歌手、专辑和封面。metadataOnly 表示只出曲目信息不放音频，播放时由聚合器拿歌名+歌手去酷我/酷狗这些音源找整首直链，自动换到能放的那个。",
+      "version": 1,
+      "author": "lume",
+      "category": "chart"
+    },
+    {
+      "id": "kugou-chart",
+      "name": "酷狗音乐（推荐榜单）",
+      "url": "kugou-chart.json",
+      "description": "酷狗移动端官方榜单：TOP500、飙升、新歌、网络热歌、短视频热歌，提供真实榜单曲目元数据。",
+      "version": 2,
+      "author": "lumen",
+      "category": "chart"
+    },
+    {
+      "id": "kuwo-chart",
+      "name": "酷我音乐（推荐榜单）",
+      "url": "kuwo-chart.json",
+      "description": "酷我官方榜单：热歌、新歌、飙升、经典，提供真实榜单曲目与秒数时长。",
+      "version": 2,
+      "author": "lumen",
+      "category": "chart"
+    },
+    {
+      "id": "qq",
+      "name": "QQ音乐",
+      "url": "qq.json",
+      "description": "QQ 音乐搜索联想接口找歌，xunhuisi 解析完整 m4a 直链（含多数 VIP 歌）。",
+      "version": 1,
+      "author": "lume",
+      "category": "audio"
+    },
+    {
+      "id": "kugou",
+      "name": "酷狗音乐",
+      "url": "kugou.json",
+      "description": "",
+      "version": 1,
+      "author": "lumen",
+      "category": "audio"
+    },
+    {
+      "id": "kuwo",
+      "name": "酷我音乐",
+      "url": "kuwo.json",
+      "description": "酷我公开搜索接口 + anti.s 直链转换，免费曲目给的是完整 128kbps mp3（不是试听片段）。接口返回单引号伪 JSON，所以开了 jsonLoose。",
+      "version": 3,
+      "author": "lume",
+      "category": "audio"
+    },
+    {
+      "id": "netease",
+      "name": "网易云音乐",
+      "url": "netease.json",
+      "description": "网易云官方公开接口的音频源，免费曲目使用官方外链，VIP 曲目由聚合器自动切换到其它已添加音源。",
+      "version": 1,
+      "author": "lumen",
+      "category": "audio"
+    },
+    {
+      "id": "gd-netease",
+      "name": "网易云",
+      "url": "gd-netease.json",
+      "description": "GD Studio 公开镜像接口（网易云），支持搜索与 320k / FLAC 无损直链，免费无 key。",
+      "version": 5,
+      "author": "lume",
+      "category": "audio"
+    },
+    {
+      "id": "gd-joox",
+      "name": "JOOX",
+      "url": "gd-joox.json",
+      "description": "GD Studio 公开镜像接口（JOOX），支持搜索与直链解析，免费无 key。",
+      "version": 5,
+      "author": "lume",
+      "category": "audio"
+    },
+    {
+      "id": "migu",
+      "name": "咪咕音乐（曲库索引）",
+      "url": "migu.json",
+      "description": "中国移动咪咕曲库搜索，华语覆盖很全；本身不给音频直链，只当曲库索引用（metadataOnly），歌词也优先从这里取。",
+      "version": 1,
+      "author": "lume",
+      "category": "search"
+    },
+    {
+      "id": "myfreemp3",
+      "name": "MyFreeMP3 曲库",
+      "url": "myfreemp3.json",
+      "description": "myfreemp3.com.cn 的曲库索引：能搜歌名/歌手/专辑，用来补别的源搜不到的冷门中文歌。它本身只给夸克网盘分享（还要下载口令），没有直链，所以标成 metadataOnly —— 播放交给别的源，播不了会明确提示。",
+      "version": 1,
+      "author": "lume",
+      "category": "search"
+    },
+    {
+      "id": "qq-search",
+      "name": "QQ音乐（搜索）",
+      "url": "qq-search.json",
+      "description": "只把QQ音乐加入搜索结果，音频播放由已添加的音频源兜底。",
+      "version": 1,
+      "author": "lumen",
+      "category": "search"
+    },
+    {
+      "id": "kugou-search",
+      "name": "酷狗音乐（搜索）",
+      "url": "kugou-search.json",
+      "description": "只把酷狗音乐加入搜索结果，音频播放由已添加的音频源兜底。",
+      "version": 1,
+      "author": "lumen",
+      "category": "search"
+    },
+    {
+      "id": "kuwo-search",
+      "name": "酷我音乐（搜索）",
+      "url": "kuwo-search.json",
+      "description": "只把酷我音乐加入搜索结果，音频播放由已添加的音频源兜底。",
+      "version": 1,
+      "author": "lumen",
+      "category": "search"
+    },
+    {
+      "id": "netease-search",
+      "name": "网易云音乐（搜索）",
+      "url": "netease-search.json",
+      "description": "只把网易云音乐加入搜索结果，音频播放仍由已添加的音频源兜底。",
+      "version": 1,
+      "author": "lumen",
+      "category": "search"
+    },
+    {
+      "id": "netease-artist",
+      "name": "网易云音乐（歌手页）",
+      "url": "netease-artist.json",
+      "description": "提供网易云歌手的头像、热门与最新歌曲；多个歌手页源聚合时按歌名与歌手合并。",
+      "version": 1,
+      "author": "lumen",
+      "category": "artist"
+    },
+    {
+      "id": "qq-artist",
+      "name": "QQ音乐（歌手页）",
+      "url": "qq-artist.json",
+      "description": "通过 QQ 音乐官方接口查找并筛选该歌手的歌曲，支持与其他歌手页源合并。",
+      "version": 1,
+      "author": "lumen",
+      "category": "artist"
+    },
+    {
+      "id": "kugou-artist",
+      "name": "酷狗音乐（歌手页）",
+      "url": "kugou-artist.json",
+      "description": "通过酷狗移动端官方接口查找并筛选该歌手的歌曲，支持与其他歌手页源合并。",
+      "version": 1,
+      "author": "lumen",
+      "category": "artist"
+    },
+    {
+      "id": "kuwo-artist",
+      "name": "酷我音乐（歌手页）",
+      "url": "kuwo-artist.json",
+      "description": "通过酷我公开接口查找并筛选该歌手的歌曲，支持与其他歌手页源合并。",
+      "version": 1,
+      "author": "lumen",
+      "category": "artist"
+    },
+    {
+      "id": "netease-lyric",
+      "name": "网易云音乐（歌词）",
+      "url": "netease-lyric.json",
+      "description": "按平台曲目 id 获取原文与翻译歌词。",
+      "version": 1,
+      "author": "lumen",
+      "category": "lyric"
+    },
+    {
+      "id": "qq-lyric",
+      "name": "QQ音乐（歌词）",
+      "url": "qq-lyric.json",
+      "description": "按 QQ 音乐曲目 mid 获取原文与翻译歌词。",
+      "version": 1,
+      "author": "lumen",
+      "category": "lyric"
+    },
+    {
+      "id": "kugou-lyric",
+      "name": "酷狗音乐（歌词）",
+      "url": "kugou-lyric.json",
+      "description": "通过酷狗歌词接口按歌名与歌手匹配歌词。",
+      "version": 1,
+      "author": "lumen",
+      "category": "lyric"
+    },
+    {
+      "id": "migu-lyric",
+      "name": "咪咕音乐（歌词）",
+      "url": "migu-lyric.json",
+      "description": "通过咪咕曲库按歌名与歌手匹配歌词。",
+      "version": 1,
+      "author": "lumen",
+      "category": "lyric"
+    },
+    {
+      "id": "lrclib",
+      "name": "LRCLIB（第三方歌词）",
+      "url": "lrclib.json",
+      "description": "开源歌词库兜底，按歌名和歌手匹配同步歌词，不需要账号。",
+      "version": 1,
+      "author": "lumen",
+      "category": "lyric"
+    }
   ]
 }

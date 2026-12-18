@@ -1,0 +1,27 @@
+{
+  "id": "kugou-lyric",
+  "name": "酷狗音乐（歌词）",
+  "version": 1,
+  "weight": 0,
+  "url": "https://www.kugou.com",
+  "note": "酷狗移动端免签名接口：能搜全曲库，付费/无版权曲目接口不给直链，Lume 会自动换下一个源。",
+  "search": {
+    "url": "http://mobilecdn.kugou.com/api/v3/search/song?keyword={keyword}&page={page}&pagesize={limit}&format=json&showtype=1",
+    "items": "data.info",
+    "fields": {
+      "id": "hash",
+      "title": "songname",
+      "artist": "singername",
+      "album": "album_name",
+      "duration": "duration"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "category": "lyric",
+  "metadataOnly": true,
+  "author": "lumen",
+  "description": "通过酷狗歌词接口按歌名与歌手匹配歌词。"
+}

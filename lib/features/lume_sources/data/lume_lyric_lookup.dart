@@ -27,10 +27,13 @@ class LumeLyricLookup {
   LumeLyricLookup({
     http.Client? client,
     this.timeout = const Duration(seconds: 8),
-  }) : _client = client ?? http.Client();
+    Future<Set<String>> Function()? activeLyricSourceIds,
+  }) : _client = client ?? http.Client(),
+       _activeLyricSourceIds = activeLyricSourceIds;
 
   final http.Client _client;
   final Duration timeout;
+  final Future<Set<String>> Function()? _activeLyricSourceIds;
 
   /// 命中所需最低分（歌名一致 2 分 + 歌手一致 2 分 / 部分一致 1 分）。
   static const int _minScore = 3;
@@ -68,7 +71,7 @@ class LumeLyricLookup {
   };
 
   static const Map<String, String> _lrclibHeaders = {
-    'User-Agent': 'Lumen/1.0.0 (https://github.com/XiaoC-pro/lume)',
+    'User-Agent': 'Lumen/1.0.0 (https://github.com/XiaoC-pro/lumen)',
   };
 
   /// 是否该由本类兜底：只有聚合源的歌才需要。
@@ -92,20 +95,45 @@ class LumeLyricLookup {
   Future<LumeLyricBundle?> lyricsFor(Song song) async {
     final title = song.title.trim();
     if (title.isEmpty) return null;
+    // 歌词仓库里的源是唯一开关：只有已添加且启用的歌词源才参与取词。
+    // 这样用户在「歌词源」里删除某个平台后，它不会又从硬编码兜底里回来。
+    final activeLyricIds = await _resolveActiveLyricSourceIds();
+    final allowNetease = activeLyricIds.contains('netease-lyric');
+    final allowQq = activeLyricIds.contains('qq-lyric');
+    final allowKugou = activeLyricIds.contains('kugou-lyric');
+    final allowMigu = activeLyricIds.contains('migu-lyric');
+    final allowLrclib = activeLyricIds.contains('lrclib');
+    if (activeLyricIds.isEmpty) return null;
 
     // 播放解析后，歌曲已经记录了实际命中的音频平台与曲目 id。先用这个
     // 真实身份取对应平台的歌词（网易云 / QQ），拿到就返回，避免同名不同
     // 版本（原版 / Live / 精选）的歌词被搜索结果混用。取不到时照旧走下面的
     // 搜索兜底，保持原有行为。
-    final boundFuture = _guard(() => _fromBoundSource(song));
+    final boundFuture = _guard(
+      () => _fromBoundSource(
+        song,
+        allowNetease: allowNetease,
+        allowQq: allowQq,
+      ),
+    );
     // 所有源并发发出请求，按优先级取第一个命中的：网易云优先，但不会被
     // 慢源拖到超时（外面 lyric_controller 总超时 12s）。
-    final neteaseFuture = _guard(() => _fromNetease(song, title));
+    final neteaseFuture = allowNetease
+        ? _guard(() => _fromNetease(song, title))
+        : Future<LumeLyricBundle?>.value();
+    final artist = song.artist.trim();
+    final keyword = artist.isEmpty || artist == '未知歌手'
+        ? title
+        : '$title $artist';
+    // 规则歌词源（仓库里的第三方词库）优先；老平台条目是开关标记，
+    // 真正的请求由各自按曲目 id / 歌名匹配的成熟实现完成。
+    final fromRules = await _guard(() => _fromRuleSources(keyword));
+    if (fromRules != null) return fromRules;
     final others = <Future<LumeLyricBundle?>>[
-      _guard(() => _fromMigu(song, title)),
-      _guard(() => _fromKugou(song, title)),
-      _guard(() => _fromQq(song, title)),
-      _guard(() => _fromLrclib(song, title)),
+      if (allowMigu) _guard(() => _fromMigu(song, title)),
+      if (allowKugou) _guard(() => _fromKugou(song, title)),
+      if (allowQq) _guard(() => _fromQq(song, title)),
+      if (allowLrclib) _guard(() => _fromLrclib(song, title)),
     ];
 
     final bound = await boundFuture;
@@ -122,12 +150,6 @@ class LumeLyricLookup {
     }
     // 用户添加的歌词源排在内置源前面：它们是用户自己挑的第三方词库，
     // 命中了就用；没命中再落到内置的咪咕/酷狗/QQ/LRCLIB。
-    final artist = song.artist.trim();
-    final keyword = artist.isEmpty || artist == '未知歌手'
-        ? title
-        : '$title $artist';
-    final fromRules = await _guard(() => _fromRuleSources(keyword));
-    if (fromRules != null) return fromRules;
     for (final future in others) {
       final bundle = await future;
       final lrc = _nonEmpty(bundle?.lrc);
@@ -138,6 +160,22 @@ class LumeLyricLookup {
       );
     }
     return null;
+  }
+
+  /// 读取用户当前启用的歌词源。这里只把仓库里的规则标记当作开关；
+  /// 第三方规则的实际请求由 [_fromRuleSources] 完成。
+  Future<Set<String>> _resolveActiveLyricSourceIds() async {
+    final override = _activeLyricSourceIds;
+    if (override != null) return override();
+    try {
+      final runtime = await LumeRuleRuntime.ensure();
+      return runtime.store
+          .enabledRulesInCategory(LumeSourceCategory.lyric)
+          .map((rule) => rule.id.toLowerCase())
+          .toSet();
+    } catch (_) {
+      return const {};
+    }
   }
 
   /// 逐个尝试「歌词源」分类下的已启用规则：按「歌名 歌手」搜词，
@@ -180,7 +218,11 @@ class LumeLyricLookup {
 
   /// 按播放解析后的真实平台曲目 id 精确取词；只支持能稳定直连歌词的
   /// 平台，取不到或歌词太短就返回 null，交给搜索兜底。
-  Future<LumeLyricBundle?> _fromBoundSource(Song song) async {
+  Future<LumeLyricBundle?> _fromBoundSource(
+    Song song, {
+    required bool allowNetease,
+    required bool allowQq,
+  }) async {
     final lx = song.lx;
     if (lx == null) return null;
     final ruleId = (lx['lumeRuleId']?.toString() ?? '').trim().toLowerCase();
@@ -191,10 +233,13 @@ class LumeLyricLookup {
       trackId = trackId.substring(ruleId.length + 1);
     }
     LumeLyricBundle? bundle;
-    if (_neteaseRuleIds.contains(ruleId) &&
+    if (allowNetease &&
+        _neteaseRuleIds.contains(ruleId) &&
         RegExp(r'^\d+$').hasMatch(trackId)) {
       bundle = await _fetchNeteaseLyric(trackId);
-    } else if (ruleId == 'qq' && !RegExp(r'\s').hasMatch(trackId)) {
+    } else if (allowQq &&
+        ruleId == 'qq' &&
+        !RegExp(r'\s').hasMatch(trackId)) {
       bundle = await _fetchQqLyric(trackId);
     }
     if (bundle == null) return null;

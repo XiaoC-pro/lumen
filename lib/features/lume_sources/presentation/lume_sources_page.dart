@@ -73,249 +73,419 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     final rulesAsync = ref.watch(lumeSourcesProvider);
     final notifier = ref.read(lumeSourcesProvider.notifier);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('音乐源规则'),
-        bottom: TabBar(
-          controller: _tab,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(text: '全部'),
-            Tab(text: '音频源'),
-            Tab(text: '搜索源'),
-            Tab(text: '歌词源'),
-            Tab(text: '榜单源'),
-            Tab(text: '歌手页源'),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: '一键更新：把本地源全部升到仓库最新版',
-            onPressed: _busy ? null : _updateAll,
-            icon: const Icon(Icons.cloud_sync_outlined),
-          ),
-          IconButton(
-            tooltip: '体检：逐个源跑一次真实请求',
-            onPressed: _busy ? null : () => _checkAll(context),
-            icon: const Icon(Icons.monitor_heart_outlined),
-          ),
-          IconButton(
-            tooltip: '导出规则 JSON（可发布成镜像）',
-            onPressed: () => _showExport(context, notifier.exportJson()),
-            icon: const Icon(Icons.ios_share),
-          ),
-          IconButton(
-            tooltip: '从链接添加规则',
-            onPressed: _busy ? null : () => _addFromUrl(context),
-            icon: const Icon(Icons.add_link),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          if (_status != null)
+      backgroundColor: Colors.transparent,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                _status!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
                 children: [
-                  Text('镜像同步', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    '规则目录放在 GitHub（或 gitee）上，App 里填镜像地址就能整份拉下来。'
-                    '留空则用内置的三个默认镜像（jsDelivr → raw.githubusercontent → gitee）。',
-                    style: theme.textTheme.bodySmall,
+                  CodaGlassIconButton(
+                    icon: Icons.arrow_back_ios_new_rounded,
+                    size: 40,
+                    onTap: () => Navigator.of(context).maybePop(),
+                    tooltip: '返回',
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _mirrorController,
-                    decoration: const InputDecoration(
-                      labelText: '镜像地址（lume-sources.json）',
-                      hintText: 'https://cdn.jsdelivr.net/gh/你的名字/lume-sources@main/lume-sources.json',
-                      isDense: true,
-                      border: OutlineInputBorder(),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '音乐源规则',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: theme.colorScheme.onSurface,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: _busy
-                            ? null
-                            : () => _run(() async {
-                                  await notifier
-                                      .setMirror(_mirrorController.text);
-                                  final result = await notifier.syncCatalog();
-                                  return '已从 ${result.mirror} 同步 ${result.added} 条规则';
-                                }),
-                        icon: const Icon(Icons.cloud_download),
-                        label: const Text('同步目录'),
+                  CodaGlassIconButton(
+                    icon: Icons.cloud_sync_outlined,
+                    size: 38,
+                    onTap: _busy ? null : _updateAll,
+                    tooltip: '一键更新：把本地源全部升到仓库最新版',
+                  ),
+                  const SizedBox(width: 8),
+                  CodaGlassIconButton(
+                    icon: Icons.add_link_rounded,
+                    size: 38,
+                    onTap: _busy ? null : () => _addFromUrl(context),
+                    tooltip: '从链接添加规则',
+                  ),
+                  const SizedBox(width: 8),
+                  CodaGlassIconButton(
+                    icon: Icons.more_horiz_rounded,
+                    size: 38,
+                    onTap: _busy
+                        ? null
+                        : () => _showMoreActions(context, notifier),
+                    tooltip: '更多操作',
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  for (var i = 0; i < _categoryLabels.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: _categoryPill(
+                        theme,
+                        _categoryLabels[i],
+                        _tabIndex == i,
+                        () {
+                          _tab.animateTo(i);
+                          setState(() => _tabIndex = i);
+                        },
                       ),
-                      const SizedBox(width: 8),
-                      TextButton.icon(
-                        onPressed:
-                            _busy ? null : () => _addFromJson(context),
-                        icon: const Icon(Icons.code),
-                        label: const Text('粘贴 JSON'),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  8,
+                  16,
+                  MediaQuery.paddingOf(context).bottom + 32,
+                ),
+                children: [
+                  if (_busy) const LinearProgressIndicator(),
+                  if (_status != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        _status!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  CodaGlassPanel(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    borderRadius: 26,
+                    shadow: true,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('镜像同步', style: theme.textTheme.titleMedium),
+                          const SizedBox(height: 4),
+                          Text(
+                            '规则目录放在 GitHub（或 gitee）上，App 里填镜像地址就能整份拉下来。'
+                            '留空则用内置的三个默认镜像（gh-proxy → raw.githubusercontent → jsDelivr）。',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _mirrorController,
+                            decoration: const InputDecoration(
+                              labelText: '镜像地址（lume-sources.json）',
+                              hintText:
+                                  'https://cdn.jsdelivr.net/gh/你的名字/lume-sources@main/lume-sources.json',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _run(() async {
+                                        await notifier.setMirror(
+                                          _mirrorController.text,
+                                        );
+                                        final result = await notifier
+                                            .syncCatalog();
+                                        return '已从 ${result.mirror} 同步 ${result.added} 条规则';
+                                      }),
+                                icon: const Icon(Icons.cloud_download),
+                                label: const Text('同步目录'),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton.icon(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _addFromJson(context),
+                                icon: const Icon(Icons.code),
+                                label: const Text('粘贴 JSON'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  rulesAsync.when(
+                    data: (rules) {
+                      final selectedCategory = _tabIndex == 0
+                          ? null
+                          : LumeSourceCategory.values[_tabIndex - 1];
+                      final visible = selectedCategory == null
+                          ? rules
+                          : rules
+                                .where(
+                                  (rule) => rule.category == selectedCategory,
+                                )
+                                .toList();
+                      if (visible.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: Text(
+                            selectedCategory == null
+                                ? '还没有任何规则。点右上角的「+链接」装一条，或者在上面同步内置镜像。'
+                                : '这个分类下还没有源，可以在下面的「仓库可添加」里装。',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        );
+                      }
+                      return Column(
+                        children: [
+                          for (final rule in visible)
+                            CodaGlassPanel(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              borderRadius: 24,
+                              shadow: true,
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                leading: Icon(
+                                  rule.kind == RuleKind.html
+                                      ? Icons.web
+                                      : Icons.api,
+                                  color: rule.enabled
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.outline,
+                                ),
+                                title: Text(rule.name),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (rule.description.isNotEmpty)
+                                      Text(
+                                        rule.description,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    Text(
+                                      '${rule.kind.wireName} · v${rule.version}'
+                                      ' · ${rule.category.label}'
+                                      ' · ${rule.author.isEmpty ? '本地' : rule.author}'
+                                      ' · id ${rule.id}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                isThreeLine: rule.description.isNotEmpty,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_updateBadge(rule, entriesAsync)
+                                        case final Widget badge)
+                                      badge,
+                                    Switch(
+                                      value: rule.enabled,
+                                      onChanged: _busy
+                                          ? null
+                                          : (value) => _run(() async {
+                                              await notifier.setEnabled(
+                                                rule,
+                                                value,
+                                              );
+                                              return '${rule.name} 已${value ? '启用' : '停用'}';
+                                            }),
+                                    ),
+                                    IconButton(
+                                      tooltip: '删除',
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _run(() async {
+                                              await notifier.remove(rule.id);
+                                              return '已删除 ${rule.name}';
+                                            }),
+                                      icon: const Icon(Icons.delete_outline),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: LinearProgressIndicator(),
+                    ),
+                    error: (error, _) => Text('规则加载失败：$error'),
+                  ),
+                  _availableSection(context, theme, rulesAsync, entriesAsync),
+                  const SizedBox(height: 16),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text('规则怎么写', style: theme.textTheme.titleSmall),
+                    childrenPadding: const EdgeInsets.only(bottom: 12),
+                    children: [
+                      Text(
+                        '一条规则就是一个 JSON 文件。api 类型填接口地址和 JSON 字段路径；'
+                        'html 类型填页面地址和 CSS 选择器（`表达式@text` 取文本、'
+                        '`表达式@href` 取属性）。category 决定源归到哪个分类：'
+                        'audio 音频源（搜歌+直链）、search 搜索源、lyric 歌词源、'
+                        'chart 榜单源、artist 歌手页源；歌词源在 lyric 段声明'
+                        '「歌名 歌手」搜索接口和 lrc/tlyric 字段路径。'
+                        '播放链接三种解析方式：api 再请求一次接口、'
+                        'regex 从网页源码里抓直链、template 直接拼。',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        '{\n'
+                        '  "id": "my-source",\n'
+                        '  "name": "我的源",\n'
+                        '  "kind": "api",\n'
+                        '  "category": "audio",\n'
+                        '  "enabled": true,\n'
+                        '  "search": {\n'
+                        '    "url": "https://example.com/api/search?kw={keyword}&page={page}",\n'
+                        '    "items": "data.list",\n'
+                        '    "fields": {"id": "songId", "title": "name", "artist": "singer"}\n'
+                        '  },\n'
+                        '  "play": {\n'
+                        '    "kind": "api",\n'
+                        '    "url": "https://example.com/api/url?id={id}",\n'
+                        '    "fields": {"url": "data.url"}\n'
+                        '  }\n'
+                        '}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'monospace',
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 8),
-          rulesAsync.when(
-            data: (rules) {
-              final selectedCategory = _tabIndex == 0
-                  ? null
-                  : LumeSourceCategory.values[_tabIndex - 1];
-              final visible = selectedCategory == null
-                  ? rules
-                  : rules
-                      .where((rule) => rule.category == selectedCategory)
-                      .toList();
-              if (visible.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    selectedCategory == null
-                        ? '还没有任何规则。点右上角的「+链接」装一条，或者在上面同步内置镜像。'
-                        : '这个分类下还没有源，可以在下面的「仓库可添加」里装。',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                );
-              }
-              return Column(
-                children: [
-                  for (final rule in visible)
-                    Card(
-                      child: ListTile(
-                        leading: Icon(
-                          rule.kind == RuleKind.html
-                              ? Icons.web
-                              : Icons.api,
-                          color: rule.enabled
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.outline,
-                        ),
-                        title: Text(rule.name),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (rule.description.isNotEmpty)
-                              Text(
-                                rule.description,
-                                style: theme.textTheme.bodySmall,
-                              ),
-                            Text(
-                              '${rule.kind.wireName} · v${rule.version}'
-                              ' · ${rule.category.label}'
-                              ' · ${rule.author.isEmpty ? '本地' : rule.author}'
-                              ' · id ${rule.id}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                        isThreeLine: rule.description.isNotEmpty,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (_updateBadge(rule, entriesAsync)
-                                case final Widget badge)
-                              badge,
-                            Switch(
-                              value: rule.enabled,
-                              onChanged: _busy
-                                  ? null
-                                  : (value) => _run(() async {
-                                        await notifier.setEnabled(rule, value);
-                                        return '${rule.name} 已${value ? '启用' : '停用'}';
-                                      }),
-                            ),
-                            IconButton(
-                              tooltip: '删除',
-                              onPressed: _busy
-                                  ? null
-                                  : () => _run(() async {
-                                        await notifier.remove(rule.id);
-                                        return '已删除 ${rule.name}';
-                                      }),
-                              icon: const Icon(Icons.delete_outline),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-                  );
-            },
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: LinearProgressIndicator(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _categoryLabels = ['全部', '音频源', '搜索源', '歌词源', '榜单源', '歌手页源'];
+
+  Widget _categoryPill(
+    ThemeData theme,
+    String label,
+    bool active,
+    VoidCallback onTap,
+  ) {
+    final primary = theme.colorScheme.primary;
+    final isDark = theme.brightness == Brightness.dark;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: active
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color.lerp(primary, Colors.white, 0.22)!, primary],
+                  )
+                : null,
+            color: active
+                ? null
+                : Colors.white.withValues(alpha: isDark ? 0.075 : 0.52),
+            border: Border.all(
+              color: active
+                  ? Colors.white.withValues(alpha: 0.28)
+                  : Colors.white.withValues(alpha: isDark ? 0.13 : 0.88),
             ),
-            error: (error, _) => Text('规则加载失败：$error'),
+            boxShadow: active
+                ? [
+                    BoxShadow(
+                      color: primary.withValues(alpha: 0.32),
+                      blurRadius: 14,
+                      spreadRadius: -3,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : null,
           ),
-          _availableSection(context, theme, rulesAsync, entriesAsync),
-          const SizedBox(height: 16),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text('规则怎么写', style: theme.textTheme.titleSmall),
-            childrenPadding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: active ? Colors.white : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showMoreActions(
+    BuildContext context,
+    LumeSourcesNotifier notifier,
+  ) async {
+    final action = await showCodaGlassSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '一条规则就是一个 JSON 文件。api 类型填接口地址和 JSON 字段路径；'
-                'html 类型填页面地址和 CSS 选择器（`表达式@text` 取文本、'
-                '`表达式@href` 取属性）。category 决定源归到哪个分类：'
-                'audio 音频源（搜歌+直链）、search 搜索源、lyric 歌词源、'
-                'chart 榜单源、artist 歌手页源；歌词源在 lyric 段声明'
-                '「歌名 歌手」搜索接口和 lrc/tlyric 字段路径。'
-                '播放链接三种解析方式：api 再请求一次接口、'
-                'regex 从网页源码里抓直链、template 直接拼。',
-                style: theme.textTheme.bodySmall,
+              ListTile(
+                leading: const Icon(Icons.monitor_heart_outlined),
+                title: const Text('源体检'),
+                subtitle: const Text('逐个源运行真实请求，查看可用性'),
+                onTap: () => Navigator.of(sheetContext).pop('health'),
               ),
-              const SizedBox(height: 8),
-              SelectableText(
-                '{\n'
-                '  "id": "my-source",\n'
-                '  "name": "我的源",\n'
-                '  "kind": "api",\n'
-                '  "category": "audio",\n'
-                '  "enabled": true,\n'
-                '  "search": {\n'
-                '    "url": "https://example.com/api/search?kw={keyword}&page={page}",\n'
-                '    "items": "data.list",\n'
-                '    "fields": {"id": "songId", "title": "name", "artist": "singer"}\n'
-                '  },\n'
-                '  "play": {\n'
-                '    "kind": "api",\n'
-                '    "url": "https://example.com/api/url?id={id}",\n'
-                '    "fields": {"url": "data.url"}\n'
-                '  }\n'
-                '}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFamily: 'monospace',
-                ),
+              ListTile(
+                leading: const Icon(Icons.ios_share_rounded),
+                title: const Text('导出规则 JSON'),
+                subtitle: const Text('复制后可发布成自定义镜像'),
+                onTap: () => Navigator.of(sheetContext).pop('export'),
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
+    if (!context.mounted) return;
+    if (action == 'health') {
+      await _checkAll(context);
+    } else if (action == 'export') {
+      await _showExport(context, notifier.exportJson());
+    }
   }
 
   /// 远端目录（本地缓存型 FutureProvider；镜像同步后 autoDispose 会重拉）。
@@ -391,8 +561,14 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
         Text('仓库可添加', style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
         for (final entry in available)
-          Card(
+          CodaGlassPanel(
+            margin: const EdgeInsets.only(bottom: 8),
+            borderRadius: 22,
             child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 2,
+              ),
               dense: true,
               leading: const Icon(Icons.inventory_2_outlined),
               title: Text(entry.name),
@@ -405,11 +581,11 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                 onPressed: _busy
                     ? null
                     : () => _run(() async {
-                          await ref
-                              .read(lumeSourcesProvider.notifier)
-                              .addFromUrl(entry.url);
-                          return '已添加 ${entry.name}';
-                        }),
+                        await ref
+                            .read(lumeSourcesProvider.notifier)
+                            .addFromUrl(entry.url);
+                        return '已添加 ${entry.name}';
+                      }),
                 child: const Text('添加'),
               ),
             ),
@@ -433,8 +609,9 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
       final notifier = ref.read(lumeSourcesProvider.notifier);
       final entries = await ref.read(lumeRemoteEntriesProvider.future);
       final local = {
-        for (final rule in ref.read(lumeSourcesProvider).valueOrNull ??
-            const <LumeSourceRule>[])
+        for (final rule
+            in ref.read(lumeSourcesProvider).valueOrNull ??
+                const <LumeSourceRule>[])
           rule.id: rule,
       };
       var updated = 0;
@@ -452,9 +629,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
         }
       }
       final note = failed.isEmpty ? '' : '，失败：${failed.join('、')}';
-      return updated == 0
-          ? '所有源都已是最新$note'
-          : '已更新 $updated 个源$note';
+      return updated == 0 ? '所有源都已是最新$note' : '已更新 $updated 个源$note';
     });
   }
 
@@ -475,8 +650,9 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
             // 对话框首帧之后再开跑，避免在 build 里 setState。
             WidgetsBinding.instance.addPostFrameCallback((_) async {
               for (final rule in rules) {
-                final health =
-                    await ref.read(lumeSourceHealthProvider(rule.id).future);
+                final health = await ref.read(
+                  lumeSourceHealthProvider(rule.id).future,
+                );
                 results[rule.id] = health;
                 index++;
                 if (dialogContext.mounted) setDialogState(() {});
@@ -504,7 +680,7 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
                           results[rule.id] == null
                               ? '检测中…'
                               : '${results[rule.id]!.detail}'
-                                  ' · ${results[rule.id]!.millis}ms',
+                                    ' · ${results[rule.id]!.millis}ms',
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
@@ -547,8 +723,9 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     );
     if (url == null || url.trim().isEmpty) return;
     await _run(() async {
-      final rule =
-          await ref.read(lumeSourcesProvider.notifier).addFromUrl(url.trim());
+      final rule = await ref
+          .read(lumeSourcesProvider.notifier)
+          .addFromUrl(url.trim());
       return '已添加 ${rule.name}';
     });
   }
@@ -562,8 +739,9 @@ class _LumeSourcesPageState extends ConsumerState<LumeSourcesPage>
     );
     if (text == null || text.trim().isEmpty) return;
     await _run(() async {
-      final rule =
-          await ref.read(lumeSourcesProvider.notifier).addFromText(text.trim());
+      final rule = await ref
+          .read(lumeSourcesProvider.notifier)
+          .addFromText(text.trim());
       return '已添加 ${rule.name}';
     });
   }

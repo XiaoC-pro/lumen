@@ -1,0 +1,27 @@
+{
+  "id": "qq-search",
+  "name": "QQ音乐（搜索）",
+  "description": "只把QQ音乐加入搜索结果，音频播放由已添加的音频源兜底。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "headers": {
+    "Referer": "https://y.qq.com/"
+  },
+  "search": {
+    "url": "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?key={keyword}&format=json&utf8=1",
+    "items": "data.song.itemlist",
+    "fields": {
+      "id": "mid",
+      "title": "name",
+      "artist": "singer"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "category": "search",
+  "metadataOnly": true
+}

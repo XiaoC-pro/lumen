@@ -38,8 +38,11 @@ void main() {
     expect(ids, contains('netease-original'));
     for (final chart in rule.charts) {
       expect(chart.items, 'result.tracks');
-      expect(chart.fields['artist'], 'artists[0].name',
-          reason: 'playlist/detail 的曲目用的是 artists[]，不是 top/song 的 ar[]');
+      expect(
+        chart.fields['artist'],
+        'artists[0].name',
+        reason: 'playlist/detail 的曲目用的是 artists[]，不是 top/song 的 ar[]',
+      );
     }
 
     // App 自 v1.0.1 起不再内置规则：镜像文件在 docs/lume-sources/。
@@ -50,10 +53,11 @@ void main() {
     expect(fromMirror['version'], 2);
   });
 
-  test('索引：version 13，netease-discover/qq-discover 在前且文件都在', () {
+  test('索引：version 15，netease-discover/qq-discover 在前且文件都在', () {
     final index = File('docs/lume-sources/lume-sources.json');
-    final decoded = jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
-    expect(decoded['version'], 13);
+    final decoded =
+        jsonDecode(index.readAsStringSync()) as Map<String, dynamic>;
+    expect(decoded['version'], 15);
     final sources = (decoded['sources'] as List).cast<Map>();
     expect(sources.first['url'], 'netease-discover.json');
     expect(sources[1]['url'], 'qq-discover.json');
@@ -71,7 +75,7 @@ void main() {
       expect(file.existsSync(), isTrue, reason: '索引里的 ${source['url']} 不存在');
       // App 不再内置规则，只要求镜像文件齐全。
     }
-    expect(sources.length, 9);
+    expect(sources.length, 25);
     // 官方直链源已经移出默认目录，听歌走非官方音源。
     expect(decoded.toString().contains('netease-open.json'), isFalse);
     expect(decoded.toString().contains('itunes-cn.json'), isFalse);
@@ -83,7 +87,10 @@ void main() {
     expect(rule.metadataOnly, isTrue);
     expect(rule.charts.length, 5);
     final ids = rule.charts.map((chart) => chart.id).toList();
-    expect(ids, containsAll(['qq-hot', 'qq-new', 'qq-soar', 'qq-pop', 'qq-rap']));
+    expect(
+      ids,
+      containsAll(['qq-hot', 'qq-new', 'qq-soar', 'qq-pop', 'qq-rap']),
+    );
     for (final chart in rule.charts) {
       expect(chart.items, 'songlist');
       expect(chart.fields['id'], 'data.songmid');
@@ -133,7 +140,10 @@ void main() {
                 'ar': [
                   {'id': 6452, 'name': '周杰伦'},
                 ],
-                'al': {'name': '专辑', 'picUrl': 'https://p1.music.126.net/al.jpg'},
+                'al': {
+                  'name': '专辑',
+                  'picUrl': 'https://p1.music.126.net/al.jpg',
+                },
                 'dt': 245000,
                 'pop': byTime ? 60 : 100,
               },
@@ -212,4 +222,32 @@ void main() {
     expect(latest, isNotEmpty);
     expect(latest.first.id, isNot(hot.first.id), reason: '两种排序结果不应该一样');
   }, timeout: const Timeout(Duration(seconds: 120)));
+
+  test('仓库：酷狗/酷我榜单有真实 charts，QQ/酷狗/酷我歌手页可独立启用', () {
+    final kugouChart = load('kugou-chart.json');
+    expect(kugouChart.category, LumeSourceCategory.chart);
+    expect(kugouChart.metadataOnly, isTrue);
+    expect(kugouChart.charts.length, 5);
+    for (final chart in kugouChart.charts) {
+      expect(chart.items, 'data.info');
+      expect(chart.fields['duration'], 'duration');
+      expect(chart.url, contains('rankid='));
+    }
+
+    final kuwoChart = load('kuwo-chart.json');
+    expect(kuwoChart.category, LumeSourceCategory.chart);
+    expect(kuwoChart.charts.length, 4);
+    for (final chart in kuwoChart.charts) {
+      expect(chart.items, 'musiclist');
+      expect(chart.fields['duration'], 'song_duration');
+    }
+
+    for (final id in ['qq-artist', 'kugou-artist', 'kuwo-artist']) {
+      final rule = load('$id.json');
+      expect(rule.category, LumeSourceCategory.artist);
+      expect(rule.metadataOnly, isTrue);
+      expect(rule.search.url, contains('{keyword}'));
+      expect(rule.search.items, isNotEmpty);
+    }
+  });
 }

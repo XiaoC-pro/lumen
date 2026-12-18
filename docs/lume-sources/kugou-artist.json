@@ -1,0 +1,26 @@
+{
+  "id": "kugou-artist",
+  "name": "酷狗音乐（歌手页）",
+  "description": "通过酷狗音乐移动端搜索接口查找歌手并筛选其作品，再与其他已启用的歌手页源合并；只提供曲目元数据。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "category": "artist",
+  "metadataOnly": true,
+  "search": {
+    "url": "http://mobilecdn.kugou.com/api/v3/search/song?keyword={keyword}&page={page}&pagesize={limit}&format=json&showtype=1",
+    "items": "data.info",
+    "fields": {
+      "id": "hash",
+      "title": "songname",
+      "artist": "singername",
+      "album": "album_name",
+      "duration": "duration"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  }
+}

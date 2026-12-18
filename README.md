@@ -8,7 +8,7 @@
   **DeepSeek Agent 全权制作**
 
   [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-  [![Latest Release](https://img.shields.io/github/v/release/XiaoC-pro/lume?label=release&color=blue)](https://github.com/XiaoC-pro/lume/releases)
+  [![Latest Release](https://img.shields.io/github/v/release/XiaoC-pro/lumen?label=release&color=blue)](https://github.com/XiaoC-pro/lumen/releases)
   [![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS-blue)](#支持平台)
   [![Made with Flutter](https://img.shields.io/badge/made%20with-Flutter-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 
@@ -54,7 +54,7 @@ Lumen 是一个使用 Flutter 开发的跨平台音乐播放器（Android / iOS�
 
 ## 下载
 
-最新版本与更新日志见 [GitHub Releases](https://github.com/XiaoC-pro/lume/releases)。
+最新版本与更新日志见 [GitHub Releases](https://github.com/XiaoC-pro/lumen/releases)。
 
 - **Android**：下载 `Lumen-<版本>-Android.apk` 安装。
 - **iOS**：下载 `Lumen-<版本>-ios.ipa`。该 IPA 未经代码签名，需要使用自己的 Apple 开发者账号或可信的签名工具自行签名安装（例如 AltStore、SideStore 或其他自签工具）。
@@ -92,7 +92,7 @@ Lumen 是一个使用 Flutter 开发的跨平台音乐播放器（Android / iOS�
 App 的"音乐源规则"用于把不同服务的公开接口或页面适配为搜索、榜单、歌曲解析（含无损采样）与歌词来源。规则是**纯数据描述**，不包含任何音视频内容。
 
 - **五类规则**：音频源 / 搜索源 / 歌词源 / 推荐榜单源 / 歌手页源，可分别启用与切换。
-- **仓库下载制**：App 不内置任何规则。在 App 内的「音乐源规则 → 仓库添加」填写本仓库镜像索引地址即可一键添加/更新整组规则；规则更新无需重新发版。默认镜像指向本仓库 docs/lume-sources（jsDelivr / GitHub raw / gh-proxy 三链自动回退）。
+- **仓库下载制**：App 不内置任何规则。在 App 内的「音乐源规则 → 仓库添加」填写本仓库镜像索引地址即可一键添加/更新整组规则；规则更新无需重新发版。默认镜像指向本仓库 docs/lume-sources（gh-proxy / GitHub raw / 固定版本 jsDelivr 三链自动回退）。
 - **自定义源**：支持按同一格式添加自己编写或第三方维护的规则。
 - 规则格式与示例见 [docs/lume-sources](docs/lume-sources/)；也可以 fork 该目录并在自己的仓库中维护规则镜像。
 - 规则可用性取决于第三方服务、网络环境和规则自身的维护状态。本项目**不保证**任何特定平台、歌曲或音质持续可用。
@@ -215,7 +215,7 @@ toolchain/                    CI 构建辅助脚本与签名材料
 
 欢迎提交 Issue 和 Pull Request。提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，并遵守其中的规则与 AI 辅助贡献说明。
 
-- 提交 Bug 反馈或功能建议时，请使用仓库的 [Issue 模板](https://github.com/XiaoC-pro/lume/issues/new/choose)。
+- 提交 Bug 反馈或功能建议时，请使用仓库的 [Issue 模板](https://github.com/XiaoC-pro/lumen/issues/new/choose)。
 - 涉及安全问题或隐私问题，请阅读 [SECURITY.md](SECURITY.md)，避免在公开 Issue 中披露敏感细节。
 - 提交贡献即表示你确认自己有权提交相关内容，并同意你的贡献按本仓库的 MIT 许可分发；第三方素材或代码需要保留其原有许可与署名。
 

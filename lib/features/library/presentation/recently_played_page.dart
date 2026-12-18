@@ -19,7 +19,7 @@ class RecentlyPlayedPage extends ConsumerWidget {
     final historyAsync = ref.watch(recentlyPlayedProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

@@ -26,10 +26,10 @@ class LumeChartPage extends ConsumerWidget {
       lumeChartShelfProvider((ruleId: ruleId, chartId: chartId)),
     );
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       bottomNavigationBar: const LumeMiniPlayerBar(),
       appBar: AppBar(
-        backgroundColor: colors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: colors.textPrimary),

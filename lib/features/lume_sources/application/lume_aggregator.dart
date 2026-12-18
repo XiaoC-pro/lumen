@@ -168,9 +168,9 @@ class LumeAggregator {
     final rules = _runtime.store.enabledRules
         .where(
           (rule) =>
-              !rule.metadataOnly &&
-              (rule.category == LumeSourceCategory.audio ||
-                  rule.category == LumeSourceCategory.search),
+              (rule.category == LumeSourceCategory.audio &&
+                  !rule.metadataOnly) ||
+              rule.category == LumeSourceCategory.search,
         )
         .toList(growable: false);
     if (rules.isEmpty) return const [];
@@ -226,49 +226,56 @@ class LumeAggregator {
     }
   }
 
-  /// 歌手页：把所有源按歌手名（含中英文别名）搜一遍，筛出 artist 里含这个名字的歌。
+  /// 歌手页：只查询仓库里已启用的「歌手页源」，按中英文别名搜索并合并。
+  ///
+  /// 音频源/搜索源只负责播放和综合搜索，不能因为装了音频源就悄悄带出歌手页；
+  /// 用户未启用任何歌手页源时返回空列表，由页面说明如何添加。
   Future<List<Song>> artistSongs(
     String artist, {
     int perSource = 20,
     int max = 120,
+    List<Song> preferred = const [],
   }) async {
     final name = artist.trim();
     if (name.isEmpty) return const [];
-    // 「周杰伦」和「Jay Chou」是同一个人：两种写法各搜一遍再合并去重，
-    // 否则歌手页永远只显示一半的歌。
-    final variants = LumeArtistAliases.variants(name);
-    final needles = variants.map(_normalize).toList();
-    final buckets = await Future.wait(
-      variants.map(
-        (variant) => search(variant, perSource: perSource, max: max),
-      ),
-    );
     final seen = <String>{};
     final merged = <Song>[];
-    for (var i = 0; i < buckets.length; i++) {
-      final needle = needles[i];
-      for (final song in buckets[i]) {
+    // 网易云歌手目录（带官方头像/热度/最新排序）的结果先放入，随后把
+    // QQ/酷狗/酷我等其它已启用歌手页源的曲目合并进来；歌名主体+版本+歌手
+    // 相同的视为同一首，专辑、封面和时长不同也不重复显示。
+    for (final song in preferred) {
+      if (merged.length >= max) break;
+      if (seen.add(_dedupeKey(song.title, song.artist))) merged.add(song);
+    }
+    final rules = _runtime.store.enabledRulesInCategory(
+      LumeSourceCategory.artist,
+    );
+    if (rules.isEmpty) return merged;
+    final variants = LumeArtistAliases.variants(name);
+    final needles = variants.map(_normalize).toList();
+    final buckets = await Future.wait([
+      for (final rule in rules)
+        for (final variant in variants) _timedSearch(rule, variant, perSource),
+    ]);
+    for (final bucket in buckets) {
+      for (final song in bucket) {
         final fields = _splitArtists(song.artist).map(_normalize).toList();
         final matches =
             fields.any(
-              (item) => item.contains(needle) || needle.contains(item),
+              (item) => needles.any(
+                (needle) => item.contains(needle) || needle.contains(item),
+              ),
             ) ||
-            _normalize(song.artist).contains(needle);
+            needles.any((needle) => _normalize(song.artist).contains(needle));
         if (!matches) continue;
-        final key = '${_normalize(song.title)}|${_normalize(song.artist)}';
+        final key = _dedupeKey(song.title, song.artist);
         if (!seen.add(key)) continue;
         merged.add(song);
         if (merged.length >= max) break;
       }
       if (merged.length >= max) break;
     }
-    if (merged.isNotEmpty) return merged;
-    // 一个都没匹配上（歌手名写法特别怪）时退回原始搜索结果，不要让页面空掉。
-    return (await search(
-      name,
-      perSource: perSource,
-      max: max * 2,
-    )).take(max).toList(growable: false);
+    return merged;
   }
 
   /// 从一批搜索结果里抽出歌手入口（按出现次数排序，中英文名已归一）。
@@ -431,9 +438,10 @@ class LumeAggregator {
   ///  0 = 对不上。
   /// 别名包含只接受足够长的名字，避免单字把无关歌手匹配上。
   static int artistMatchScore(List<String> have, List<String> want) {
-    String norm(String value) => value
-        .toLowerCase()
-        .replaceAll(RegExp(r'[\s\-_·・.,，。!！?？()（）\[\]【】]'), '');
+    String norm(String value) => value.toLowerCase().replaceAll(
+      RegExp(r'[\s\-_·・.,，。!！?？()（）\[\]【】]'),
+      '',
+    );
     final a = have.map(norm).where((item) => item.isNotEmpty).toSet();
     final b = want.map(norm).where((item) => item.isNotEmpty).toSet();
     if (a.isEmpty || b.isEmpty) return 0;
@@ -468,22 +476,15 @@ class LumeAggregator {
   // ---------------------------------------------------------------------------
 
   Future<List<LumeChartShelf>> charts({int perChart = 12}) async {
-    // 首页货架来自榜单源 + 带 charts 段的音频源：先上「元数据镜像源」（网易云榜单），
-    // 再按权重排别的源，
-    // 这样推荐位永远是网易云的榜单内容，播放仍落到自建音源。
-    final all = _runtime.store.enabledRules
-        .where(
-          (rule) =>
-              rule.charts.isNotEmpty &&
-              (rule.category == LumeSourceCategory.chart ||
-                  rule.category == LumeSourceCategory.audio),
-        )
-        .toList();
-    final rules = <LumeSourceRule>[
-      ...all.where((rule) => rule.metadataOnly),
-      ...(all.where((rule) => !rule.metadataOnly).toList()
-        ..sort((a, b) => b.weight.compareTo(a.weight))),
-    ];
+    // 只取用户启用的「推荐榜单源」。音频源的职责是解析播放，不能因为
+    // 装了酷我/酷狗音频源就顺带往发现页塞榜单；榜单的增删由榜单分类独立控制。
+    // 仍保留权重排序，原有源优先级划分继续生效。
+    final rules =
+        _runtime.store
+            .enabledRulesInCategory(LumeSourceCategory.chart)
+            .where((rule) => rule.charts.isNotEmpty)
+            .toList()
+          ..sort((a, b) => b.weight.compareTo(a.weight));
     if (rules.isEmpty) return const [];
     final shelves = <LumeChartShelf>[];
     final futures = <Future<void>>[];
@@ -570,11 +571,7 @@ class LumeAggregator {
     return song.copyWith(
       id: 'chart_${rule.id}_${track.id}',
       source: _aggSourceId,
-      lx: {
-        ...?song.lx,
-        'lumeChart': true,
-        'lumeChartRule': rule.id,
-      },
+      lx: {...?song.lx, 'lumeChart': true, 'lumeChartRule': rule.id},
     );
   }
 
@@ -634,9 +631,7 @@ class LumeAggregator {
     ).where(usable).where(allowed).toList();
     // 上次这歌最快的是哪个源，先把那个源排最前、单独试一次，命中就不用惊动其他源。
     if (knownFast != null) {
-      final preferred = candidates.where(
-        (c) => c.ruleId == knownFast,
-      );
+      final preferred = candidates.where((c) => c.ruleId == knownFast);
       if (preferred.isNotEmpty) {
         final hit = await _play(preferred.first, quality);
         if (hit != null && !hit.partial) return _resolution(hit);
@@ -707,8 +702,7 @@ class LumeAggregator {
     String artist,
     String quality, {
     bool matchDuration = true,
-  }
-  ) {
+  }) {
     final completer = Completer<_PlayResult?>();
     _PlayResult? partial;
     final seen = <String>{};
@@ -763,7 +757,10 @@ class LumeAggregator {
                   }
                   if (matchDuration &&
                       (candidate.legacyMeta ||
-                          durationMismatch(candidate.duration, song.duration))) {
+                          durationMismatch(
+                            candidate.duration,
+                            song.duration,
+                          ))) {
                     // 同名剪辑 / DJ 版（如 169s 的《三人游》）：和元数据时长
                     // 明确对不上的候选直接跳过，避免播错版本还带回错歌词。
                     continue;

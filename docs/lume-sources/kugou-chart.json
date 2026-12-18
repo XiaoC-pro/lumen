@@ -1,0 +1,88 @@
+{
+  "id": "kugou-chart",
+  "name": "酷狗音乐（推荐榜单）",
+  "description": "酷狗移动端官方榜单接口：TOP500、飙升榜、新歌榜、网络热歌榜、短视频热歌榜。只提供榜单曲目元数据，播放由已启用音频源自动匹配。",
+  "version": 2,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "category": "chart",
+  "metadataOnly": true,
+  "search": {
+    "url": "http://mobilecdn.kugou.com/api/v3/search/song?keyword={keyword}&page={page}&pagesize={limit}&format=json&showtype=1",
+    "items": "data.info",
+    "fields": {
+      "id": "hash",
+      "title": "songname",
+      "artist": "singername",
+      "album": "album_name",
+      "duration": "duration"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "charts": [
+    {
+      "id": "kugou-top500",
+      "title": "酷狗TOP500",
+      "url": "http://mobilecdn.kugou.com/api/v3/rank/song?ranktype=1&rankid=8888&page=1&pagesize={limit}&format=json",
+      "items": "data.info",
+      "fields": {
+        "id": "hash",
+        "title": "songname",
+        "artist": "authors[0].author_name",
+        "duration": "duration"
+      }
+    },
+    {
+      "id": "kugou-soar",
+      "title": "酷狗飙升榜",
+      "url": "http://mobilecdn.kugou.com/api/v3/rank/song?ranktype=1&rankid=6666&page=1&pagesize={limit}&format=json",
+      "items": "data.info",
+      "fields": {
+        "id": "hash",
+        "title": "songname",
+        "artist": "authors[0].author_name",
+        "duration": "duration"
+      }
+    },
+    {
+      "id": "kugou-new",
+      "title": "酷狗新歌榜",
+      "url": "http://mobilecdn.kugou.com/api/v3/rank/song?ranktype=1&rankid=74534&page=1&pagesize={limit}&format=json",
+      "items": "data.info",
+      "fields": {
+        "id": "hash",
+        "title": "songname",
+        "artist": "authors[0].author_name",
+        "duration": "duration"
+      }
+    },
+    {
+      "id": "kugou-network",
+      "title": "酷狗网络热歌榜",
+      "url": "http://mobilecdn.kugou.com/api/v3/rank/song?ranktype=1&rankid=82831&page=1&pagesize={limit}&format=json",
+      "items": "data.info",
+      "fields": {
+        "id": "hash",
+        "title": "songname",
+        "artist": "authors[0].author_name",
+        "duration": "duration"
+      }
+    },
+    {
+      "id": "kugou-shortvideo",
+      "title": "酷狗短视频热歌榜",
+      "url": "http://mobilecdn.kugou.com/api/v3/rank/song?ranktype=1&rankid=52144&page=1&pagesize={limit}&format=json",
+      "items": "data.info",
+      "fields": {
+        "id": "hash",
+        "title": "songname",
+        "artist": "authors[0].author_name",
+        "duration": "duration"
+      }
+    }
+  ]
+}

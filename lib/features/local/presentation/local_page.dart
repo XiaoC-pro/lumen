@@ -84,7 +84,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('需要存储权限'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('需要存储权限'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Text(
           context.tr('为了扫描本地音乐，薄荷音乐需要访问您设备上的音频文件。请授予权限后继续。'),
           style: TextStyle(color: colors.textSecondary),
@@ -92,19 +95,30 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () async {
               Navigator.pop(context);
-              final granted = await ref.read(localMusicNotifierProvider.notifier).requestPermissionAndScan();
+              final granted = await ref
+                  .read(localMusicNotifierProvider.notifier)
+                  .requestPermissionAndScan();
               if (!granted && mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.tr('权限被拒绝，无法扫描本地音乐')), duration: const Duration(seconds: 3)),
+                  SnackBar(
+                    content: Text(context.tr('权限被拒绝，无法扫描本地音乐')),
+                    duration: const Duration(seconds: 3),
+                  ),
                 );
               }
             },
-            child: Text(context.tr('授权'), style: TextStyle(color: colors.primary)),
+            child: Text(
+              context.tr('授权'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -155,8 +169,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
     // 在 build 中直接计算按钮可见性，避免滚动事件初值问题导致按钮永远不显示。
     // 仅当正在播放本地歌曲且该歌曲在当前展示列表中时显示。
-    final currentSong = ref.watch(playbackControllerProvider.select((s) => s.currentSong));
-    final showLocateBtn = currentSong != null &&
+    final currentSong = ref.watch(
+      playbackControllerProvider.select((s) => s.currentSong),
+    );
+    final showLocateBtn =
+        currentSong != null &&
         currentSong.source == 'local' &&
         songs.indexWhere((s) => s.id == currentSong.id) >= 0;
 
@@ -173,7 +190,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
             if (!didPop) _selection.exit();
           },
           child: Scaffold(
-            backgroundColor: colors.background,
+            backgroundColor: Colors.transparent,
             body: SafeArea(
               bottom: false,
               child: Stack(
@@ -190,7 +207,12 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                           songs: songs,
                         )
                       else ...[
-                        _buildControls(colors, songs, scanProgress, isGroupOverview),
+                        _buildControls(
+                          colors,
+                          songs,
+                          scanProgress,
+                          isGroupOverview,
+                        ),
                         const SizedBox(height: AppSpacing.sm),
                       ],
                       Expanded(
@@ -210,7 +232,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     Positioned(
                       left: 0,
                       right: 0,
-                      bottom: AppSpacing.miniPlayerHeight,
+                      bottom:
+                          MediaQuery.paddingOf(context).bottom -
+                          AppSpacing.miniPlayerHeight,
                       child: SongBatchActionBar(
                         colors: colors,
                         controller: _selection,
@@ -242,27 +266,24 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         children: [
           if (groupTitle != null)
             GestureDetector(
-              onTap: () => ref.read(localSelectedGroupKeyProvider.notifier).state = null,
+              onTap: () =>
+                  ref.read(localSelectedGroupKeyProvider.notifier).state = null,
               child: Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.xs),
-                child: Icon(Icons.arrow_back, size: 22, color: colors.textPrimary),
+                child: Icon(
+                  Icons.arrow_back,
+                  size: 22,
+                  color: colors.textPrimary,
+                ),
               ),
             ),
-          Container(
-            width: 4,
-            height: 24,
-            decoration: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               groupTitle != null ? context.tr(groupTitle) : context.tr('本地音乐库'),
               style: TextStyle(
-                fontSize: isTablet ? 26 : 22,
-                fontWeight: FontWeight.bold,
+                fontSize: isTablet ? 30 : 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
                 color: colors.textPrimary,
               ),
               maxLines: 1,
@@ -272,19 +293,33 @@ class _LocalPageState extends ConsumerState<LocalPage> {
           GestureDetector(
             onTap: () => _showDirModal(colors),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.full),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.075)
+                    : Colors.white.withValues(alpha: 0.5),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.17)),
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.folder_open, size: 16, color: colors.textSecondary),
+                  Icon(
+                    Icons.folder_open,
+                    size: 16,
+                    color: colors.textSecondary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     context.tr('选择目录'),
-                    style: TextStyle(fontSize: 12, color: colors.textSecondary, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ],
               ),
@@ -302,7 +337,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     bool isGroupOverview,
   ) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: ResponsiveLayout.horizontalPadding(context)),
+      padding: EdgeInsets.symmetric(
+        horizontal: ResponsiveLayout.horizontalPadding(context),
+      ),
       child: Column(
         children: [
           Row(
@@ -312,19 +349,45 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                 GestureDetector(
                   onTap: () => _playAll(songs),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
                     decoration: BoxDecoration(
-                      color: colors.primary,
-                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color.lerp(colors.primary, Colors.white, 0.22)!,
+                          colors.primary,
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: [
+                        BoxShadow(
+                          color: colors.primary.withValues(alpha: 0.3),
+                          blurRadius: 12,
+                          spreadRadius: -4,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.play_arrow, size: 18, color: colors.textOnPrimary),
+                        Icon(
+                          Icons.play_arrow,
+                          size: 18,
+                          color: colors.textOnPrimary,
+                        ),
                         const SizedBox(width: AppSpacing.xs),
                         Text(
                           context.tr('播放全部'),
-                          style: TextStyle(fontSize: 13, color: colors.textOnPrimary, fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colors.textOnPrimary,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ],
                     ),
@@ -343,7 +406,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                   child: Icon(
                     Icons.refresh,
                     size: 20,
-                    color: scanProgress.running ? colors.primary : colors.textSecondary,
+                    color: scanProgress.running
+                        ? colors.primary
+                        : colors.textSecondary,
                   ),
                 ),
               ),
@@ -356,7 +421,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     color: colors.surface,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  child: Icon(Icons.more_horiz, size: 20, color: colors.textSecondary),
+                  child: Icon(
+                    Icons.more_horiz,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -370,7 +439,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     color: colors.surface,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  child: Icon(Icons.sort, size: 20, color: colors.textSecondary),
+                  child: Icon(
+                    Icons.sort,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
                 ),
               ),
               if (scanProgress.running) ...[
@@ -378,7 +451,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colors.primary,
+                  ),
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -406,12 +482,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     return Row(
       children: [
         Expanded(
-          child: Container(
+          child: CodaGlassPanel(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.full),
-            ),
+            borderRadius: 24,
+            tintColor: colors.primary,
             child: Row(
               children: [
                 Icon(Icons.search, size: 18, color: colors.textHint),
@@ -422,12 +496,16 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     onChanged: (value) {
                       ref.read(localSearchQueryProvider.notifier).state = value;
                       // 搜索条件变化后原分组可能已不存在，回到分组概览。
-                      ref.read(localSelectedGroupKeyProvider.notifier).state = null;
+                      ref.read(localSelectedGroupKeyProvider.notifier).state =
+                          null;
                     },
                     decoration: InputDecoration(
                       hintText: context.tr('搜索本地歌曲/歌手/专辑'),
                       border: InputBorder.none,
-                      hintStyle: TextStyle(color: colors.textHint, fontSize: 14),
+                      hintStyle: TextStyle(
+                        color: colors.textHint,
+                        fontSize: 14,
+                      ),
                     ),
                     style: TextStyle(color: colors.textPrimary, fontSize: 14),
                   ),
@@ -437,7 +515,8 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     onTap: () {
                       _searchController.clear();
                       ref.read(localSearchQueryProvider.notifier).state = '';
-                      ref.read(localSelectedGroupKeyProvider.notifier).state = null;
+                      ref.read(localSelectedGroupKeyProvider.notifier).state =
+                          null;
                     },
                     child: Icon(Icons.close, size: 18, color: colors.textHint),
                   ),
@@ -623,8 +702,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                   ),
                 ),
               ),
-              if (selected)
-                Icon(Icons.check, size: 16, color: colors.primary),
+              if (selected) Icon(Icons.check, size: 16, color: colors.primary),
             ],
           ),
         );
@@ -637,7 +715,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     });
   }
 
-  Widget _buildSongList(ThemeColors colors, List<Song> songs, bool showLocateBtn) {
+  Widget _buildSongList(
+    ThemeColors colors,
+    List<Song> songs,
+    bool showLocateBtn,
+  ) {
     if (songs.isEmpty) {
       return _buildEmptyState(colors);
     }
@@ -667,8 +749,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
             right: AppSpacing.lg,
             // 底部多留出空间，避免最后一项被悬浮的迷你播放器遮挡；
             // 多选模式下还要再避开底部批量操作栏。
-            bottom: AppSpacing.xxxl +
-                AppSpacing.huge +
+            bottom:
+                MediaQuery.paddingOf(context).bottom +
+                AppSpacing.lg +
                 (selecting ? SongBatchActionBar.height : 0),
           ),
           itemCount: songs.length,
@@ -693,7 +776,7 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         if (showLocateBtn && !selecting)
           Positioned(
             right: AppSpacing.lg,
-            bottom: AppSpacing.miniPlayerHeight + AppSpacing.xxl,
+            bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.sm,
             child: GestureDetector(
               onTap: _locateCurrentSong,
               child: Container(
@@ -723,10 +806,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     if (groups.isEmpty) return _buildEmptyState(colors);
 
     return ListView.separated(
-      padding: const EdgeInsets.only(
+      padding: EdgeInsets.only(
         left: AppSpacing.lg,
         right: AppSpacing.lg,
-        bottom: AppSpacing.xxxl + AppSpacing.huge,
+        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.lg,
       ),
       itemCount: groups.length,
       separatorBuilder: (_, __) =>
@@ -736,7 +819,8 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         return _LocalGroupItem(
           group: group,
           colors: colors,
-          onTap: () => ref.read(localSelectedGroupKeyProvider.notifier).state = group.key,
+          onTap: () => ref.read(localSelectedGroupKeyProvider.notifier).state =
+              group.key,
           onPlayAll: () => _playAll(
             sortLocalSongs(group.songs, ref.read(localSortProvider)),
           ),
@@ -757,12 +841,20 @@ class _LocalPageState extends ConsumerState<LocalPage> {
               color: colors.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Icon(Icons.library_music, size: 40, color: colors.primary.withValues(alpha: 0.5)),
+            child: Icon(
+              Icons.library_music,
+              size: 40,
+              color: colors.primary.withValues(alpha: 0.5),
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           Text(
             context.tr('暂无本地音乐'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: colors.textPrimary),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: colors.textPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
@@ -772,10 +864,15 @@ class _LocalPageState extends ConsumerState<LocalPage> {
           const SizedBox(height: AppSpacing.lg),
           GestureDetector(
             onTap: () async {
-              final granted = await ref.read(localMusicNotifierProvider.notifier).requestPermissionAndScan();
+              final granted = await ref
+                  .read(localMusicNotifierProvider.notifier)
+                  .requestPermissionAndScan();
               if (!granted && mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.tr('权限被拒绝，无法扫描本地音乐')), duration: const Duration(seconds: 3)),
+                  SnackBar(
+                    content: Text(context.tr('权限被拒绝，无法扫描本地音乐')),
+                    duration: const Duration(seconds: 3),
+                  ),
                 );
               }
             },
@@ -787,7 +884,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
               ),
               child: Text(
                 context.tr('扫描本地音乐'),
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: colors.textOnPrimary),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textOnPrimary,
+                ),
               ),
             ),
           ),
@@ -806,8 +907,12 @@ class _LocalPageState extends ConsumerState<LocalPage> {
           Text(context.tr('加载失败'), style: TextStyle(color: colors.textHint)),
           const SizedBox(height: AppSpacing.sm),
           TextButton(
-            onPressed: () => ref.read(localMusicNotifierProvider.notifier).refresh(),
-            child: Text(context.tr('重试'), style: TextStyle(color: colors.primary)),
+            onPressed: () =>
+                ref.read(localMusicNotifierProvider.notifier).refresh(),
+            child: Text(
+              context.tr('重试'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -832,15 +937,23 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     final controller = ref.read(playbackControllerProvider.notifier);
     controller.appendToQueue(songs);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tr('已将 ${songs.length} 首加入播放列表')), duration: const Duration(seconds: 2)),
+      SnackBar(
+        content: Text(context.tr('已将 ${songs.length} 首加入播放列表')),
+        duration: const Duration(seconds: 2),
+      ),
     );
   }
 
   Future<void> _scanLibrary() async {
-    await ref.read(localMusicNotifierProvider.notifier).requestPermissionAndScan();
+    await ref
+        .read(localMusicNotifierProvider.notifier)
+        .requestPermissionAndScan();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr('扫描完成')), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(context.tr('扫描完成')),
+          duration: const Duration(seconds: 2),
+        ),
       );
     }
   }
@@ -969,7 +1082,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('删除歌曲'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('删除歌曲'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Text(
           context.tr('确定要删除「${song.title}」吗？\n此操作将从本地音乐库移除该歌曲。'),
           style: TextStyle(color: colors.textSecondary),
@@ -977,11 +1093,17 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(context.tr('删除'), style: TextStyle(color: colors.error)),
+            child: Text(
+              context.tr('删除'),
+              style: TextStyle(color: colors.error),
+            ),
           ),
         ],
       ),
@@ -994,7 +1116,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(ok ? context.tr('已删除「${song.title}」') : context.tr('删除失败')),
+        content: Text(
+          ok ? context.tr('已删除「${song.title}」') : context.tr('删除失败'),
+        ),
         duration: const Duration(seconds: 2),
         backgroundColor: ok ? null : Colors.red,
       ),
@@ -1014,11 +1138,19 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     }
   }
 
-  Widget _contextMenuItem(ThemeColors colors, IconData icon, String label, VoidCallback onTap) {
+  Widget _contextMenuItem(
+    ThemeColors colors,
+    IconData icon,
+    String label,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
         child: Row(
           children: [
             Icon(icon, size: 22, color: colors.textSecondary),
@@ -1062,21 +1194,40 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       context.tr('更多操作'),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
                     ),
 
-                    _contextMenuItem(colors, Icons.playlist_add, context.tr('添加全部到播放列表'), () {
-                      Navigator.pop(context);
-                      _addAllToPlaylist(songs);
-                    }),
-                    _contextMenuItem(colors, Icons.delete_outline, context.tr('清空所有'), () {
-                      Navigator.pop(context);
-                      _confirmClearIndex(colors);
-                    }),
-                    _contextMenuItem(colors, Icons.auto_fix_high, context.tr('批量匹配封面和歌词'), () {
-                      Navigator.pop(context);
-                      _startBatchMatch(colors, songs);
-                    }),
+                    _contextMenuItem(
+                      colors,
+                      Icons.playlist_add,
+                      context.tr('添加全部到播放列表'),
+                      () {
+                        Navigator.pop(context);
+                        _addAllToPlaylist(songs);
+                      },
+                    ),
+                    _contextMenuItem(
+                      colors,
+                      Icons.delete_outline,
+                      context.tr('清空所有'),
+                      () {
+                        Navigator.pop(context);
+                        _confirmClearIndex(colors);
+                      },
+                    ),
+                    _contextMenuItem(
+                      colors,
+                      Icons.auto_fix_high,
+                      context.tr('批量匹配封面和歌词'),
+                      () {
+                        Navigator.pop(context);
+                        _startBatchMatch(colors, songs);
+                      },
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                   ],
                 ),
@@ -1094,19 +1245,31 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('确认清空'), style: TextStyle(color: colors.textPrimary)),
-        content: Text(context.tr('将清空所有本地音乐索引，此操作不可恢复。'), style: TextStyle(color: colors.textSecondary)),
+        title: Text(
+          context.tr('确认清空'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
+        content: Text(
+          context.tr('将清空所有本地音乐索引，此操作不可恢复。'),
+          style: TextStyle(color: colors.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               ref.read(localMusicNotifierProvider.notifier).clearIndex();
             },
-            child: Text(context.tr('确认'), style: TextStyle(color: colors.primary)),
+            child: Text(
+              context.tr('确认'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -1123,19 +1286,30 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
     if (needMatch.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr('所有歌曲已有封面和歌词')), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(context.tr('所有歌曲已有封面和歌词')),
+          duration: const Duration(seconds: 2),
+        ),
       );
       return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.tr('开始匹配 ${needMatch.length} 首歌曲的封面和歌词...')), duration: const Duration(seconds: 2)),
+      SnackBar(
+        content: Text(context.tr('开始匹配 ${needMatch.length} 首歌曲的封面和歌词...')),
+        duration: const Duration(seconds: 2),
+      ),
     );
 
     _doBatchMatch(colors, needMatch, 0, 0);
   }
 
-  Future<void> _doBatchMatch(ThemeColors colors, List<Song> songs, int index, int matched) async {
+  Future<void> _doBatchMatch(
+    ThemeColors colors,
+    List<Song> songs,
+    int index,
+    int matched,
+  ) async {
     if (index >= songs.length) {
       ref.read(batchMatchProgressProvider.notifier).state = BatchMatchProgress(
         processed: songs.length,
@@ -1145,7 +1319,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('批量匹配完成，成功匹配 $matched 首')), duration: const Duration(seconds: 3)),
+          SnackBar(
+            content: Text(context.tr('批量匹配完成，成功匹配 $matched 首')),
+            duration: const Duration(seconds: 3),
+          ),
         );
       }
       return;
@@ -1190,11 +1367,17 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       final candidates = <MapEntry<Song, String>>[];
       for (final entry in aggregated.entries) {
         for (final searchSong in entry.value) {
-          candidates.add(MapEntry(searchSong.copyWith(source: entry.key), entry.key));
+          candidates.add(
+            MapEntry(searchSong.copyWith(source: entry.key), entry.key),
+          );
         }
       }
-      candidates.sort((a, b) =>
-          _scoreMatchCandidate(b.key, song).compareTo(_scoreMatchCandidate(a.key, song)));
+      candidates.sort(
+        (a, b) => _scoreMatchCandidate(
+          b.key,
+          song,
+        ).compareTo(_scoreMatchCandidate(a.key, song)),
+      );
 
       // 从最优候选开始，并发获取封面和歌词，最多尝试 3 个候选
       Song? bestMatch;
@@ -1217,9 +1400,13 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         // 并发获取封面和歌词
         final results = await Future.wait([
           coverUrl == null
-              ? manager.getPic(candidate.key).timeout(const Duration(seconds: 8))
+              ? manager
+                    .getPic(candidate.key)
+                    .timeout(const Duration(seconds: 8))
               : Future<String?>.value(coverUrl),
-          manager.getLyricResult(candidate.key).timeout(const Duration(seconds: 8)),
+          manager
+              .getLyricResult(candidate.key)
+              .timeout(const Duration(seconds: 8)),
         ]);
 
         if (coverUrl == null) {
@@ -1238,13 +1425,22 @@ class _LocalPageState extends ConsumerState<LocalPage> {
 
         // 至少获取到封面或歌词才算成功
         if (coverUrl != null || lyric != null) {
-          debugPrint('[BatchMatch] ${song.title} → 封面=${coverUrl != null ? "✓" : "✗"} 歌词=${lyric != null ? "✓" : "✗"} 来源=${candidate.key.source}');
+          debugPrint(
+            '[BatchMatch] ${song.title} → 封面=${coverUrl != null ? "✓" : "✗"} 歌词=${lyric != null ? "✓" : "✗"} 来源=${candidate.key.source}',
+          );
           bestMatch = song.copyWith(
-            title: candidate.key.title.isNotEmpty ? candidate.key.title : song.title,
-            artist: candidate.key.artist.isNotEmpty ? candidate.key.artist : song.artist,
-            album: candidate.key.album.isNotEmpty ? candidate.key.album : song.album,
+            title: candidate.key.title.isNotEmpty
+                ? candidate.key.title
+                : song.title,
+            artist: candidate.key.artist.isNotEmpty
+                ? candidate.key.artist
+                : song.artist,
+            album: candidate.key.album.isNotEmpty
+                ? candidate.key.album
+                : song.album,
             coverUrl: coverUrl ?? song.coverUrl,
-            hasCover: (coverUrl != null && coverUrl.isNotEmpty) || song.hasCover,
+            hasCover:
+                (coverUrl != null && coverUrl.isNotEmpty) || song.hasCover,
             lrc: lyric ?? song.lrc,
           );
           break;
@@ -1252,9 +1448,13 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       }
 
       if (bestMatch != null) {
-        await ref.read(localMusicNotifierProvider.notifier).upsertSong(bestMatch);
+        await ref
+            .read(localMusicNotifierProvider.notifier)
+            .upsertSong(bestMatch);
         // 如果是当前正在播放的歌曲，同步更新播放队列
-        ref.read(playbackControllerProvider.notifier).updateSongInQueue(bestMatch);
+        ref
+            .read(playbackControllerProvider.notifier)
+            .updateSongInQueue(bestMatch);
         _doBatchMatch(colors, songs, index + 1, matched + 1);
         return;
       }
@@ -1305,10 +1505,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
       final durationScore = durationDiff <= 3
           ? 1.0
           : durationDiff <= 10
-              ? 0.7
-              : durationDiff <= 30
-                  ? 0.3
-                  : 0.0;
+          ? 0.7
+          : durationDiff <= 30
+          ? 0.3
+          : 0.0;
       score += durationScore * 0.1;
     }
 
@@ -1371,69 +1571,88 @@ class _LocalPageState extends ConsumerState<LocalPage> {
             child: Padding(
               padding: EdgeInsets.only(bottom: bottomPadding + 72),
               child: DraggableScrollableSheet(
-              initialChildSize: 0.6,
-              minChildSize: 0.3,
-              maxChildSize: 0.9,
-              expand: false,
-              builder: (context, scrollController) {
-              return Column(
-                children: [
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.divider,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    context.tr('精准匹配'),
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    child: Text(
-                      '${song.title} - ${song.artist}',
-                      style: TextStyle(fontSize: 13, color: colors.textHint),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Expanded(
-                    child: FutureBuilder<List<Song>>(
-                      future: _searchOnlineForMatch(song.title),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        final results = snapshot.data ?? [];
-                        if (results.isEmpty) {
-                          return Center(
-                            child: Text(context.tr('未找到匹配结果'), style: TextStyle(color: colors.textHint)),
-                          );
-                        }
-                        return ListView.builder(
-                          controller: scrollController,
-                          itemCount: results.length,
-                          addAutomaticKeepAlives: false,
-                          addRepaintBoundaries: true,
-                          itemBuilder: (context, index) {
-                            final candidate = results[index];
-                            return _buildMatchCandidate(colors, song, candidate);
+                initialChildSize: 0.6,
+                minChildSize: 0.3,
+                maxChildSize: 0.9,
+                expand: false,
+                builder: (context, scrollController) {
+                  return Column(
+                    children: [
+                      const SizedBox(height: AppSpacing.md),
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.divider,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        context.tr('精准匹配'),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: Text(
+                          '${song.title} - ${song.artist}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colors.textHint,
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Expanded(
+                        child: FutureBuilder<List<Song>>(
+                          future: _searchOnlineForMatch(song.title),
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            final results = snapshot.data ?? [];
+                            if (results.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  context.tr('未找到匹配结果'),
+                                  style: TextStyle(color: colors.textHint),
+                                ),
+                              );
+                            }
+                            return ListView.builder(
+                              controller: scrollController,
+                              itemCount: results.length,
+                              addAutomaticKeepAlives: false,
+                              addRepaintBoundaries: true,
+                              itemBuilder: (context, index) {
+                                final candidate = results[index];
+                                return _buildMatchCandidate(
+                                  colors,
+                                  song,
+                                  candidate,
+                                );
+                              },
+                            );
                           },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         );
@@ -1441,9 +1660,16 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     );
   }
 
-  Widget _buildMatchCandidate(ThemeColors colors, Song original, Song candidate) {
+  Widget _buildMatchCandidate(
+    ThemeColors colors,
+    Song original,
+    Song candidate,
+  ) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xs,
+      ),
       child: Container(
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
@@ -1460,7 +1686,10 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                 color: colors.surface,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 image: candidate.coverUrl != null
-                    ? DecorationImage(image: NetworkImage(candidate.coverUrl!), fit: BoxFit.cover)
+                    ? DecorationImage(
+                        image: NetworkImage(candidate.coverUrl!),
+                        fit: BoxFit.cover,
+                      )
                     : null,
               ),
               child: candidate.coverUrl == null
@@ -1474,7 +1703,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                 children: [
                   Text(
                     candidate.title,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: colors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textPrimary,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1482,21 +1715,32 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                     children: [
                       if (candidate.source != null)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
                           margin: const EdgeInsets.only(right: 4),
                           decoration: BoxDecoration(
                             color: colors.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            _sourceDisplayNames[candidate.source] ?? candidate.source!,
-                            style: TextStyle(fontSize: 10, color: colors.primary, fontWeight: FontWeight.w500),
+                            _sourceDisplayNames[candidate.source] ??
+                                candidate.source!,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: colors.primary,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       Expanded(
                         child: Text(
                           '${candidate.artist} · ${candidate.album}',
-                          style: TextStyle(fontSize: 12, color: colors.textHint),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textHint,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1513,14 +1757,21 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                 _showMatchConfirmation(colors, original, candidate);
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: colors.primary,
                   borderRadius: BorderRadius.circular(AppRadius.full),
                 ),
                 child: Text(
                   context.tr('使用'),
-                  style: TextStyle(fontSize: 12, color: colors.textOnPrimary, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.textOnPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
@@ -1531,7 +1782,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
   }
 
   /// 精准匹配确认弹窗：展示封面预览、歌词预览，确认后保存到本地歌曲
-  void _showMatchConfirmation(ThemeColors colors, Song original, Song candidate) {
+  void _showMatchConfirmation(
+    ThemeColors colors,
+    Song original,
+    Song candidate,
+  ) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     showCodaGlassSheet(
       context: context,
@@ -1546,7 +1801,11 @@ class _LocalPageState extends ConsumerState<LocalPage> {
     );
   }
 
-  void _showAddToPlaylistSheet(ThemeColors colors, Song song, AsyncValue playlistsAsync) {
+  void _showAddToPlaylistSheet(
+    ThemeColors colors,
+    Song song,
+    AsyncValue playlistsAsync,
+  ) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     playlistsAsync.when(
       data: (playlists) {
@@ -1555,7 +1814,9 @@ class _LocalPageState extends ConsumerState<LocalPage> {
           builder: (context) {
             return Container(
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
+                ),
               ),
               child: SafeArea(
                 top: false,
@@ -1577,33 +1838,55 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           context.tr('添加到歌单'),
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.md),
                         if (playlists.isEmpty)
                           Padding(
                             padding: const EdgeInsets.all(AppSpacing.xl),
-                            child: Text(context.tr('暂无歌单'), style: TextStyle(color: colors.textHint)),
+                            child: Text(
+                              context.tr('暂无歌单'),
+                              style: TextStyle(color: colors.textHint),
+                            ),
                           )
                         else
-                          ...playlists.map<Widget>((playlist) => ListTile(
-                                leading: Icon(Icons.queue_music, color: colors.textSecondary),
-                                title: Text(playlist.name, style: TextStyle(color: colors.textPrimary)),
-                                trailing: Text(
-                                  context.tr('${playlist.songCount}首'),
-                                  style: TextStyle(fontSize: 12, color: colors.textHint),
+                          ...playlists.map<Widget>(
+                            (playlist) => ListTile(
+                              leading: Icon(
+                                Icons.queue_music,
+                                color: colors.textSecondary,
+                              ),
+                              title: Text(
+                                playlist.name,
+                                style: TextStyle(color: colors.textPrimary),
+                              ),
+                              trailing: Text(
+                                context.tr('${playlist.songCount}首'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: colors.textHint,
                                 ),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  ref.read(playlistsProvider.notifier).addSongToPlaylist(playlist.id, song);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(context.tr('已添加到"${playlist.name}"')),
-                                      duration: const Duration(seconds: 2),
+                              ),
+                              onTap: () {
+                                Navigator.pop(context);
+                                ref
+                                    .read(playlistsProvider.notifier)
+                                    .addSongToPlaylist(playlist.id, song);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.tr('已添加到"${playlist.name}"'),
                                     ),
-                                  );
-                                },
-                              )),
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                         const SizedBox(height: AppSpacing.lg),
                       ],
                     ),
@@ -1615,17 +1898,25 @@ class _LocalPageState extends ConsumerState<LocalPage> {
         );
       },
       loading: () => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr('加载歌单中...')), duration: const Duration(seconds: 1)),
+        SnackBar(
+          content: Text(context.tr('加载歌单中...')),
+          duration: const Duration(seconds: 1),
+        ),
       ),
       error: (_, __) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.tr('加载歌单失败')), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(context.tr('加载歌单失败')),
+          duration: const Duration(seconds: 2),
+        ),
       ),
     );
   }
 
   Future<void> _showDirModal(ThemeColors colors) async {
     // 从持久化加载真实目录（FutureProvider 首次 init 后走缓存）。
-    final dirs = List<String>.from(await ref.read(scannedDirectoriesProvider.future));
+    final dirs = List<String>.from(
+      await ref.read(scannedDirectoriesProvider.future),
+    );
     if (!mounted) return;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
 
@@ -1637,54 +1928,72 @@ class _LocalPageState extends ConsumerState<LocalPage> {
           builder: (context, setModalState) {
             return Container(
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
+                ),
               ),
               child: SafeArea(
                 top: false,
                 child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).viewInsets.bottom + bottomPadding + 72,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: AppSpacing.md),
-                    Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colors.divider,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      context.tr('扫描目录设置'),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      context.tr(
-                        dirs.isEmpty
-                            ? '未设置目录时将扫描设备全部音乐'
-                            : '设置目录后仅扫描指定目录下的音乐',
-                      ),
-                      style: TextStyle(fontSize: 12, color: colors.textHint),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    if (dirs.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          children: [
-                            Icon(Icons.all_inclusive, size: 32, color: colors.primary.withValues(alpha: 0.5)),
-                            const SizedBox(height: AppSpacing.sm),
-                            Text(context.tr('当前：扫描全部音乐'), style: TextStyle(color: colors.textSecondary, fontSize: 13)),
-                          ],
+                  padding: EdgeInsets.only(
+                    bottom:
+                        MediaQuery.of(context).viewInsets.bottom +
+                        bottomPadding +
+                        72,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: AppSpacing.md),
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.divider,
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                      )
-                    else
-                      ...dirs.map((d) => Padding(
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        context.tr('扫描目录设置'),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        context.tr(
+                          dirs.isEmpty ? '未设置目录时将扫描设备全部音乐' : '设置目录后仅扫描指定目录下的音乐',
+                        ),
+                        style: TextStyle(fontSize: 12, color: colors.textHint),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      if (dirs.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.all_inclusive,
+                                size: 32,
+                                color: colors.primary.withValues(alpha: 0.5),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                context.tr('当前：扫描全部音乐'),
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        ...dirs.map(
+                          (d) => Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: AppSpacing.lg,
                               vertical: AppSpacing.xs,
@@ -1696,16 +2005,25 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                               ),
                               decoration: BoxDecoration(
                                 color: colors.surfaceVariant,
-                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
                               child: Row(
                                 children: [
-                                  Icon(Icons.folder, size: 18, color: colors.textSecondary),
+                                  Icon(
+                                    Icons.folder,
+                                    size: 18,
+                                    color: colors.textSecondary,
+                                  ),
                                   const SizedBox(width: AppSpacing.sm),
                                   Expanded(
                                     child: Text(
                                       d,
-                                      style: TextStyle(fontSize: 13, color: colors.textPrimary),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: colors.textPrimary,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1717,126 +2035,160 @@ class _LocalPageState extends ConsumerState<LocalPage> {
                                       // 立即持久化，避免不点确认直接关闭弹窗后丢失
                                       unawaited(
                                         ref
-                                            .read(localMusicNotifierProvider.notifier)
+                                            .read(
+                                              localMusicNotifierProvider
+                                                  .notifier,
+                                            )
                                             .setDirectories(dirs),
                                       );
                                     },
-                                    child: Icon(Icons.close, size: 16, color: colors.textHint),
+                                    child: Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: colors.textHint,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                          )),
-                    const SizedBox(height: AppSpacing.lg),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                dirs.clear();
-                                setModalState(() {});
-                                unawaited(
-                                  ref
-                                      .read(localMusicNotifierProvider.notifier)
-                                      .setDirectories(dirs),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceVariant,
-                                  borderRadius: BorderRadius.circular(AppRadius.full),
-                                  border: Border.all(color: colors.divider),
-                                ),
-                                child: Text(
-                                  context.tr('扫描全部'),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ),
                           ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () async {
-                                final result = await _pickDirectory();
-                                if (result != null && !dirs.contains(result)) {
-                                  dirs.add(result);
+                        ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  dirs.clear();
                                   setModalState(() {});
                                   unawaited(
                                     ref
-                                        .read(localMusicNotifierProvider.notifier)
+                                        .read(
+                                          localMusicNotifierProvider.notifier,
+                                        )
                                         .setDirectories(dirs),
                                   );
-                                }
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: colors.surfaceVariant,
-                                  borderRadius: BorderRadius.circular(AppRadius.full),
-                                  border: Border.all(color: colors.divider),
-                                ),
-                                child: Text(
-                                  context.tr('添加文件夹'),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                    color: colors.textPrimary,
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.full,
+                                    ),
+                                    border: Border.all(color: colors.divider),
+                                  ),
+                                  child: Text(
+                                    context.tr('扫描全部'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  final result = await _pickDirectory();
+                                  if (result != null &&
+                                      !dirs.contains(result)) {
+                                    dirs.add(result);
+                                    setModalState(() {});
+                                    unawaited(
+                                      ref
+                                          .read(
+                                            localMusicNotifierProvider.notifier,
+                                          )
+                                          .setDirectories(dirs),
+                                    );
+                                  }
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.full,
+                                    ),
+                                    border: Border.all(color: colors.divider),
+                                  ),
+                                  child: Text(
+                                    context.tr('添加文件夹'),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                      child: GestureDetector(
-                        onTap: () async {
-                          await ref.read(localMusicNotifierProvider.notifier).setDirectories(dirs);
-                          await ref.read(localMusicNotifierProvider.notifier).scanAll();
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(context.tr('目录已保存并重新扫描')), duration: const Duration(seconds: 2)),
-                            );
-                          }
-                        },
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            borderRadius: BorderRadius.circular(AppRadius.full),
-                          ),
-                          child: Text(
-                            context.tr('确认并重新扫描'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: colors.textOnPrimary,
+                      const SizedBox(height: AppSpacing.sm),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                        ),
+                        child: GestureDetector(
+                          onTap: () async {
+                            await ref
+                                .read(localMusicNotifierProvider.notifier)
+                                .setDirectories(dirs);
+                            await ref
+                                .read(localMusicNotifierProvider.notifier)
+                                .scanAll();
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(context.tr('目录已保存并重新扫描')),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            }
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.full,
+                              ),
+                            ),
+                            child: Text(
+                              context.tr('确认并重新扫描'),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: colors.textOnPrimary,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                  ],
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
+                  ),
                 ),
               ),
-            ),
             );
           },
         );
@@ -1925,7 +2277,10 @@ class _LocalGroupItem extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             group.subtitle,
-                            style: TextStyle(fontSize: 12, color: colors.textHint),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: colors.textHint,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1993,144 +2348,181 @@ class _LocalSongItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = ref.watch(themeColorsProvider);
-    final playingId = ref.watch(playbackControllerProvider.select((s) => s.currentSong?.id));
+    final playingId = ref.watch(
+      playbackControllerProvider.select((s) => s.currentSong?.id),
+    );
     final isPlaying = playingId == song.id;
 
     return SizedBox(
       // 固定行高，保证 itemExtent 与实际布局一致
       height: itemExtent,
       child: GestureDetector(
-      onTap: selectionMode ? () => onSelectionToggle?.call(song) : () => onPlay(song),
-      onLongPress: selectionMode ? null : onLongPress,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: selected
-              ? colors.primary.withValues(alpha: 0.10)
-              : (isPlaying ? colors.primary.withValues(alpha: 0.08) : Colors.transparent),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: Row(
-          children: [
-            // 序号 / 勾选框
-            SizedBox(
-              width: 28,
-              child: selectionMode
-                  ? IgnorePointer(
-                      // 只做展示：整行点击由外层 GestureDetector 处理
-                      child: Checkbox(
-                        value: selected,
-                        onChanged: (_) {},
-                        activeColor: colors.primary,
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    )
-                  : (isPlaying
-                        ? Icon(Icons.play_arrow, size: 18, color: colors.primary)
-                        : Text(
-                            '${index + 1}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: colors.textHint,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          )),
+        onTap: selectionMode
+            ? () => onSelectionToggle?.call(song)
+            : () => onPlay(song),
+        onLongPress: selectionMode ? null : onLongPress,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: selected
+                  ? [
+                      colors.primary.withValues(alpha: 0.26),
+                      colors.primary.withValues(alpha: 0.12),
+                    ]
+                  : isPlaying
+                  ? [
+                      colors.primary.withValues(alpha: 0.20),
+                      colors.primary.withValues(alpha: 0.08),
+                    ]
+                  : Theme.of(context).brightness == Brightness.dark
+                  ? [
+                      Colors.white.withValues(alpha: 0.075),
+                      Colors.white.withValues(alpha: 0.035),
+                    ]
+                  : [
+                      Colors.white.withValues(alpha: 0.58),
+                      Colors.white.withValues(alpha: 0.38),
+                    ],
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              // 优先使用 coverUrl（精准匹配后的在线封面），再回退到设备本地封面
-              child: song.coverUrl != null && song.coverUrl!.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      child: MusicCoverImage(
-                        key: ValueKey('local_cover_${song.id}'),
-                        url: song.coverUrl,
-                        fit: BoxFit.cover,
-                        width: 48,
-                        height: 48,
-                        errorWidget: Icon(
-                          isPlaying ? Icons.equalizer : Icons.music_note,
-                          size: 22,
-                          color: isPlaying ? colors.primary : colors.textHint,
+            border: Border.all(
+              color: isPlaying || selected
+                  ? colors.primary.withValues(alpha: 0.32)
+                  : Colors.white.withValues(alpha: 0.12),
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              // 序号 / 勾选框
+              SizedBox(
+                width: 28,
+                child: selectionMode
+                    ? IgnorePointer(
+                        // 只做展示：整行点击由外层 GestureDetector 处理
+                        child: Checkbox(
+                          value: selected,
+                          onChanged: (_) {},
+                          activeColor: colors.primary,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                         ),
-                      ),
-                    )
-                  : song.mediaStoreId != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          child: MusicCoverImage(
-                            key: ValueKey('local_cover_${song.id}'),
-                            songId: song.id,
-                            mediaStoreId: song.mediaStoreId,
-                            fit: BoxFit.cover,
-                            width: 48,
-                            height: 48,
-                            errorWidget: Icon(
-                              isPlaying ? Icons.equalizer : Icons.music_note,
-                              size: 22,
-                              color:
-                                  isPlaying ? colors.primary : colors.textHint,
-                            ),
+                      )
+                    : (isPlaying
+                          ? Icon(
+                              Icons.play_arrow,
+                              size: 18,
+                              color: colors.primary,
+                            )
+                          : Text(
+                              '${index + 1}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colors.textHint,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            )),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                // 优先使用 coverUrl（精准匹配后的在线封面），再回退到设备本地封面
+                child: song.coverUrl != null && song.coverUrl!.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: MusicCoverImage(
+                          key: ValueKey('local_cover_${song.id}'),
+                          url: song.coverUrl,
+                          fit: BoxFit.cover,
+                          width: 48,
+                          height: 48,
+                          errorWidget: Icon(
+                            isPlaying ? Icons.equalizer : Icons.music_note,
+                            size: 22,
+                            color: isPlaying ? colors.primary : colors.textHint,
                           ),
-                        )
-                      : Icon(
-                          isPlaying ? Icons.equalizer : Icons.music_note,
-                          size: 22,
-                          color: isPlaying ? colors.primary : colors.textHint,
                         ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    song.title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: isPlaying ? colors.primary : colors.textPrimary,
+                      )
+                    : song.mediaStoreId != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: MusicCoverImage(
+                          key: ValueKey('local_cover_${song.id}'),
+                          songId: song.id,
+                          mediaStoreId: song.mediaStoreId,
+                          fit: BoxFit.cover,
+                          width: 48,
+                          height: 48,
+                          errorWidget: Icon(
+                            isPlaying ? Icons.equalizer : Icons.music_note,
+                            size: 22,
+                            color: isPlaying ? colors.primary : colors.textHint,
+                          ),
+                        ),
+                      )
+                    : Icon(
+                        isPlaying ? Icons.equalizer : Icons.music_note,
+                        size: 22,
+                        color: isPlaying ? colors.primary : colors.textHint,
+                      ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      song.title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: isPlaying ? colors.primary : colors.textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${song.artist}${song.album != '未知专辑' ? ' · ${song.album}' : ''}',
-                    style: TextStyle(fontSize: 12, color: colors.textHint),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (song.duration > 0)
-              Text(
-                song.displayDuration,
-                style: TextStyle(fontSize: 12, color: colors.textHint),
-              ),
-            // 多选模式下隐藏「更多」按钮，避免与选择手势冲突
-            if (!selectionMode) ...[
-              const SizedBox(width: AppSpacing.xs),
-              GestureDetector(
-                onTap: () => onContextMenu(colors, song),
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(Icons.more_vert, size: 18, color: colors.textHint),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${song.artist}${song.album != '未知专辑' ? ' · ${song.album}' : ''}',
+                      style: TextStyle(fontSize: 12, color: colors.textHint),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
+              if (song.duration > 0)
+                Text(
+                  song.displayDuration,
+                  style: TextStyle(fontSize: 12, color: colors.textHint),
+                ),
+              // 多选模式下隐藏「更多」按钮，避免与选择手势冲突
+              if (!selectionMode) ...[
+                const SizedBox(width: AppSpacing.xs),
+                GestureDetector(
+                  onTap: () => onContextMenu(colors, song),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(
+                      Icons.more_vert,
+                      size: 18,
+                      color: colors.textHint,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -2149,10 +2541,12 @@ class _MatchConfirmationSheet extends ConsumerStatefulWidget {
   final double bottomPadding;
 
   @override
-  ConsumerState<_MatchConfirmationSheet> createState() => _MatchConfirmationSheetState();
+  ConsumerState<_MatchConfirmationSheet> createState() =>
+      _MatchConfirmationSheetState();
 }
 
-class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet> {
+class _MatchConfirmationSheetState
+    extends ConsumerState<_MatchConfirmationSheet> {
   String? _lyric;
   bool _loadingLyric = true;
   String? _lyricError;
@@ -2197,19 +2591,27 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
         hasCover: widget.candidate.coverUrl != null,
         lrc: _lyric?.isNotEmpty == true ? _lyric : null,
       );
-      await ref.read(localMusicNotifierProvider.notifier).upsertSong(updated, forceOverwrite: true);
+      await ref
+          .read(localMusicNotifierProvider.notifier)
+          .upsertSong(updated, forceOverwrite: true);
       // 同步更新播放队列中的歌曲，确保迷你播放器/全屏播放页封面和歌词即时刷新
       ref.read(playbackControllerProvider.notifier).updateSongInQueue(updated);
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('已应用匹配结果')), duration: const Duration(seconds: 2)),
+          SnackBar(
+            content: Text(context.tr('已应用匹配结果')),
+            duration: const Duration(seconds: 2),
+          ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.tr('保存失败: $e')), duration: const Duration(seconds: 2)),
+          SnackBar(
+            content: Text(context.tr('保存失败: $e')),
+            duration: const Duration(seconds: 2),
+          ),
         );
       }
     } finally {
@@ -2242,7 +2644,11 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
           const SizedBox(height: AppSpacing.md),
           Text(
             context.tr('确认匹配'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: colors.textPrimary),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: colors.textPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Padding(
@@ -2265,7 +2671,10 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                 // 原始封面
                 Column(
                   children: [
-                    Text(context.tr('当前'), style: TextStyle(fontSize: 11, color: colors.textHint)),
+                    Text(
+                      context.tr('当前'),
+                      style: TextStyle(fontSize: 11, color: colors.textHint),
+                    ),
                     const SizedBox(height: 4),
                     Container(
                       width: 72,
@@ -2274,16 +2683,26 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                         color: colors.surfaceVariant,
                         borderRadius: BorderRadius.circular(AppRadius.md),
                       ),
-                      child: widget.original.hasCover && widget.original.coverUrl != null
+                      child:
+                          widget.original.hasCover &&
+                              widget.original.coverUrl != null
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(AppRadius.md),
                               child: Image.network(
                                 widget.original.coverUrl!,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Icon(Icons.music_note, size: 28, color: colors.textHint),
+                                errorBuilder: (_, __, ___) => Icon(
+                                  Icons.music_note,
+                                  size: 28,
+                                  color: colors.textHint,
+                                ),
                               ),
                             )
-                          : Icon(Icons.music_note, size: 28, color: colors.textHint),
+                          : Icon(
+                              Icons.music_note,
+                              size: 28,
+                              color: colors.textHint,
+                            ),
                     ),
                   ],
                 ),
@@ -2294,7 +2713,10 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                 // 匹配封面
                 Column(
                   children: [
-                    Text(context.tr('匹配'), style: TextStyle(fontSize: 11, color: colors.primary)),
+                    Text(
+                      context.tr('匹配'),
+                      style: TextStyle(fontSize: 11, color: colors.primary),
+                    ),
                     const SizedBox(height: 4),
                     Container(
                       width: 72,
@@ -2309,10 +2731,18 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                               child: Image.network(
                                 candidate.coverUrl!,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Icon(Icons.music_note, size: 28, color: colors.textHint),
+                                errorBuilder: (_, __, ___) => Icon(
+                                  Icons.music_note,
+                                  size: 28,
+                                  color: colors.textHint,
+                                ),
                               ),
                             )
-                          : Icon(Icons.music_note, size: 28, color: colors.textHint),
+                          : Icon(
+                              Icons.music_note,
+                              size: 28,
+                              color: colors.textHint,
+                            ),
                     ),
                   ],
                 ),
@@ -2324,7 +2754,11 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                     children: [
                       Text(
                         candidate.title,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: colors.textPrimary),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -2339,7 +2773,10 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                         const SizedBox(height: 2),
                         Text(
                           candidate.album,
-                          style: TextStyle(fontSize: 12, color: colors.textHint),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.textHint,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -2357,9 +2794,20 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             child: Row(
               children: [
-                Icon(Icons.lyrics_outlined, size: 16, color: colors.textSecondary),
+                Icon(
+                  Icons.lyrics_outlined,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
                 const SizedBox(width: AppSpacing.xs),
-                Text(context.tr('歌词预览'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: colors.textSecondary)),
+                Text(
+                  context.tr('歌词预览'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -2391,7 +2839,8 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
               children: [
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => Navigator.of(context, rootNavigator: true).pop(),
+                    onTap: () =>
+                        Navigator.of(context, rootNavigator: true).pop(),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
@@ -2402,7 +2851,11 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                       child: Text(
                         context.tr('取消'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: colors.textPrimary),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -2415,7 +2868,9 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: _saving ? colors.primary.withValues(alpha: 0.5) : colors.primary,
+                        color: _saving
+                            ? colors.primary.withValues(alpha: 0.5)
+                            : colors.primary,
                         borderRadius: BorderRadius.circular(AppRadius.full),
                       ),
                       child: Row(
@@ -2425,14 +2880,21 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
                             SizedBox(
                               width: 14,
                               height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: colors.textOnPrimary),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: colors.textOnPrimary,
+                              ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
                           ],
                           Text(
                             context.tr(_saving ? '保存中...' : '确认使用'),
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: colors.textOnPrimary),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: colors.textOnPrimary,
+                            ),
                           ),
                         ],
                       ),
@@ -2456,10 +2918,16 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
             SizedBox(
               width: 20,
               height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: colors.primary),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.primary,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(context.tr('正在获取歌词...'), style: TextStyle(fontSize: 12, color: colors.textHint)),
+            Text(
+              context.tr('正在获取歌词...'),
+              style: TextStyle(fontSize: 12, color: colors.textHint),
+            ),
           ],
         ),
       );
@@ -2472,7 +2940,10 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
           children: [
             Icon(Icons.error_outline, size: 24, color: colors.textHint),
             const SizedBox(height: AppSpacing.xs),
-            Text(context.tr(_lyricError!), style: TextStyle(fontSize: 12, color: colors.textHint)),
+            Text(
+              context.tr(_lyricError!),
+              style: TextStyle(fontSize: 12, color: colors.textHint),
+            ),
           ],
         ),
       );
@@ -2485,7 +2956,10 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
           children: [
             Icon(Icons.lyrics_outlined, size: 24, color: colors.textHint),
             const SizedBox(height: AppSpacing.xs),
-            Text(context.tr('未找到歌词'), style: TextStyle(fontSize: 12, color: colors.textHint)),
+            Text(
+              context.tr('未找到歌词'),
+              style: TextStyle(fontSize: 12, color: colors.textHint),
+            ),
           ],
         ),
       );
@@ -2498,14 +2972,19 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
         .where((l) => l.isNotEmpty)
         .map((l) {
           // 去除 LRC 时间标签 [mm:ss.xx]
-          return l.replaceAll(RegExp(r'\[\d{2}:\d{2}[\.:]?\d{0,2}\]'), '').trim();
+          return l
+              .replaceAll(RegExp(r'\[\d{2}:\d{2}[\.:]?\d{0,2}\]'), '')
+              .trim();
         })
         .where((l) => l.isNotEmpty)
         .toList();
 
     if (lines.isEmpty) {
       return Center(
-        child: Text(context.tr('未找到有效歌词'), style: TextStyle(fontSize: 12, color: colors.textHint)),
+        child: Text(
+          context.tr('未找到有效歌词'),
+          style: TextStyle(fontSize: 12, color: colors.textHint),
+        ),
       );
     }
 
@@ -2516,7 +2995,11 @@ class _MatchConfirmationSheetState extends ConsumerState<_MatchConfirmationSheet
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Text(
             lines[index],
-            style: TextStyle(fontSize: 13, color: colors.textPrimary, height: 1.6),
+            style: TextStyle(
+              fontSize: 13,
+              color: colors.textPrimary,
+              height: 1.6,
+            ),
             textAlign: TextAlign.center,
           ),
         );

@@ -1,0 +1,31 @@
+{
+  "id": "kuwo-search",
+  "name": "酷我音乐（搜索）",
+  "description": "只把酷我音乐加入搜索结果，音频播放由已添加的音频源兜底。",
+  "version": 1,
+  "author": "lumen",
+  "kind": "api",
+  "weight": 0,
+  "jsonLoose": true,
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Referer": "https://www.kuwo.cn/"
+  },
+  "search": {
+    "url": "https://search.kuwo.cn/r.s?all={keyword}&ft=music&itemset=web_2013&client=kt&pn={page0}&rn={limit}&rformat=json&encoding=utf8",
+    "items": "abslist",
+    "fields": {
+      "id": "DC_TARGETID",
+      "title": "NAME",
+      "artist": "ARTIST",
+      "album": "ALBUM",
+      "duration": "DURATION"
+    }
+  },
+  "play": {
+    "kind": "template",
+    "url": ""
+  },
+  "category": "search",
+  "metadataOnly": true
+}

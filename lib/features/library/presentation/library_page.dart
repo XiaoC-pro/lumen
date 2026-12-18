@@ -30,7 +30,7 @@ class LibraryPage extends ConsumerWidget {
     final pluginSections = ref.watch(v2PlaylistSectionsProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -56,9 +56,7 @@ class LibraryPage extends ConsumerWidget {
                           ResponsiveLayout.horizontalPadding(context),
                           0,
                           ResponsiveLayout.horizontalPadding(context),
-                          pluginSections.isEmpty
-                              ? AppSpacing.miniPlayerHeight + AppSpacing.lg
-                              : AppSpacing.md,
+                          MediaQuery.paddingOf(context).bottom + AppSpacing.md,
                         ),
                         sliver: _buildPlaylistGridSliver(
                           context,
@@ -74,7 +72,8 @@ class LibraryPage extends ConsumerWidget {
                             ResponsiveLayout.horizontalPadding(context),
                             0,
                             ResponsiveLayout.horizontalPadding(context),
-                            AppSpacing.miniPlayerHeight + AppSpacing.lg,
+                            MediaQuery.paddingOf(context).bottom +
+                                AppSpacing.md,
                           ),
                           child: _buildPluginSections(
                             context,
@@ -87,7 +86,10 @@ class LibraryPage extends ConsumerWidget {
                 ),
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => Center(
-                  child: Text(context.tr('加载失败'), style: TextStyle(color: colors.textHint)),
+                  child: Text(
+                    context.tr('加载失败'),
+                    style: TextStyle(color: colors.textHint),
+                  ),
                 ),
               ),
             ),
@@ -109,15 +111,18 @@ class LibraryPage extends ConsumerWidget {
           Text(
             context.tr('我的歌单'),
             style: TextStyle(
-              fontSize: isTablet ? 26 : 22,
-              fontWeight: FontWeight.bold,
+              fontSize: isTablet ? 30 : 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
               color: colors.textPrimary,
             ),
           ),
           const Spacer(),
-          GestureDetector(
+          CodaGlassIconButton(
+            icon: Icons.history,
             onTap: () => context.push('/recently-played'),
-            child: Icon(Icons.history, size: isTablet ? 26 : 22, color: colors.textSecondary),
+            size: isTablet ? 44 : 40,
+            iconColor: colors.textSecondary,
           ),
         ],
       ),
@@ -130,7 +135,9 @@ class LibraryPage extends ConsumerWidget {
     WidgetRef ref,
   ) {
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: ResponsiveLayout.horizontalPadding(context)),
+      padding: EdgeInsets.symmetric(
+        horizontal: ResponsiveLayout.horizontalPadding(context),
+      ),
       child: Row(
         children: [
           GestureDetector(
@@ -141,8 +148,23 @@ class LibraryPage extends ConsumerWidget {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(AppRadius.full),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(colors.primary, Colors.white, 0.22)!,
+                    colors.primary,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: 0.3),
+                    blurRadius: 14,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -164,14 +186,11 @@ class LibraryPage extends ConsumerWidget {
           const SizedBox(width: AppSpacing.md),
           GestureDetector(
             onTap: () => _showImportDialog(context, colors, ref),
-            child: Container(
+            child: CodaGlassPanel(
+              borderRadius: 24,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
                 vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                border: Border.all(color: colors.textHint),
-                borderRadius: BorderRadius.circular(AppRadius.full),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -229,7 +248,10 @@ class LibraryPage extends ConsumerWidget {
             color: colors.textHint.withValues(alpha: 0.3),
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(context.tr('还没有歌单'), style: TextStyle(fontSize: 16, color: colors.textHint)),
+          Text(
+            context.tr('还没有歌单'),
+            style: TextStyle(fontSize: 16, color: colors.textHint),
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             context.tr('点击上方"新建歌单"开始创建'),
@@ -279,12 +301,10 @@ class LibraryPage extends ConsumerWidget {
   ) {
     return GestureDetector(
       onTap: () => context.push('/library/playlist/${playlist.id}'),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: CodaGlassPanel(
+        borderRadius: 24,
+        shadow: true,
+        tintColor: colors.primary,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -428,7 +448,10 @@ class LibraryPage extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('新建歌单'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('新建歌单'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -467,7 +490,10 @@ class LibraryPage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -482,7 +508,10 @@ class LibraryPage extends ConsumerWidget {
                 Navigator.pop(ctx);
               }
             },
-            child: Text(context.tr('创建'), style: TextStyle(color: colors.primary)),
+            child: Text(
+              context.tr('创建'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -502,7 +531,10 @@ class LibraryPage extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('编辑歌单'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('编辑歌单'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -541,7 +573,10 @@ class LibraryPage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -558,7 +593,10 @@ class LibraryPage extends ConsumerWidget {
                 Navigator.pop(ctx);
               }
             },
-            child: Text(context.tr('保存'), style: TextStyle(color: colors.primary)),
+            child: Text(
+              context.tr('保存'),
+              style: TextStyle(color: colors.primary),
+            ),
           ),
         ],
       ),
@@ -576,7 +614,10 @@ class LibraryPage extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(context.tr('删除歌单'), style: TextStyle(color: colors.textPrimary)),
+        title: Text(
+          context.tr('删除歌单'),
+          style: TextStyle(color: colors.textPrimary),
+        ),
         content: Text(
           context.tr('确定要删除"${playlist.name}"吗？此操作不可撤销。'),
           style: TextStyle(color: colors.textSecondary),
@@ -584,14 +625,20 @@ class LibraryPage extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+            child: Text(
+              context.tr('取消'),
+              style: TextStyle(color: colors.textHint),
+            ),
           ),
           TextButton(
             onPressed: () {
               ref.read(playlistsProvider.notifier).deletePlaylist(playlist.id);
               Navigator.pop(ctx);
             },
-            child: Text(context.tr('删除'), style: TextStyle(color: colors.error)),
+            child: Text(
+              context.tr('删除'),
+              style: TextStyle(color: colors.error),
+            ),
           ),
         ],
       ),
@@ -622,69 +669,72 @@ class LibraryPage extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-              Text(
-                context.tr('选择导入方式'),
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              _buildImportOption(
-                colors,
-                Icons.queue_music,
-                context.tr('从当前播放列表'),
-                context.tr('将当前播放列表保存为歌单'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _importFromCurrentPlaylist(context, colors, ref);
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _buildImportOption(
-                colors,
-                Icons.folder_open,
-                context.tr('从本地歌单文件'),
-                context.tr('导入 .cmpl/.cpl/.json 歌单文件'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _importFromLocalFile(context, colors, ref);
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              _buildImportOption(
-                colors,
-                Icons.link,
-                context.tr('分享链接导入'),
-                context.tr('粘贴 QQ 音乐 / 网易云音乐歌单链接'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _importFromShareLink(context, colors, ref);
-                },
-              ),
-              for (final menu in pluginMenus) ...[
-                const SizedBox(height: AppSpacing.sm),
-                _buildImportOption(
-                  colors,
-                  _pluginImportIcon(menu.icon),
-                  menu.title,
-                  menu.description ?? context.tr('由插件提供的导入方式'),
-                  subtitle: menu.pluginName,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    _openPluginImport(context, colors, ref, menu);
-                  },
-                ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
-                ),
-              ),
+                  Text(
+                    context.tr('选择导入方式'),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildImportOption(
+                    colors,
+                    Icons.queue_music,
+                    context.tr('从当前播放列表'),
+                    context.tr('将当前播放列表保存为歌单'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _importFromCurrentPlaylist(context, colors, ref);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _buildImportOption(
+                    colors,
+                    Icons.folder_open,
+                    context.tr('从本地歌单文件'),
+                    context.tr('导入 .cmpl/.cpl/.json 歌单文件'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _importFromLocalFile(context, colors, ref);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _buildImportOption(
+                    colors,
+                    Icons.link,
+                    context.tr('分享链接导入'),
+                    context.tr('粘贴 QQ 音乐 / 网易云音乐歌单链接'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _importFromShareLink(context, colors, ref);
+                    },
+                  ),
+                  for (final menu in pluginMenus) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _buildImportOption(
+                      colors,
+                      _pluginImportIcon(menu.icon),
+                      menu.title,
+                      menu.description ?? context.tr('由插件提供的导入方式'),
+                      subtitle: menu.pluginName,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _openPluginImport(context, colors, ref, menu);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        context.tr('取消'),
+                        style: TextStyle(color: colors.textHint),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -901,7 +951,10 @@ class LibraryPage extends ConsumerWidget {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx),
-                    child: Text(context.tr('取消'), style: TextStyle(color: colors.textHint)),
+                    child: Text(
+                      context.tr('取消'),
+                      style: TextStyle(color: colors.textHint),
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   TextButton(
@@ -934,7 +987,10 @@ class LibraryPage extends ConsumerWidget {
                         ),
                       );
                     },
-                    child: Text(context.tr('导入'), style: TextStyle(color: colors.primary)),
+                    child: Text(
+                      context.tr('导入'),
+                      style: TextStyle(color: colors.primary),
+                    ),
                   ),
                 ],
               ),
@@ -1228,8 +1284,6 @@ class LibraryPage extends ConsumerWidget {
       return 0;
     }
   }
-
-
 }
 
 class _PlaylistAction extends StatelessWidget {
@@ -1247,7 +1301,7 @@ class _PlaylistAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return     GestureDetector(
+    return GestureDetector(
       onTap: onTap,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1303,11 +1357,9 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
         ? Map<String, dynamic>.from(action['input'])
         : <String, dynamic>{};
     try {
-      await ref.read(v2PluginServiceProvider).invokeSurfaceAction(
-            widget.section.pluginId,
-            actionId,
-            input,
-          );
+      await ref
+          .read(v2PluginServiceProvider)
+          .invokeSurfaceAction(widget.section.pluginId, actionId, input);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1327,9 +1379,9 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
           .openSettingsSurface(widget.section.pluginId);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('打开插件账号面板失败: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('打开插件账号面板失败: $e')));
       }
     }
     if (mounted) {
@@ -1340,7 +1392,9 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
   @override
   Widget build(BuildContext context) {
     final colors = ref.watch(themeColorsProvider);
-    final viewAsync = ref.watch(v2PlaylistSectionViewProvider(widget.section.key));
+    final viewAsync = ref.watch(
+      v2PlaylistSectionViewProvider(widget.section.key),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -1410,7 +1464,8 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
     // 与 _buildPlaylistGridSliver 使用同一套列宽计算，保证两端对齐。
     final cardWidth = ResponsiveLayout.gridItemWidth(context);
     final description = view['description']?.toString() ?? '';
-    final actions = (view['actions'] as List?)
+    final actions =
+        (view['actions'] as List?)
             ?.whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .where((e) => (e['action']?.toString() ?? '').isNotEmpty)
@@ -1419,15 +1474,15 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
     final items = ((view['sections'] as List?) ?? const [])
         .whereType<Map>()
         .expand((section) {
-      final list = section['items'];
-      return list is List
-          ? list.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
-          : <Map<String, dynamic>>[];
-    })
+          final list = section['items'];
+          return list is List
+              ? list.whereType<Map>().map((e) => Map<String, dynamic>.from(e))
+              : <Map<String, dynamic>>[];
+        })
         .where((item) {
-      final ref = item['ref'];
-      return ref is Map && ref['kind']?.toString() == 'playlist';
-    })
+          final ref = item['ref'];
+          return ref is Map && ref['kind']?.toString() == 'playlist';
+        })
         .toList();
 
     return Column(
@@ -1518,14 +1573,17 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
     final routeId = rawId.isEmpty
         ? ''
         : (providerId.isEmpty ? rawId : '${providerId}_$rawId');
-    final title = item['title']?.toString() ??
+    final title =
+        item['title']?.toString() ??
         item['name']?.toString() ??
         info['name']?.toString() ??
         '未命名歌单';
-    final cover = info['artworkUrl']?.toString() ??
+    final cover =
+        info['artworkUrl']?.toString() ??
         info['coverImgUrl']?.toString() ??
         meta['artworkUrl']?.toString();
-    final subtitle = item['subtitle']?.toString() ??
+    final subtitle =
+        item['subtitle']?.toString() ??
         info['author']?.toString() ??
         info['description']?.toString() ??
         '';
@@ -1535,9 +1593,9 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
       onTap: routeId.isEmpty
           ? null
           : () => context.push(
-                '/playlist/${Uri.encodeComponent(routeId)}',
-                extra: <String, dynamic>{'pluginId': widget.section.pluginId},
-              ),
+              '/playlist/${Uri.encodeComponent(routeId)}',
+              extra: <String, dynamic>{'pluginId': widget.section.pluginId},
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1555,7 +1613,11 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
                 fit: BoxFit.cover,
                 placeholder: Container(
                   color: colors.surfaceVariant,
-                  child: Icon(Icons.music_note, size: width * 0.25, color: colors.textHint),
+                  child: Icon(
+                    Icons.music_note,
+                    size: width * 0.25,
+                    color: colors.textHint,
+                  ),
                 ),
               ),
             ),
@@ -1575,11 +1637,7 @@ class _PluginPlaylistSectionState extends ConsumerState<PluginPlaylistSection> {
             subtitle.isNotEmpty ? subtitle : (count > 0 ? '$count 首歌曲' : ''),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.2,
-              color: colors.textHint,
-            ),
+            style: TextStyle(fontSize: 11, height: 1.2, color: colors.textHint),
           ),
         ],
       ),

@@ -61,9 +61,7 @@ void _persistEffectBool(
     final container = ProviderScope.containerOf(context);
     if (!container.read(audioEffectEnabledProvider)) {
       container.read(audioEffectEnabledProvider.notifier).state = true;
-      unawaited(
-        _doPersist(container, (s) => s.setAudioEffectEnabled(true)),
-      );
+      unawaited(_doPersist(container, (s) => s.setAudioEffectEnabled(true)));
     }
   }
 }
@@ -264,7 +262,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final colors = ref.watch(themeColorsProvider);
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -290,8 +288,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Text(
             context.tr('设置'),
             style: TextStyle(
-              fontSize: isTablet ? 26 : 22,
-              fontWeight: FontWeight.bold,
+              fontSize: isTablet ? 30 : 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
               color: colors.textPrimary,
             ),
           ),
@@ -319,10 +318,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 key: _tabKeys[index],
                 padding: const EdgeInsets.only(right: AppSpacing.sm),
                 child: Material(
-                  color: isActive ? colors.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(22),
+                  clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(22),
                     onTap: () {
                       setState(() {
                         _activeCategory = cat;
@@ -335,10 +335,43 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(22),
+                        gradient: isActive
+                            ? LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color.lerp(
+                                    colors.primary,
+                                    Colors.white,
+                                    0.22,
+                                  )!,
+                                  colors.primary,
+                                ],
+                              )
+                            : null,
+                        color: isActive
+                            ? null
+                            : (Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white.withValues(alpha: 0.075)
+                                  : Colors.white.withValues(alpha: 0.52)),
                         border: Border.all(
-                          color: isActive ? colors.primary : colors.divider,
+                          color: isActive
+                              ? Colors.white.withValues(alpha: 0.28)
+                              : (Theme.of(context).brightness == Brightness.dark
+                                    ? Colors.white.withValues(alpha: 0.13)
+                                    : Colors.white.withValues(alpha: 0.88)),
                         ),
+                        boxShadow: isActive
+                            ? [
+                                BoxShadow(
+                                  color: colors.primary.withValues(alpha: 0.32),
+                                  blurRadius: 14,
+                                  spreadRadius: -3,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ]
+                            : null,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -386,7 +419,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ResponsiveLayout.horizontalPadding(context),
         AppSpacing.md,
         ResponsiveLayout.horizontalPadding(context),
-        AppSpacing.xxxl,
+        MediaQuery.paddingOf(context).bottom + AppSpacing.lg,
       ),
       child: child,
     );
@@ -423,21 +456,12 @@ class _SettingGroup extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return CodaGlassPanel(
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.divider.withValues(alpha: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      borderRadius: 26,
+      shadow: true,
+      tintColor: colors.primary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2276,9 +2300,9 @@ class _PlaybackContent extends ConsumerWidget {
             subtitle: '${bassBoostGain.toInt()}dB',
             trailing: SizedBox(
               width: 120,
-            child: Slider(
-              value: bassBoostGain,
-              min: 0,
+              child: Slider(
+                value: bassBoostGain,
+                min: 0,
                 max: 12,
                 divisions: 48,
                 activeColor: colors.primary,
@@ -2665,8 +2689,8 @@ class _MusicSourceContent extends ConsumerWidget {
               title: 'AudD 兜底 Token',
               subtitle: ref.watch(auddFallbackProvider)
                   ? (ref.watch(auddTokenProvider).isEmpty
-                      ? '已启用兜底；未配置 token，使用公开试用 token'
-                      : '已启用兜底；使用专属 token')
+                        ? '已启用兜底；未配置 token，使用公开试用 token'
+                        : '已启用兜底；使用专属 token')
                   : '已关闭 AudD 兜底',
               trailing: Icon(
                 Icons.chevron_right,
@@ -2688,6 +2712,153 @@ class _MusicSourceContent extends ConsumerWidget {
               ),
               colors: colors,
               onTap: () => context.push(AppRoutes.together),
+            ),
+          ],
+        ),
+        _SettingGroup(
+          title: '音乐源选择',
+          subtitle: '选择音乐来源和音质配置',
+          colors: colors,
+          children: [
+            _SettingRow(
+              icon: Icons.source,
+              title: '默认音源',
+              subtitle: '选择默认音乐来源',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    musicSourceLabel,
+                    style: TextStyle(fontSize: 13, color: colors.textHint),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+                ],
+              ),
+              colors: colors,
+              onTap: () => _showBottomPicker(
+                context,
+                colors,
+                '选择音源',
+                allSources,
+                musicSource,
+                (v) {
+                  final container = ProviderScope.containerOf(context);
+                  container.read(musicSourceProvider.notifier).state = v;
+                  unawaited(_doPersist(container, (s) => s.setMusicSource(v)));
+                },
+                emptyMessage: '暂无可用音源',
+              ),
+            ),
+            if (implementationNames.length > 1) ...[
+              _SettingDivider(colors: colors),
+              _SettingRow(
+                icon: Icons.account_tree_outlined,
+                title: '平台实现',
+                subtitle: context.tr('同一平台由多个插件提供时选择实现'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 150),
+                      child: Text(
+                        implementationDisplay,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: colors.textHint),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+                  ],
+                ),
+                colors: colors,
+                onTap: () => _showBottomPicker(
+                  context,
+                  colors,
+                  '平台实现',
+                  [context.tr('自动'), ...implementationNames.values],
+                  implementationDisplay,
+                  (value) async {
+                    final autoLabel = context.tr('自动');
+                    String? selected;
+                    if (value != autoLabel) {
+                      for (final entry in implementationNames.entries) {
+                        if (entry.value == value) {
+                          selected = entry.key;
+                          break;
+                        }
+                      }
+                    }
+                    try {
+                      // 先清空两代实现，再写入被选中的那一个，避免两个插件同时抢占同一平台。
+                      await v2.selectProviderOwner(currentSourceId, null);
+                      await v3Service.selectProviderOwner(
+                        currentSourceId,
+                        null,
+                      );
+                      if (selected != null) {
+                        final isV3 = v3Implementations.any(
+                          (h) => h.pluginId == selected,
+                        );
+                        if (isV3) {
+                          await v3Service.selectProviderOwner(
+                            currentSourceId,
+                            selected,
+                          );
+                        } else {
+                          await v2.selectProviderOwner(
+                            currentSourceId,
+                            selected,
+                          );
+                        }
+                      }
+                      ref.read(v2RoutingRevisionProvider.notifier).state++;
+                    } catch (_) {}
+                  },
+                ),
+              ),
+            ],
+            _SettingDivider(colors: colors),
+            _SettingRow(
+              icon: Icons.high_quality,
+              title: '音质选择',
+              subtitle: musicSource.isEmpty
+                  ? context.tr('未选择默认音源')
+                  : '$musicSourceLabel: $currentQualityDisplay',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.tr(currentQualityDisplay),
+                    style: TextStyle(fontSize: 13, color: colors.textHint),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right, size: 18, color: colors.textHint),
+                ],
+              ),
+              colors: colors,
+              onTap: () => _showBottomPicker(
+                context,
+                colors,
+                '$musicSourceLabel 音质',
+                qualityDisplayNames,
+                currentQualityDisplay,
+                (v) {
+                  final idx = qualityDisplayNames.indexOf(v);
+                  if (idx < 0) return;
+                  final qualityId = supportedQualities[idx];
+                  final container = ProviderScope.containerOf(context);
+                  final updated = Map<String, String>.from(sourceQuality);
+                  updated[musicSource] = qualityId;
+                  container.read(sourceQualityProvider.notifier).state =
+                      updated;
+                  unawaited(
+                    _doPersist(container, (s) => s.setSourceQuality(updated)),
+                  );
+                },
+                emptyMessage: '所选音源没有提供可配置的音质。',
+              ),
             ),
           ],
         ),
@@ -4273,7 +4444,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
           onTap: () =>
-              _openUrl(context, 'https://github.com/XiaoC-pro/lume/issues'),
+              _openUrl(context, 'https://github.com/XiaoC-pro/lumen/issues'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4283,7 +4454,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
           onTap: () =>
-              _openUrl(context, 'https://github.com/XiaoC-pro/lume/releases'),
+              _openUrl(context, 'https://github.com/XiaoC-pro/lumen/releases'),
         ),
         _SettingDivider(colors: colors),
         _SettingRow(
@@ -4292,7 +4463,7 @@ class _AboutContentState extends ConsumerState<_AboutContent> {
           subtitle: '查看源代码',
           trailing: Icon(Icons.open_in_new, size: 18, color: colors.textHint),
           colors: colors,
-          onTap: () => _openUrl(context, 'https://github.com/XiaoC-pro/lume'),
+          onTap: () => _openUrl(context, 'https://github.com/XiaoC-pro/lumen'),
         ),
       ],
     );

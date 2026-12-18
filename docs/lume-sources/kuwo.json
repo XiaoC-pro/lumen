@@ -2,7 +2,7 @@
   "id": "kuwo",
   "name": "酷我音乐",
   "description": "酷我公开搜索接口 + anti.s 直链转换，免费曲目给的是完整 128kbps mp3（不是试听片段）。接口返回单引号伪 JSON，所以开了 jsonLoose。",
-  "version": 2,
+  "version": 3,
   "author": "lume",
   "kind": "api",
   "weight": 40,
@@ -38,7 +38,7 @@
         "title": "name",
         "artist": "artist",
         "album": "album",
-        "duration": "songTimeMinutes"
+        "duration": "song_duration"
       }
     },
     {
@@ -51,7 +51,7 @@
         "title": "name",
         "artist": "artist",
         "album": "album",
-        "duration": "songTimeMinutes"
+        "duration": "song_duration"
       }
     }
   ]

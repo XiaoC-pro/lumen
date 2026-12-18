@@ -275,7 +275,7 @@ class _LocalPlaylistDetailPageState
             if (!didPop) _selection.exit();
           },
           child: Scaffold(
-            backgroundColor: colors.background,
+            backgroundColor: Colors.transparent,
             body: Stack(
               children: [
                 Positioned.fill(

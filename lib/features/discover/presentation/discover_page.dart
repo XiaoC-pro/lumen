@@ -100,7 +100,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
     });
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -133,8 +133,9 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
           Text(
             context.tr('发现音乐'),
             style: TextStyle(
-              fontSize: isTablet ? 26 : 22,
-              fontWeight: FontWeight.bold,
+              fontSize: isTablet ? 30 : 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
               color: colors.textPrimary,
             ),
           ),
@@ -155,21 +156,24 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
   Widget _buildSearchBar(BuildContext context, ThemeColors colors) {
     final isTablet = ResponsiveLayout.isTablet(context);
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: ResponsiveLayout.horizontalPadding(context)),
+      padding: EdgeInsets.symmetric(
+        horizontal: ResponsiveLayout.horizontalPadding(context),
+      ),
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: isTablet ? 480 : double.infinity),
+          constraints: BoxConstraints(
+            maxWidth: isTablet ? 480 : double.infinity,
+          ),
           child: GestureDetector(
             onTap: () => context.push('/search'),
-            child: Container(
+            child: CodaGlassPanel(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
+                vertical: 13,
               ),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.full),
-              ),
+              borderRadius: 26,
+              shadow: true,
+              tintColor: colors.primary,
               child: Row(
                 children: [
                   Icon(Icons.search, size: 18, color: colors.textHint),
@@ -218,13 +222,12 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
           GestureDetector(
             key: _sourceButtonKey,
             onTap: () => _showSourceMenu(context, colors, sources, sourceId),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                shape: BoxShape.circle,
-              ),
+            child: CodaGlassPanel(
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              padding: EdgeInsets.zero,
+              tintColor: colors.primary,
               child: Center(
                 child: currentSource != null
                     ? _buildSourceIcon(currentSource.id, size: 20)
@@ -450,7 +453,11 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
             color: Color(0xFF6366F1),
             shape: BoxShape.circle,
           ),
-          child: Icon(Icons.auto_awesome, size: size * 0.6, color: Colors.white),
+          child: Icon(
+            Icons.auto_awesome,
+            size: size * 0.6,
+            color: Colors.white,
+          ),
         );
       default:
         return Icon(Icons.music_note, size: size, color: Colors.grey);
@@ -471,8 +478,37 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
           vertical: AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: isActive ? colors.primary : colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.full),
+          gradient: isActive
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.lerp(colors.primary, Colors.white, 0.25)!,
+                    colors.primary,
+                  ],
+                )
+              : null,
+          color: isActive
+              ? null
+              : (Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.075)
+                    : Colors.white.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: isActive
+                ? Colors.white.withValues(alpha: 0.25)
+                : Colors.white.withValues(alpha: 0.16),
+          ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: colors.primary.withValues(alpha: 0.32),
+                    blurRadius: 14,
+                    spreadRadius: -4,
+                    offset: const Offset(0, 5),
+                  ),
+                ]
+              : null,
         ),
         child: Text(
           label,
@@ -506,8 +542,10 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              context.tr('发现页的歌单和榜单来自插件。\n'
-                  '洛雪格式插件需要先添加「洛雪兼容环境」插件，再导入洛雪音源。'),
+              context.tr(
+                '发现页的歌单和榜单来自插件。\n'
+                '洛雪格式插件需要先添加「洛雪兼容环境」插件，再导入洛雪音源。',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
@@ -568,7 +606,10 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                         color: colors.textHint,
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      Text(context.tr('暂无歌单数据'), style: TextStyle(color: colors.textHint)),
+                      Text(
+                        context.tr('暂无歌单数据'),
+                        style: TextStyle(color: colors.textHint),
+                      ),
                       const SizedBox(height: AppSpacing.md),
                       TextButton(
                         onPressed: () {
@@ -616,7 +657,10 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                 children: [
                   Icon(Icons.error_outline, size: 48, color: colors.textHint),
                   const SizedBox(height: AppSpacing.md),
-                  Text(context.tr('加载失败'), style: TextStyle(color: colors.textHint)),
+                  Text(
+                    context.tr('加载失败'),
+                    style: TextStyle(color: colors.textHint),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   TextButton(
                     onPressed: () {
@@ -871,7 +915,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
             left: ResponsiveLayout.horizontalPadding(context),
             right: ResponsiveLayout.horizontalPadding(context),
             top: 0,
-            bottom: AppSpacing.xxxl,
+            bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.lg,
           ),
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -918,8 +962,28 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: Theme.of(context).brightness == Brightness.dark
+                ? [
+                    Colors.white.withValues(alpha: 0.11),
+                    Colors.white.withValues(alpha: 0.055),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: 0.78),
+                    Colors.white.withValues(alpha: 0.56),
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 16,
+              offset: const Offset(0, 7),
+            ),
+          ],
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -1032,10 +1096,9 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       return Text(context.tr('${playlist.songCount}首歌曲'), style: style);
     }
     return FutureBuilder<int?>(
-      future: ref.read(musicSourceManagerProvider).getPlaylistSongCount(
-            playlist.id,
-            sourceId: playlist.source,
-          ),
+      future: ref
+          .read(musicSourceManagerProvider)
+          .getPlaylistSongCount(playlist.id, sourceId: playlist.source),
       builder: (context, snapshot) {
         final count = snapshot.data;
         if (count == null || count <= 0) {
@@ -1061,7 +1124,10 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
               children: [
                 Icon(Icons.show_chart, size: 48, color: colors.textHint),
                 const SizedBox(height: AppSpacing.md),
-                Text(context.tr('暂无榜单数据'), style: TextStyle(color: colors.textHint)),
+                Text(
+                  context.tr('暂无榜单数据'),
+                  style: TextStyle(color: colors.textHint),
+                ),
               ],
             ),
           );
@@ -1098,7 +1164,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       padding: EdgeInsets.only(
         left: ResponsiveLayout.horizontalPadding(context),
         right: ResponsiveLayout.horizontalPadding(context),
-        bottom: AppSpacing.xxxl,
+        bottom: MediaQuery.paddingOf(context).bottom + AppSpacing.lg,
       ),
       cacheExtent: 360,
       addAutomaticKeepAlives: false,
@@ -1128,8 +1194,21 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: Theme.of(context).brightness == Brightness.dark
+                ? [
+                    Colors.white.withValues(alpha: 0.11),
+                    Colors.white.withValues(alpha: 0.055),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: 0.78),
+                    Colors.white.withValues(alpha: 0.56),
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(

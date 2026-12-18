@@ -125,10 +125,10 @@ class _LumeSearchPageState extends ConsumerState<LumeSearchPage> {
   Widget build(BuildContext context) {
     final colors = ref.watch(themeColorsProvider);
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: Colors.transparent,
       bottomNavigationBar: const LumeMiniPlayerBar(),
       appBar: AppBar(
-        backgroundColor: colors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
